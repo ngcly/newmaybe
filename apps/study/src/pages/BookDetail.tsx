@@ -135,7 +135,7 @@ export default function BookDetail() {
           <div className="book-spine-card p-6 relative bg-surface border rounded-xl shadow-xs">
             <div className="flex items-start justify-between gap-3 mb-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="seal w-8 h-8 text-sm rounded-sm shrink-0 font-medium">
+                <span className="seal w-8 h-8 text-sm rounded-[4px] shrink-0 font-medium">
                   {book.dynasty.slice(0, 1)}
                 </span>
                 <h1 className="text-2xl font-bold text-foreground truncate">{book.title}</h1>
@@ -213,11 +213,11 @@ export default function BookDetail() {
                       )}
                     </div>
                     {isRead ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-cinnabar shrink-0 bg-cinnabar/10 px-1.5 py-0.5 rounded">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-cinnabar shrink-0 bg-cinnabar/10 px-1.5 py-0.5 rounded">
                         <CheckCircle2 className="w-3 h-3" /> 已读
                       </span>
                     ) : (
-                      <span className="text-xs text-muted-foreground shrink-0">待读</span>
+                      <span className="text-[11px] text-muted-foreground shrink-0">待读</span>
                     )}
                   </li>
                 );
@@ -343,7 +343,9 @@ export default function BookDetail() {
                       <Star className="w-3 h-3 text-[var(--ochre)] fill-[var(--ochre)]/20 shrink-0 ml-auto" />
                     )}
                     {done && (
-                      <span className="text-xs text-muted-foreground shrink-0 ml-auto">已读</span>
+                      <span className="text-[10px] text-muted-foreground shrink-0 ml-auto">
+                        已读
+                      </span>
                     )}
                   </Link>
                 );

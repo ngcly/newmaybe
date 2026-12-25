@@ -33,7 +33,7 @@ export const GET: APIRoute = async () => {
   const items: ContentItem[] = [];
 
   const fmtDate = (d: Date) =>
-    d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric' });
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   // 1. 文章
   posts.forEach((post: CollectionEntry<'posts'>) => {

@@ -100,13 +100,51 @@ export async function manuscriptRoute(request: Request, env: Env): Promise<Respo
   }
   const match = url.pathname
     .slice(prefix.length)
-    .match(/^\/([a-zA-Z0-9-]+)(?:\/(submit|cancel|withdraw|revisions|approve|reject))?$/);
+    .match(
+      /^\/([a-zA-Z0-9-]+)(?:\/(submit|cancel|withdraw|revisions|approve|reject)(?:\/(\d+))?)?$/,
+    );
   if (!url.pathname.startsWith(`${prefix}/`) || !match) throw new InputError('接口不存在', 404);
-  const [, id, action] = match;
+  const [, id, action, revVersionParam] = match;
+  if (revVersionParam && action !== 'revisions') throw new InputError('接口不存在', 404);
   const row = await env.DB.prepare(`${selection} WHERE m.id=?`).bind(id).first<RawManuscript>();
   if (!row || (!admin && row.author_id !== user.id)) throw new InputError('文稿不存在', 404);
+  // Admins may only inspect or withdraw pending submissions or currently public articles, never private unsubmitted drafts.
+  if (
+    admin &&
+    (request.method === 'GET' || action === 'withdraw') &&
+    row.status !== 'pending' &&
+    !row.is_public
+  )
+    throw new InputError('文稿不存在', 404);
   if (request.method === 'GET' && !action) return json({ manuscript: map(row) });
   if (request.method === 'GET' && action === 'revisions') {
+    if (revVersionParam) {
+      const revVersion = Number(revVersionParam);
+      if (!Number.isSafeInteger(revVersion) || revVersion < 1)
+        throw new InputError('无效的投稿版本号');
+      const revision = await env.DB.prepare(
+        'SELECT version, draft_json, state, note, created_at FROM manuscript_revisions WHERE manuscript_id=? AND version=?',
+      )
+        .bind(id, revVersion)
+        .first<{
+          version: number;
+          draft_json: string;
+          state: ManuscriptRevision['state'];
+          note: string;
+          created_at: number;
+        }>();
+      if (!revision) throw new InputError('投稿记录不存在', 404);
+      return json({
+        revision: {
+          version: revision.version,
+          draft: JSON.parse(revision.draft_json),
+          state: revision.state,
+          note: revision.note,
+          createdAt: revision.created_at,
+        },
+      });
+    }
+    const summaryOnly = url.searchParams.get('summary') === '1';
     const revisions = await env.DB.prepare(
       'SELECT version, draft_json, state, note, created_at FROM manuscript_revisions WHERE manuscript_id=? ORDER BY version DESC LIMIT 30',
     )
@@ -119,16 +157,31 @@ export async function manuscriptRoute(request: Request, env: Env): Promise<Respo
         created_at: number;
       }>();
     return json({
-      revisions: revisions.results.map((revision) => ({
-        version: revision.version,
-        draft: JSON.parse(revision.draft_json),
-        state: revision.state,
-        note: revision.note,
-        createdAt: revision.created_at,
-      })),
+      revisions: revisions.results.map((revision) => {
+        const parsedDraft = JSON.parse(revision.draft_json) as ManuscriptDraft;
+        return {
+          version: revision.version,
+          draft: summaryOnly ? { ...parsedDraft, content: '' } : parsedDraft,
+          state: revision.state,
+          note: revision.note,
+          createdAt: revision.created_at,
+        };
+      }),
     });
   }
-  const body = await readInput(request);
+  const hasJsonBody = request.headers
+    .get('Content-Type')
+    ?.toLowerCase()
+    .startsWith('application/json');
+  let body: Record<string, unknown>;
+  if (!admin && !action && request.method === 'DELETE' && !hasJsonBody) {
+    const headerOrQueryVersion =
+      request.headers.get('If-Match')?.replace(/^W\//, '').replace(/^"|"$/g, '') ||
+      url.searchParams.get('version');
+    body = { version: Number(headerOrQueryVersion) };
+  } else {
+    body = await readInput(request);
+  }
   const version = expectedVersion(body);
   if (version !== row.version)
     throw new InputError('文稿已在另一处更新，请重新载入后比较内容', 409);
@@ -143,12 +196,14 @@ export async function manuscriptRoute(request: Request, env: Env): Promise<Respo
       )
       .bind(state, note, admin ? user.id : null, id, row.version, id, token);
   if (!admin && !action && request.method === 'DELETE') {
+    await rateLimit(db, `draft-delete:${user.id}`, 30);
     if (row.published_revision !== null || row.status === 'pending')
       throw new InputError('已投稿或曾发布的文稿请使用撤回，不可直接删除');
     await mutate(db, [db.prepare(`DELETE FROM manuscripts WHERE ${guard}`).bind(id, version)]);
     return json({ success: true });
   }
   if (!admin && !action && request.method === 'PUT') {
+    await rateLimit(db, `draft-save:${user.id}`, 120);
     if (row.status === 'pending') throw new InputError('请先撤回审核，再修改文稿', 409);
     const draft = draftInput(body);
     await mutate(db, [
@@ -178,6 +233,7 @@ export async function manuscriptRoute(request: Request, env: Env): Promise<Respo
         .bind(id, token),
     ]);
   } else if (!admin && request.method === 'POST' && action === 'cancel') {
+    await rateLimit(db, `draft-action:${user.id}`, 30);
     if (row.status !== 'pending') throw new InputError('当前没有待审核投稿', 409);
     await mutate(db, [
       db
@@ -188,6 +244,7 @@ export async function manuscriptRoute(request: Request, env: Env): Promise<Respo
       revisionUpdate('cancelled'),
     ]);
   } else if (request.method === 'POST' && action === 'withdraw') {
+    await rateLimit(db, `draft-action:${user.id}`, 30);
     await mutate(db, [
       db
         .prepare(
@@ -210,7 +267,8 @@ export async function manuscriptRoute(request: Request, env: Env): Promise<Respo
       ]);
     } else {
       const draft = JSON.parse(row.draft_json) as ManuscriptDraft;
-      const topic = TOPICS.find((value) => value.id === draft.topicId)!;
+      const topic = TOPICS.find((value) => value.id === draft.topicId);
+      if (!topic) throw new InputError('专题已停用，请先更换有效专题', 400);
       const wordCount = draft.content.replace(/[\s\p{P}]/gu, '').length;
       const summary = draft.content.replace(/\s+/g, ' ').slice(0, 80);
       await mutate(db, [

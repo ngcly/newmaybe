@@ -2,6 +2,7 @@
   "name": "graph-domain",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "cross-env ASTRO_TELEMETRY_DISABLED=1 astro dev --port 4322",
     "build": "cross-env ASTRO_TELEMETRY_DISABLED=1 astro build",

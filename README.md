@@ -72,7 +72,10 @@ newmaybe/
 ```bash
 npm install          # 安装所有子应用依赖
 
-# 启动各子应用开发服务器
+# 一次性启动全部 7 个子应用（也可传子应用名按需启动，如 npm run dev -- main studio）
+npm run dev
+
+# 或单独启动某个子应用开发服务器
 npm run dev:main     # http://localhost:4321
 npm run dev:graph    # http://localhost:4322
 npm run dev:ai       # http://localhost:4324

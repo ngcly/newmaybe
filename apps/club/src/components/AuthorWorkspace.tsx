@@ -1,20 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  BookOpen,
-  FileText,
-  Mail,
-  PenLine,
-  Plus,
-  RefreshCw,
-} from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowUpRight, BookOpen, PenLine, Plus, RefreshCw } from 'lucide-react';
 import { AuthorAPI, AuthorAPIError, manuscriptBackupKey } from '../lib/author-api';
 import type { AuthorAccount, Manuscript, ManuscriptDraft, ManuscriptRevision } from '../types';
 import { TOPICS } from '../data/topics';
 import { featuredCatalog } from '../lib/featured';
-import WriterModal from './WriterModal';
+import AuthorLoginSection from './AuthorLoginSection';
 import './author-workspace.css';
+
+const WriterModal = lazy(() => import('./WriterModal'));
 
 const statusNames = {
   draft: '草稿',
@@ -91,24 +84,26 @@ function EditorSession({
     [manuscript.id, storageKey],
   );
   return (
-    <WriterModal
-      topics={TOPICS}
-      isOpen
-      initialDraft={{ ...initial, author: user.penName }}
-      storageKey={storageKey}
-      getVersion={getVersion}
-      onSave={save}
-      onClose={onClose}
-      onSubmitArticle={async (draft) => {
-        await save({
-          ...draft,
-          authorSeal: draft.authorSeal || '',
-          seriesTitle: draft.seriesTitle || '',
-          goldenQuote: draft.goldenQuote || '',
-        });
-        await AuthorAPI.action(manuscript.id, version.current, 'submit');
-      }}
-    />
+    <Suspense fallback={<p role="status">正在打开编辑器…</p>}>
+      <WriterModal
+        topics={TOPICS}
+        isOpen
+        initialDraft={{ ...initial, author: user.penName }}
+        storageKey={storageKey}
+        getVersion={getVersion}
+        onSave={save}
+        onClose={onClose}
+        onSubmitArticle={async (draft) => {
+          await save({
+            ...draft,
+            authorSeal: draft.authorSeal || '',
+            seriesTitle: draft.seriesTitle || '',
+            goldenQuote: draft.goldenQuote || '',
+          });
+          await AuthorAPI.action(manuscript.id, version.current, 'submit');
+        }}
+      />
+    </Suspense>
   );
 }
 
@@ -265,135 +260,33 @@ export default function AuthorWorkspace() {
             正在打开写作空间…
           </p>
         ) : !user ? (
-          <section className="author-login">
-            <div className="author-login-invitation">
-              <p className="author-kicker">留一张书桌，给想写字的你</p>
-              <p className="author-login-title">
-                让文字落笔，
-                <br />
-                让心事有处安放。
-              </p>
-              <p className="author-login-description">
-                一篇未完成的随笔，一首还在斟酌的诗。
-                <br />
-                不必急着成篇，从第一行开始。
-              </p>
-              <ul className="author-login-features">
-                <li>
-                  <FileText size={17} aria-hidden="true" />
-                  <span>
-                    草稿随时续写<span>在自己的节奏里，慢慢完成。</span>
-                  </span>
-                </li>
-                <li>
-                  <PenLine size={17} aria-hidden="true" />
-                  <span>
-                    以笔名相识<span>让读者先认识你的文字。</span>
-                  </span>
-                </li>
-                <li>
-                  <BookOpen size={17} aria-hidden="true" />
-                  <span>
-                    让作品被认真阅读<span>提交审阅后，与文友分享。</span>
-                  </span>
-                </li>
-              </ul>
-              <span className="author-login-folio" aria-hidden="true">
-                文 / 字 / 有 / 回 / 响
-              </span>
-            </div>
-            <div className="author-login-form">
-              <span className="author-login-mark" aria-hidden="true">
-                <Mail size={22} strokeWidth={1.4} />
-              </span>
-              <p className="author-kicker">以邮箱为笺 · 无需密码</p>
-              <h2>登录后，继续你的写作</h2>
-              <p className="author-login-description">
-                首次验证邮箱即创建账号。邮箱仅用于登录，公开署名使用笔名。
-              </p>
-              <ol className="author-login-steps" aria-label="登录步骤">
-                <li
-                  aria-current={!challenge ? 'step' : undefined}
-                  className={!challenge ? 'is-current' : 'is-complete'}
-                >
-                  <span>01</span>填写邮箱
-                </li>
-                <li
-                  aria-current={challenge ? 'step' : undefined}
-                  className={challenge ? 'is-current' : undefined}
-                >
-                  <span>02</span>验证登录
-                </li>
-              </ol>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void perform(async () => {
-                    if (!challenge) {
-                      const response = await AuthorAPI.code(email.trim());
-                      setChallenge(response.challengeId);
-                      setNotice('验证码已发送，10 分钟内有效。');
-                    } else {
-                      await AuthorAPI.verify(email.trim(), challenge, code);
-                      setCode('');
-                      setChallenge('');
-                      await refresh();
-                    }
-                  });
-                }}
-              >
-                <label>
-                  邮箱
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    required
-                    value={email}
-                    disabled={busy || Boolean(challenge)}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </label>
-                {challenge && (
-                  <label>
-                    六位验证码
-                    <input
-                      autoComplete="one-time-code"
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      placeholder="请输入 6 位数字"
-                      className="author-code-input"
-                      required
-                      value={code}
-                      disabled={busy}
-                      onChange={(event) => setCode(event.target.value)}
-                    />
-                  </label>
-                )}
-                <div className="author-actions">
-                  <button className="author-button-primary" disabled={busy} type="submit">
-                    {busy ? '请稍候…' : challenge ? '验证并登录' : '发送验证码'}
-                  </button>
-                  {challenge && (
-                    <button
-                      type="button"
-                      className="author-button-quiet"
-                      disabled={busy}
-                      onClick={() => {
-                        setChallenge('');
-                        setCode('');
-                        setNotice('可修改邮箱或重新发送，发送间隔至少 60 秒。');
-                      }}
-                    >
-                      更换邮箱 / 重新获取
-                    </button>
-                  )}
-                </div>
-              </form>
-              <p className="author-login-footnote">一封验证码邮件，即可回到你的书桌。</p>
-            </div>
-          </section>
+          <AuthorLoginSection
+            email={email}
+            code={code}
+            challenge={challenge}
+            busy={busy}
+            onEmailChange={setEmail}
+            onCodeChange={setCode}
+            onSubmit={() => {
+              void perform(async () => {
+                if (!challenge) {
+                  const response = await AuthorAPI.code(email.trim());
+                  setChallenge(response.challengeId);
+                  setNotice('验证码已发送，10 分钟内有效。');
+                } else {
+                  await AuthorAPI.verify(email.trim(), challenge, code);
+                  setCode('');
+                  setChallenge('');
+                  await refresh();
+                }
+              });
+            }}
+            onResetChallenge={() => {
+              setChallenge('');
+              setCode('');
+              setNotice('可修改邮箱或重新发送，发送间隔至少 60 秒。');
+            }}
+          />
         ) : admin && !user.isAdmin ? (
           <p className="author-empty">
             此页面仅供管理员使用。<a href="/me">返回我的文稿</a>

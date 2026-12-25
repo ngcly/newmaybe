@@ -8,7 +8,7 @@
 
 | 子域名                | Pages 项目名      | 根目录 (Root directory) | 构建命令 (Build command) | 部署命令 (Deploy command)                                | 输出目录 (Build output directory) | 框架预设 |
 | :-------------------- | :---------------- | :---------------------- | :----------------------- | :------------------------------------------------------- | :-------------------------------- | :------- |
-| `newmaybe.com`        | `newmaybe-main`   | `(留空 / Git 根目录)`   | `npm run build:main`     | `npx wrangler deploy --config apps/main/wrangler.toml`   | `apps/main/dist`                  | Astro    |
+| `newmaybe.com`        | `newmaybe`        | `(留空 / Git 根目录)`   | `npm run build:main`     | `npx wrangler deploy --config apps/main/wrangler.toml`   | `apps/main/dist`                  | Astro    |
 | `graph.newmaybe.com`  | `newmaybe-graph`  | `(留空 / Git 根目录)`   | `npm run build:graph`    | `npx wrangler deploy --config apps/graph/wrangler.toml`  | `apps/graph/dist`                 | Astro    |
 | `ai.newmaybe.com`     | `newmaybe-ai`     | `(留空 / Git 根目录)`   | `npm run build:ai`       | `npx wrangler deploy --config apps/ai/wrangler.toml`     | `apps/ai/dist`                    | Vite     |
 | `lab.newmaybe.com`    | `newmaybe-lab`    | `(留空 / Git 根目录)`   | `npm run build:lab`      | `npx wrangler deploy --config apps/lab/wrangler.toml`    | `apps/lab/dist`                   | Astro    |
@@ -31,9 +31,9 @@ npx wrangler d1 migrations apply newmaybe-club-db --remote --config apps/club/wr
 
 `schema.sql` 是基础表结构；后续字段变更放在 `apps/club/migrations/`。`0001_comment_replies.sql` 为已有 `comments` 表增加回复字段，不删除文章或评论。Wrangler 记录已应用的迁移，后续部署可重复运行上述命令；不要单独重复执行迁移 SQL。`0002_unique_likes.sql` 增加文章和评论共鸣去重表及计数触发器，保留已有计数；必须在发布本次 Worker 前应用。共鸣按 Cloudflare 来源 IP 的 SHA-256 摘要去重，同一共享出口的访客会共用一次共鸣额度，本地缺少来源头时也共用额度。迁移机制见 [Cloudflare D1 文档](https://developers.cloudflare.com/d1/reference/migrations/)。本地联调将 `--remote` 换成 `--local`。
 
-`0003_author_workspace.sql` 新增作者、验证码、会话、私有文稿、投稿快照及 `published_articles` 公开视图。**本次作者管理上线必须先应用此迁移**；此前已经执行 `0001`、`0002` 仍需执行 migrations apply。旧匿名记录保留在数据库，但不提供认领或兼容展示，未关联作者文稿的旧文章不再公开。
+`0003_author_workspace.sql` 新增作者、验证码、会话、私有文稿、投稿快照及 `published_articles` 公开视图；`0004_performance_indexes.sql` 补齐公开视图、会话与列表排序索引。**上线前需先应用全部迁移**；此前已经执行 `0001`–`0003` 仍需执行 migrations apply。旧匿名记录保留在数据库，但不提供认领或兼容展示，未关联作者文稿的旧文章不再公开。
 
-作者中心 `/me` 和审核后台 `/admin` 也必须经过 Worker。`ningcly00@gmail.com` 已配置为管理员邮箱和验证码发信邮箱；部署前还需配置 `AUTH_SECRET`、`GMAIL_CLIENT_ID`、`GMAIL_CLIENT_SECRET`、`GMAIL_REFRESH_TOKEN` 四项 Worker secrets。配置方法、Google 授权注意事项和验收流程见 [作者管理与 Gmail 登录配置](apps/club/AUTHOR-WORKSPACE.md)。没有凭据时邮件发送返回未配置错误，不能完成登录。
+作者中心 `/me` 和审核后台 `/admin` 也必须经过 Worker（`run_worker_first` 需同时包含 `/me/*` 与 `/admin/*`）。部署前需配置 `AUTH_SECRET`、`GMAIL_CLIENT_ID`、`GMAIL_CLIENT_SECRET`、`GMAIL_REFRESH_TOKEN` 四项 Worker secrets；建议将 `CLUB_ADMIN_EMAILS` 作为敏感环境变量管理，并可选配置 `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` 为登录验证码接口开启人机验证。配置方法、Google 授权注意事项和验收流程见 [作者管理与 Gmail 登录配置](apps/club/AUTHOR-WORKSPACE.md)。没有凭据时邮件发送返回未配置错误，不能完成登录。
 
 如果数据库此前已手工添加 `reply_to_id` / `reply_to_author`，需要先核对表结构和迁移记录，不能再次执行同名 `ALTER TABLE`；上述升级路径面向尚未添加回复字段的旧库。
 
@@ -117,15 +117,15 @@ npx wrangler d1 migrations apply newmaybe-club-db --remote --config apps/club/wr
 2. 找到 **Build watch paths (构建监视路径)** 区域，点击编辑。
 3. 根据项目依赖，在 **Include paths (包含路径)** 中填写该项目自身及所依赖的公共包路径（每行一条）：
 
-| 项目              | 推荐的包含路径 (Include paths)                                                              |
-| :---------------- | :------------------------------------------------------------------------------------------ |
-| `newmaybe-main`   | `apps/main/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                         |
-| `newmaybe-graph`  | `apps/graph/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                        |
-| `newmaybe-ai`     | `apps/ai/*`<br>`packages/ai-client/*`<br>`packages/content/*`<br>`packages/shared-styles/*` |
-| `newmaybe-lab`    | `apps/lab/*`<br>`packages/shared-styles/*`                                                  |
-| `newmaybe-studio` | `apps/studio/*`<br>`packages/ai-client/*`<br>`packages/shared-styles/*`                     |
-| `newmaybe-study`  | `apps/study/*`<br>`packages/ai-client/*`<br>`packages/shared-styles/*`                      |
-| `newmaybe-club`   | `apps/club/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                         |
+| 项目              | 推荐的包含路径 (Include paths)                                                                  |
+| :---------------- | :---------------------------------------------------------------------------------------------- |
+| `newmaybe`        | `apps/main/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                             |
+| `newmaybe-graph`  | `apps/graph/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                            |
+| `newmaybe-ai`     | `apps/ai/*`<br>`packages/ai-client/*`<br>`packages/content/*`<br>`packages/shared-styles/*`     |
+| `newmaybe-lab`    | `apps/lab/*`<br>`packages/shared-styles/*`                                                      |
+| `newmaybe-studio` | `apps/studio/*`<br>`packages/ai-client/*`<br>`packages/content/*`<br>`packages/shared-styles/*` |
+| `newmaybe-study`  | `apps/study/*`<br>`packages/ai-client/*`<br>`packages/shared-styles/*`                          |
+| `newmaybe-club`   | `apps/club/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                             |
 
 所有项目还应包含根目录 `package.json`、`package-lock.json`、`scripts/*` 和 `packages/design-tokens/*` 的变更，避免依赖或共享设计 Token 更新未触发部署。
 
@@ -155,11 +155,11 @@ astro build && pagefind --site dist
 
 ## 全站共用字体（`/fonts/v1/`）
 
-七个站点的字体（Noto Serif SC 300–700、Cormorant、马善政）统一由主站发布在 `https://newmaybe.com/fonts/v1/`，各站引用同一份 `fonts.css`，不再各自打包，也不再使用 Google Fonts。主站与子域名同属 `newmaybe.com`，浏览器对同一网址的缓存在各子域名之间共用。
+七个站点的字体统一由主站发布在 `https://newmaybe.com/fonts/v1/`：所有站点引用核心样式表 `fonts.css`（Noto Serif SC 300–700、Cormorant），林下书房额外按需引用 `fonts-study.css`（马善政与古籍补字子集），不再各自打包，也不再使用 Google Fonts。主站与子域名同属 `newmaybe.com`，浏览器对同一网址的缓存在各子域名之间共用。
 
 - 主站 `dev` / `build` 前自动运行 `scripts/build-shared-fonts.ts`，从 Fontsource 生成 `apps/main/public/fonts/v1/`（已加入 `.gitignore`）：中文按字符切片，页面只下载用到的部分；只发布 woff2，文件名带内容哈希。
 - `apps/main/public/_headers` 为字体文件设置 `Access-Control-Allow-Origin: *` 与一年 `immutable` 缓存；`fonts.css` 缓存一小时。缺少跨域头时，所有子站都会退回系统字体。
-- **部署顺序**：字体有改动（换字体、增删字重、升级 Fontsource）时，在 `packages/shared-styles/fonts.js` 中把 `FONT_VERSION` 改为新版本，**先部署主站，再部署其他站点**。子站的完整 smoke 检查会请求线上主站的 `fonts.css`，主站未部署时会失败。只新增字体面、不改动已有文件时（例如补字字体）不必改版本，重新部署主站即可。
+- **部署顺序**：字体有改动（换字体、增删字重、升级 Fontsource）时，在 `packages/shared-styles/fonts.js` 中把 `FONT_VERSION` 改为新版本，并把旧版本号加入 `PREVIOUS_FONT_VERSIONS`，**先部署主站，再部署其他站点**。字体目录是构建时生成的，主站只发布这两处列出的版本：旧版本保留一份指向新版字体文件的 `fonts.css`，尚未重新部署的子站（以及 Study 离线缓存的页面）不会因 404 退回系统字体；所有站点都部署新版本后，下一次发布时清空 `PREVIOUS_FONT_VERSIONS`。子站的完整 smoke 检查会请求线上主站的 `fonts.css`，主站未部署时会失败。只新增字体面、不改动已有文件时（例如补字字体）不必改版本，重新部署主站即可。
 - **补字字体**：Study 文本里 Fontsource 切片没有的生僻字（扩展 A–H，以及文本整理时从 `<部件>` 占位、私用区字和乱码还原出的基本区字）由 `packages/shared-styles/rare-glyphs/` 的子集提供：字形优先取 Noto Serif SC 完整版（OFL），其余取 Jigmo（CC0）。子集文件已提交到仓库，构建时并入 `fonts.css`，以 `unicode-range` 归入 Noto Serif SC 字族，只有用到这些字的页面才下载。文本新增生僻字后运行 `npm run fonts:rare` 重新生成；`npm test` 会检查覆盖。生成需要 Python fontTools（`pip3 install fonttools brotli`），以及下载到 `node_modules/.cache/rare-glyph-sources/` 的源字体（地址见 `scripts/build-rare-glyphs.ts`，Jigmo 需解压）。
 - 本地开发：子站引用 `http://localhost:4321/fonts/v1/fonts.css`，需要同时运行 `npm run dev:main`；未运行时页面退回系统字体，功能不受影响。
 - 构建时可设置 `NEWMAYBE_FONTS_ORIGIN` 改变子站引用的主站地址（CI 的浏览器测试设为 `http://127.0.0.1:4401`）；线上构建不要设置。

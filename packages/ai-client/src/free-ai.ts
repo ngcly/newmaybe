@@ -92,19 +92,82 @@ async function challenge(sitekey: string, signal?: AbortSignal | null): Promise<
   });
 }
 
+interface SecurityConfig {
+  required?: boolean;
+  siteKey?: string;
+}
+
+const SECURITY_CACHE_TTL_MS = 5 * 60_000;
+const securityCache = new Map<string, { config: SecurityConfig; expiresAt: number }>();
+let challengeQueue: Promise<unknown> = Promise.resolve();
+
+/** Combine an optional caller AbortSignal with a timeout without relying on AbortSignal.any (Safari <17.4). */
+function createTimeoutSignal(
+  timeoutMs: number,
+  caller?: AbortSignal | null,
+): {
+  signal: AbortSignal;
+  cleanup: () => void;
+} {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new DOMException('Timeout', 'TimeoutError')),
+    timeoutMs,
+  );
+  const onCallerAbort = () => controller.abort(caller?.reason);
+  if (caller) {
+    if (caller.aborted) {
+      clearTimeout(timer);
+      controller.abort(caller.reason);
+    } else {
+      caller.addEventListener('abort', onCallerAbort, { once: true });
+    }
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      caller?.removeEventListener('abort', onCallerAbort);
+    },
+  };
+}
+
+async function getSecurityConfig(
+  url: URL,
+  callerSignal?: AbortSignal | null,
+): Promise<SecurityConfig> {
+  const cacheKey = url.origin;
+  const cached = securityCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.config;
+
+  const { signal, cleanup } = createTimeoutSignal(15_000, callerSignal);
+  try {
+    const configResponse = await fetch(new URL('/api/security', url), { signal });
+    if (!configResponse.ok) throw new Error('免费 AI 服务尚未就绪，请稍后重试。');
+    const config = (await configResponse.json()) as SecurityConfig;
+    securityCache.set(cacheKey, { config, expiresAt: Date.now() + SECURITY_CACHE_TTL_MS });
+    return config;
+  } finally {
+    cleanup();
+  }
+}
+
+function enqueueChallenge(sitekey: string, signal?: AbortSignal | null): Promise<string> {
+  const run = () => challenge(sitekey, signal);
+  const next = challengeQueue.then(run, run);
+  challengeQueue = next.catch(() => {});
+  return next;
+}
+
 /** Shared free channel; provider-owned requests never use this challenge or endpoint. */
 export async function fetchFreeAI(endpoint: string, init: RequestInit): Promise<Response> {
   init.signal?.throwIfAborted();
   const url = new URL(endpoint, window.location.href);
-  const configResponse = await fetch(new URL('/api/security', url), {
-    signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(init.signal ? [init.signal] : [])]),
-  });
-  if (!configResponse.ok) throw new Error('免费 AI 服务尚未就绪，请稍后重试。');
-  const config = (await configResponse.json()) as { required?: boolean; siteKey?: string };
+  const config = await getSecurityConfig(url, init.signal);
   const headers = new Headers(init.headers);
   if (config.required !== false) {
     if (!config.siteKey) throw new Error('免费 AI 服务尚未就绪，请稍后重试。');
-    headers.set('X-Turnstile-Token', await challenge(config.siteKey, init.signal));
+    headers.set('X-Turnstile-Token', await enqueueChallenge(config.siteKey, init.signal));
   }
   init.signal?.throwIfAborted();
   return fetch(url, { ...init, headers });

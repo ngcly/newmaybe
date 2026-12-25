@@ -1,7 +1,8 @@
 import { fitHeading } from '../features/creative/canvas-text';
 import { loadDraft, saveDraft, INITIAL_SAVE_STATUS } from '../lib/draft-storage';
+import { loadCanvasFonts, type CanvasText } from '../lib/canvas-fonts';
 import { light } from '@newmaybe/design-tokens';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { POSTER_THEMES } from '../constants/themes';
 import type { ThemeType, RatioType, AlignType } from '../types';
 
@@ -239,25 +240,32 @@ export default function PosterGenerator({ initialQuote }: PosterGeneratorProps) 
     renderCanvas();
   }, [renderCanvas]);
 
+  // What the canvas draws, per font face. 「…」 ends a heading or quote that had to be cut short.
+  const posterFonts = useMemo<CanvasText[]>(
+    () => [
+      ['normal 32px "Noto Serif SC"', `${title}${subtitle}${quote}${watermark}…`],
+      ['bold 24px "Noto Serif SC"', author.slice(0, 1)],
+      ['italic 20px "Cormorant Garamond"', 'newmaybe.com · Editorial Studio'],
+    ],
+    [title, subtitle, quote, watermark, author],
+  );
+
   // Repaint once the brand webfonts finish loading so the first render
   // doesn't stick with fallback serif glyphs.
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      document.fonts.load('normal 64px "Noto Serif SC"'),
-      document.fonts.load('normal 32px "Noto Serif SC"'),
-      document.fonts.load('bold 24px "Noto Serif SC"'),
-      document.fonts.load('italic 20px "Cormorant Garamond"'),
-      document.fonts.ready,
-    ]).then(() => {
+    loadCanvasFonts(posterFonts).then(() => {
       if (!cancelled) renderCanvas();
     });
     return () => {
       cancelled = true;
     };
-  }, [renderCanvas]);
+  }, [renderCanvas, posterFonts]);
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
+    // A character typed a moment ago may still be on its way: export only what the fonts can draw.
+    await loadCanvasFonts(posterFonts);
+    renderCanvas();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const url = canvas.toDataURL('image/png');

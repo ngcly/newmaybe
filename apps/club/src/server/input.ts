@@ -68,10 +68,20 @@ export function commentInput(body: Record<string, unknown>) {
   };
 }
 
-export async function sourceKey(request: Request): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(request.headers.get('CF-Connecting-IP') || 'unknown'),
-  );
+export async function sourceKey(request: Request, secret?: string): Promise<string> {
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const payload = new TextEncoder().encode(`source-ip:${ip}`);
+  if (secret && secret.length >= 16) {
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    );
+    const mac = await crypto.subtle.sign('HMAC', key, payload);
+    return Array.from(new Uint8Array(mac), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+  const digest = await crypto.subtle.digest('SHA-256', payload);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

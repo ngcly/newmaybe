@@ -1,9 +1,7 @@
 /* 字体由 index.html 引用主站发布的全站共用字体（sharedFonts 插件注入），这里不再打包 */
 @import '@newmaybe/shared-styles/tokens.css';
-@import '@newmaybe/shared-styles/brand.css';
 @import '@newmaybe/design-tokens/study.css';
 @import 'tailwindcss';
-@import '@newmaybe/shared-styles/tailwind-scale.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -42,6 +40,11 @@
   --font-brush: 'Ma Shan Zheng', 'Noto Serif SC', 'Songti SC', serif;
   /* font-serif 与正文同一套衬线，不落到 Georgia 与系统宋体 */
   --font-serif: var(--serif-cn);
+  --radius-xs: calc(var(--radius) - 6px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
 
@@ -130,7 +133,7 @@
     text-orientation: upright;
   }
   .seal {
-    @apply inline-flex items-center justify-center rounded-sm bg-cinnabar text-white font-brush;
+    @apply inline-flex items-center justify-center rounded-[4px] bg-cinnabar text-white font-brush;
     box-shadow: 0 1px 3px color-mix(in srgb, var(--study-cinnabar) 40%, transparent);
   }
   .chapter-nav::-webkit-scrollbar {
@@ -138,7 +141,7 @@
   }
   .chapter-nav::-webkit-scrollbar-thumb {
     background: var(--study-scrollbar);
-    border-radius: var(--corner-sm);
+    border-radius: 2px;
   }
 }
 
@@ -254,7 +257,7 @@
 }
 .reader-vertical-wrapper::-webkit-scrollbar-thumb {
   background: var(--study-scrollbar);
-  border-radius: var(--corner-sm);
+  border-radius: 3px;
 }
 .dark .reader-vertical-wrapper::-webkit-scrollbar-thumb {
   background: var(--study-scrollbar);
@@ -291,7 +294,7 @@
   padding: 0.25rem 0.75rem;
   background-color: var(--study-cinnabar);
   color: var(--study-on-accent);
-  border-radius: var(--corner-sm);
+  border-radius: 4px;
   font-family: 'Ma Shan Zheng', 'Noto Serif SC', serif;
   box-shadow: 0 2px 6px color-mix(in srgb, var(--study-cinnabar) 35%, transparent);
   letter-spacing: 0.1em;
@@ -304,7 +307,7 @@
 .couplet-card {
   background: color-mix(in srgb, var(--study-cinnabar) 3%, transparent);
   border: 1px solid color-mix(in srgb, var(--study-cinnabar) 18%, transparent);
-  border-radius: var(--corner-md);
+  border-radius: 8px;
   padding: 1.25rem 1.5rem;
   margin: 1.25rem 0;
   transition: all 0.25s ease;
@@ -432,7 +435,7 @@
   position: relative;
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  border-radius: var(--corner-md);
+  border-radius: 12px;
   overflow: hidden;
   transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
@@ -476,7 +479,7 @@
   border-left: 3px solid var(--study-cinnabar);
   padding: 0.75rem 1rem;
   background: color-mix(in srgb, var(--study-cinnabar) 2.5%, transparent);
-  border-radius: 0 var(--corner-md) var(--corner-md) 0;
+  border-radius: 0 6px 6px 0;
   margin-top: 0.75rem;
 }
 .dark .critique-section {

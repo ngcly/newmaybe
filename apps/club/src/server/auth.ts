@@ -80,18 +80,54 @@ function randomToken() {
   ).join('');
 }
 
+async function verifyTurnstileIfConfigured(
+  request: Request,
+  env: Env,
+  body: Record<string, unknown>,
+) {
+  if (!env.TURNSTILE_SECRET_KEY) return;
+  const token =
+    request.headers.get('X-Turnstile-Token') ||
+    (typeof body.turnstileToken === 'string' ? body.turnstileToken : '');
+  if (!token || token.length > 2048) throw new InputError('请先完成人机验证', 403);
+  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      secret: env.TURNSTILE_SECRET_KEY,
+      response: token,
+      remoteip: request.headers.get('CF-Connecting-IP') || undefined,
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new InputError('人机验证服务暂不可用，请稍后重试', 503);
+  const result = (await response.json()) as { success?: boolean; hostname?: string };
+  if (!result.success || result.hostname !== new URL(request.url).hostname) {
+    throw new InputError('人机验证未通过，请重试', 403);
+  }
+}
+
 export async function authRoute(request: Request, env: Env): Promise<Response> {
   const path = new URL(request.url).pathname;
   if (request.method === 'GET' && path === '/api/auth/me')
-    return json({ user: await account(request, env) });
+    return json({
+      user: await account(request, env),
+      ...(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY
+        ? { turnstileSiteKey: env.TURNSTILE_SITE_KEY }
+        : {}),
+    });
   if (request.method === 'POST' && path === '/api/auth/logout') {
-    await env.DB.prepare('DELETE FROM author_sessions WHERE token_hash = ?')
-      .bind(await digest(sessionToken(request)))
-      .run();
+    const token = sessionToken(request);
+    if (token) {
+      await env.DB.prepare('DELETE FROM author_sessions WHERE token_hash = ?')
+        .bind(await digest(token))
+        .run();
+    }
     return json({ success: true }, 200, { 'Set-Cookie': cookie(request, '', 0) });
   }
   if (request.method === 'PUT' && path === '/api/auth/profile') {
     const user = await requireAccount(request, env);
+    await rateLimit(env.DB, `profile:${user.id}`, 20);
     const penName = field(await readInput(request), 'penName', 30, '笔名', true);
     await env.DB.prepare('UPDATE authors SET pen_name = ? WHERE id = ?')
       .bind(penName, user.id)
@@ -100,10 +136,20 @@ export async function authRoute(request: Request, env: Env): Promise<Response> {
   }
   if (request.method !== 'POST') throw new InputError('接口不存在', 404);
   if (path === '/api/auth/code') {
-    const email = emailField(await readInput(request));
+    const body = await readInput(request);
+    const email = emailField(body);
     requireMailConfiguration(env);
     await codeHash(env, 'configuration-check');
-    await rateLimit(env.DB, `login-ip:${await sourceKey(request)}`, 15);
+    const source = await sourceKey(request, env.AUTH_SECRET);
+    await rateLimit(env.DB, `login-ip:${source}`, 15);
+    await verifyTurnstileIfConfigured(request, env, body);
+    // Check 60s resend cooldown before consuming per-email and site-wide daily quotas.
+    const recent = await env.DB.prepare(
+      'SELECT 1 AS hit FROM login_challenges WHERE email = ? AND created_at > unixepoch() - 60',
+    )
+      .bind(email)
+      .first();
+    if (recent) throw new InputError('请等待 60 秒后再获取验证码', 429);
     await rateLimit(env.DB, `login-email:${await digest(email)}`, 5);
     await rateLimit(env.DB, 'login-global-day', 200, 86400);
     const id = crypto.randomUUID();
@@ -139,7 +185,7 @@ export async function authRoute(request: Request, env: Env): Promise<Response> {
     const id = field(body, 'challengeId', 64, '验证请求', true);
     const code = field(body, 'code', 6, '验证码', true);
     if (!/^\d{6}$/.test(code)) throw new InputError('请输入六位验证码');
-    await rateLimit(env.DB, `verify:${await sourceKey(request)}`, 60);
+    await rateLimit(env.DB, `verify:${await sourceKey(request, env.AUTH_SECRET)}`, 60);
     const hash = await codeHash(env, `${id}:${email}:${code}`);
     const row = await env.DB.prepare(
       `UPDATE login_challenges SET attempts=attempts+1

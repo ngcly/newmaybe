@@ -1,13 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
 import type { Topic } from '../types';
-
-const topicMarks: Record<string, string> = {
-  'deep-night': '夜',
-  'slow-living': '读',
-  'years-splendid': '年',
-  'walking-verse': '行',
-  'urban-notes': '城',
-};
 
 interface TopicCardProps {
   topic: Topic;
@@ -23,17 +14,21 @@ export default function TopicCard({ topic, isSelected, onSelect }: TopicCardProp
       aria-pressed={isSelected}
       className="club-topic-card"
     >
-      <div className="club-topic-card-top">
-        <span className="club-topic-mark" aria-hidden="true">
-          {topicMarks[topic.id] || '文'}
-        </span>
-        <span>{topic.articleCount} 篇文字</span>
+      <div className="club-topic-card-body">
+        <div className="club-topic-card-top">
+          <span className="club-topic-icon" aria-hidden="true">
+            {topic.icon}
+          </span>
+          <span className="club-topic-count">{topic.articleCount} 篇</span>
+        </div>
+        <h2>{topic.name}</h2>
+        <p>{topic.desc}</p>
       </div>
-      <h2>{topic.name}</h2>
-      <p>{topic.desc}</p>
       <div className="club-topic-card-footer">
         <span>探索专题</span>
-        <ArrowUpRight aria-hidden="true" />
+        <span className="club-topic-arrow" aria-hidden="true">
+          →
+        </span>
       </div>
     </button>
   );

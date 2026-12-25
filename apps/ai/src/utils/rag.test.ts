@@ -60,4 +60,24 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('[正文已按请求预算截断]');
     expect(prompt).toContain(document.url);
   });
+
+  it('extracts matching middle passages for long documents instead of prefix-only slicing', () => {
+    const filler = Array.from(
+      { length: 12 },
+      (_, i) => `第${i + 1}段日常记录，${'春风拂过山坡与纸页。'.repeat(20)}`,
+    ).join('\n\n');
+    const target = '关于数字花园的慢阅读方法论，关键在于建立跨文章的双向连接与留白。';
+    const doc: ContentItem = {
+      id: 'posts/deep-match',
+      title: '杂记',
+      type: 'posts',
+      category: '随笔',
+      url: 'https://newmaybe.com/writing/deep-match',
+      content: `${filler}\n\n${target}\n\n${filler}`,
+      pubDate: '2026-09-23',
+    };
+    const prompt = buildSystemPrompt([doc], '慢阅读方法论 双向连接');
+    expect(prompt).toContain(target);
+    expect(prompt.length).toBeLessThanOrEqual(MAX_SYSTEM_PROMPT_CHARS);
+  });
 });

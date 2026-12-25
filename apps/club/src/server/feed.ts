@@ -14,6 +14,7 @@ export async function readFeed(url: URL, db: D1Database): Promise<ArticlePage> {
   for (const [param, column] of [
     ['topicId', 'topic_id'],
     ['seriesTitle', 'series_title'],
+    ['author', 'author'],
   ]) {
     const value = url.searchParams.get(param);
     if (value) {
@@ -34,25 +35,47 @@ export async function readFeed(url: URL, db: D1Database): Promise<ArticlePage> {
     filter === 'featured'
       ? 'featured DESC, likes DESC, pub_date DESC, id DESC'
       : filter === 'series'
-        ? 'series_title ASC, series_order ASC, id ASC'
+        ? 'series_title ASC, author ASC, series_order ASC, id ASC'
         : 'pub_date DESC, created_at DESC, id DESC';
   // Article bodies are fetched only by the detail endpoint.
   const columns =
     'id, title, summary, author, author_seal, topic_id, topic_name, pub_date, reading_time, word_count, likes, comments_count, series_title, series_order, golden_quote, featured, created_at';
-  const { results } = await db
+  const feedQuery = db
     .prepare(
       `SELECT ${columns} FROM published_articles${conditions.length ? ' WHERE ' + conditions.join(' AND ') : ''} ORDER BY ${order} LIMIT ? OFFSET ?`,
     )
-    .bind(...bindings, limit + 1, offset)
-    .all<RawArticleSummaryRow>();
-  const { results: topics } = await db
-    .prepare('SELECT topic_id, count(*) AS count FROM published_articles GROUP BY topic_id')
-    .all<{ topic_id: string; count: number }>();
-  const { results: series } = await db
-    .prepare(
-      "SELECT series_title AS title, count(*) AS count, MIN(author) AS author FROM published_articles WHERE series_title IS NOT NULL AND series_title != '' GROUP BY series_title ORDER BY series_title",
-    )
-    .all<{ title: string; count: number; author: string }>();
+    .bind(...bindings, limit + 1, offset);
+
+  if (offset > 0) {
+    const { results } = await feedQuery.all<RawArticleSummaryRow>();
+    return {
+      articles: results.slice(0, limit).map(mapArticleSummary),
+      nextOffset: results.length > limit ? offset + limit : null,
+    };
+  }
+
+  const topicsQuery = db.prepare(
+    'SELECT topic_id, count(*) AS count FROM published_articles GROUP BY topic_id',
+  );
+  // Group series per author (via manuscripts.author_id) so identically titled series from
+  // different authors do not collide.
+  const seriesQuery = db.prepare(
+    `SELECT a.series_title AS title, count(*) AS count, MAX(a.author) AS author
+     FROM articles a
+     JOIN manuscripts m ON m.id = a.id
+     WHERE m.is_public = 1 AND a.series_title IS NOT NULL AND a.series_title != ''
+     GROUP BY m.author_id, a.series_title
+     ORDER BY a.series_title, author`,
+  );
+
+  const [feedResult, topicsResult, seriesResult] = await Promise.all([
+    feedQuery.all<RawArticleSummaryRow>(),
+    topicsQuery.all<{ topic_id: string; count: number }>(),
+    seriesQuery.all<{ title: string; count: number; author: string }>(),
+  ]);
+  const results = feedResult.results;
+  const topics = topicsResult.results;
+  const series = seriesResult.results;
   return {
     articles: results.slice(0, limit).map(mapArticleSummary),
     nextOffset: results.length > limit ? offset + limit : null,

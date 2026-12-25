@@ -1,3 +1,5 @@
+import { resolveSubdomainBrowser } from '@newmaybe/content/utils';
+
 export interface ContentItem {
   id: string;
   title: string;
@@ -10,20 +12,236 @@ export interface ContentItem {
   stage?: 'sprout' | 'bud' | 'evergreen';
 }
 
-// 解决本地开发与线上部署的跨域数据获取
-// RAG scoring weights
-const TITLE_MATCH_SCORE = 15;
-const CATEGORY_MATCH_SCORE = 5;
-const CONTENT_MATCH_CAP = 10;
-const MIN_SCORE_THRESHOLD = 3;
 const DEFAULT_RESULT_LIMIT = 3;
 export const MAX_SYSTEM_PROMPT_CHARS = 5_000;
+const BM25_K1 = 1.5;
+const BM25_B = 0.75;
+const CHUNK_TARGET_CHARS = 480;
+
+const STOP_WORDS = new Set([
+  '的',
+  '了',
+  '和',
+  '是',
+  '在',
+  '我',
+  '有',
+  '也',
+  '你',
+  '他',
+  '她',
+  '它',
+  '这',
+  '那',
+  '都',
+  '个',
+  '与',
+  '及',
+  '为',
+  '之',
+  '以',
+  '于',
+  '地',
+  '得',
+  '着',
+  '们',
+  '哪',
+  '谁',
+  '甚',
+  '么',
+  '什',
+  '几',
+  '多',
+  '少',
+  '怎',
+  '样',
+  '此',
+  '彼',
+  '本',
+  '其',
+  '好',
+  '呀',
+  '吧',
+  '呢',
+  '吗',
+  '啊',
+  '哦',
+  '哈',
+  '呗',
+  '哇',
+  '啦',
+  '嘛',
+  '哼',
+  '呸',
+  '兮',
+  '不',
+  '没',
+  '无',
+  '非',
+  '去',
+  '来',
+  '到',
+  '说',
+  '想',
+  '要',
+  '能',
+  '会',
+  '可',
+  '就',
+  '又',
+  '很',
+  '最',
+  '太',
+  '只',
+  'the',
+  'a',
+  'an',
+  'and',
+  'or',
+  'but',
+  'is',
+  'are',
+  'was',
+  'were',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'of',
+  'with',
+  'about',
+  'how',
+  'what',
+  'who',
+  'why',
+]);
+
+const zhSegmenter =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('zh-CN', { granularity: 'word' })
+    : null;
+
+/** Tokenize Chinese & English text into meaningful terms using Intl.Segmenter (with CJK bigram fallback). */
+function tokenize(text: string): string[] {
+  const normalized = text.toLowerCase();
+  const tokens: string[] = [];
+
+  if (zhSegmenter) {
+    for (const { segment, isWordLike } of zhSegmenter.segment(normalized)) {
+      if (!isWordLike) continue;
+      const trimmed = segment.trim();
+      if (!trimmed || STOP_WORDS.has(trimmed)) continue;
+      tokens.push(trimmed);
+      // Also index bigrams for 3+ char CJK compounds so sub-phrase queries match reliably.
+      if (/^[\u4e00-\u9fa5]{3,}$/.test(trimmed)) {
+        for (let i = 0; i < trimmed.length - 1; i += 1) {
+          const bigram = trimmed.slice(i, i + 2);
+          if (!STOP_WORDS.has(bigram)) tokens.push(bigram);
+        }
+      }
+    }
+    return tokens;
+  }
+
+  for (const word of normalized.match(/[a-z0-9]+/g) || []) {
+    if (!STOP_WORDS.has(word)) tokens.push(word);
+  }
+  for (const run of normalized.match(/[\u4e00-\u9fa5]+/g) || []) {
+    if (run.length === 1) {
+      if (!STOP_WORDS.has(run)) tokens.push(run);
+      continue;
+    }
+    for (let i = 0; i < run.length - 1; i += 1) {
+      const bigram = run.slice(i, i + 2);
+      if (!STOP_WORDS.has(bigram)) tokens.push(bigram);
+    }
+  }
+  return tokens;
+}
+
+export const extractKeywords = (query: string): string[] => [...new Set(tokenize(query))];
+
+/** Split a document into paragraph-aligned chunks and select the highest-scoring passages for the query. */
+function selectRelevantExcerpt(content: string, budget: number, keywords: string[]): string {
+  if (content.length <= budget) return content;
+  const marker = '\n[正文已按请求预算截断]';
+  const maxContent = Math.max(0, budget - marker.length);
+  if (maxContent <= 0) return marker.slice(0, budget);
+
+  if (keywords.length === 0) {
+    return content.slice(0, maxContent) + marker;
+  }
+
+  const paragraphs = content
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (paragraphs.length <= 1) {
+    // Single-block text: center a window around the first keyword hit.
+    const lower = content.toLowerCase();
+    let bestPos = -1;
+    for (const kw of keywords) {
+      const idx = lower.indexOf(kw);
+      if (idx >= 0 && (bestPos === -1 || idx < bestPos)) bestPos = idx;
+    }
+    if (bestPos <= 0 || bestPos < maxContent * 0.6) {
+      return content.slice(0, maxContent) + marker;
+    }
+    const start = Math.max(0, bestPos - Math.floor(maxContent * 0.25));
+    const prefix = start > 0 ? '…' : '';
+    return prefix + content.slice(start, start + maxContent - prefix.length) + marker;
+  }
+
+  // Group paragraphs into ~CHUNK_TARGET_CHARS chunks.
+  const chunks: { text: string; index: number }[] = [];
+  let buffer = '';
+  for (const para of paragraphs) {
+    if (buffer && buffer.length + para.length + 2 > CHUNK_TARGET_CHARS) {
+      chunks.push({ text: buffer, index: chunks.length });
+      buffer = para;
+    } else {
+      buffer = buffer ? `${buffer}\n\n${para}` : para;
+    }
+  }
+  if (buffer) chunks.push({ text: buffer, index: chunks.length });
+
+  const scored = chunks.map((chunk) => {
+    const lower = chunk.text.toLowerCase();
+    let hits = 0;
+    for (const kw of keywords) {
+      if (lower.includes(kw)) hits += kw.length >= 2 ? 2 : 1;
+    }
+    // Slight preference for earlier chunks when tied.
+    return { ...chunk, score: hits + (chunk.index === 0 ? 0.1 : 0) };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+  const picked: typeof scored = [];
+  let used = 0;
+  for (const chunk of scored) {
+    if (picked.length > 0 && chunk.score <= 0.1) break;
+    const sep = picked.length > 0 ? 7 : 0; // "\n\n…\n\n"
+    if (used + sep + chunk.text.length <= maxContent) {
+      picked.push(chunk);
+      used += sep + chunk.text.length;
+    } else if (picked.length === 0) {
+      picked.push({ ...chunk, text: chunk.text.slice(0, maxContent) });
+      break;
+    }
+  }
+  picked.sort((a, b) => a.index - b.index);
+  const joined = picked.map((c) => c.text).join('\n\n…\n\n');
+  return joined + marker;
+}
 
 /** Share the available context across sources so long first articles do not hide later citations. */
 export function buildReferenceContext(
   docs: ContentItem[],
   budget: number,
+  query = '',
 ): { context: string; sources: ContentItem[] } {
+  const keywords = query ? extractKeywords(query) : [];
   const sources: ContentItem[] = [];
   let context = '';
   docs.forEach((doc, index) => {
@@ -32,26 +250,15 @@ export function buildReferenceContext(
     const footer = '\n---\n';
     const contentBudget = allowance - header.length - footer.length;
     if (contentBudget <= 0) return;
-    const marker = '\n[正文已按请求预算截断]';
-    const content =
-      doc.content.length <= contentBudget
-        ? doc.content
-        : doc.content.slice(0, Math.max(0, contentBudget - marker.length)) +
-          marker.slice(0, contentBudget);
+    const content = selectRelevantExcerpt(doc.content, contentBudget, keywords);
     context += header + content + footer;
     sources.push(doc);
   });
   return { context, sources };
 }
 
-export const getContentUrl = (): string => {
-  if (typeof window !== 'undefined') {
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      return 'http://localhost:4321/all-content.json';
-    }
-  }
-  return 'https://newmaybe.com/all-content.json';
-};
+export const getContentUrl = (): string =>
+  resolveSubdomainBrowser('https://newmaybe.com/all-content.json');
 
 // 获取所有文章数据
 export const fetchAllContent = async (): Promise<ContentItem[]> => {
@@ -61,131 +268,63 @@ export const fetchAllContent = async (): Promise<ContentItem[]> => {
   return (await res.json()) as ContentItem[];
 };
 
-// 提取查询中的关键词（支持中文单字/词组与英文单词）
-export const extractKeywords = (query: string): string[] => {
-  const normalized = query.toLowerCase();
+interface IndexedDoc {
+  doc: ContentItem;
+  titleTf: Map<string, number>;
+  bodyTf: Map<string, number>;
+  categoryLower: string;
+  bodyLength: number;
+}
 
-  // 匹配所有英文单词或数字
-  const enMatches = normalized.match(/[a-z0-9]+/g) || [];
+interface CorpusIndex {
+  docs: IndexedDoc[];
+  df: Map<string, number>;
+  avgBodyLength: number;
+}
 
-  // 匹配所有中文字符
-  const cnMatches = normalized.match(/[\u4e00-\u9fa5]/g) || [];
+const indexCache = new WeakMap<ContentItem[], CorpusIndex>();
 
-  // 简单合并
-  const keywords = [...new Set([...enMatches, ...cnMatches])].filter((k) => k.length > 0);
+function countTerms(tokens: string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const token of tokens) counts.set(token, (counts.get(token) || 0) + 1);
+  return counts;
+}
 
-  // 过滤掉极常见的停用词与常用语气/代/动词（中英文，防止无意义的中文单字泛滥匹配）
-  const stopWords = new Set([
-    // 常用助词/介词/连词/代词
-    '的',
-    '了',
-    '和',
-    '是',
-    '在',
-    '我',
-    '有',
-    '也',
-    '你',
-    '他',
-    '她',
-    '它',
-    '这',
-    '那',
-    '都',
-    '个',
-    '与',
-    '及',
-    '为',
-    '之',
-    '以',
-    '于',
-    '地',
-    '得',
-    '着',
-    '们',
-    '这',
-    '那',
-    '哪',
-    '谁',
-    '甚',
-    '么',
-    '什',
-    '几',
-    '多',
-    '少',
-    '谁',
-    '怎',
-    '样',
-    '此',
-    '彼',
-    '本',
-    '其',
-    '此',
-    // 常用语气词与问候词
-    '好',
-    '呀',
-    '吧',
-    '呢',
-    '吗',
-    '啊',
-    '哦',
-    '哈',
-    '呗',
-    '哇',
-    '啦',
-    '嘛',
-    '哼',
-    '呸',
-    '兮',
-    // 常用动词/副词（无实质RAG检索意义）
-    '不',
-    '没',
-    '无',
-    '非',
-    '去',
-    '来',
-    '到',
-    '说',
-    '想',
-    '要',
-    '能',
-    '会',
-    '可',
-    '就',
-    '又',
-    '很',
-    '最',
-    '太',
-    '只',
-    // 英文停用词
-    'the',
-    'a',
-    'an',
-    'and',
-    'or',
-    'but',
-    'is',
-    'are',
-    'was',
-    'were',
-    'in',
-    'on',
-    'at',
-    'to',
-    'for',
-    'of',
-    'with',
-    'about',
-    'how',
-    'what',
-    'who',
-    'why',
-  ]);
+function getCorpusIndex(corpus: ContentItem[]): CorpusIndex {
+  const cached = indexCache.get(corpus);
+  if (cached) return cached;
 
-  return keywords.filter((k) => !stopWords.has(k));
-};
+  const df = new Map<string, number>();
+  let totalBodyLength = 0;
 
-// 检索最相关的文档（基于简易 TF-IDF 关键词匹配逻辑）
+  const docs: IndexedDoc[] = corpus.map((doc) => {
+    const titleTokens = tokenize(doc.title);
+    const bodyTokens = tokenize(doc.content);
+    const titleTf = countTerms(titleTokens);
+    const bodyTf = countTerms(bodyTokens);
+    const seen = new Set<string>([...titleTf.keys(), ...bodyTf.keys()]);
+    for (const term of seen) df.set(term, (df.get(term) || 0) + 1);
+    const bodyLength = Math.max(1, bodyTokens.length);
+    totalBodyLength += bodyLength;
+    return {
+      doc,
+      titleTf,
+      bodyTf,
+      categoryLower: (doc.category || '').toLowerCase(),
+      bodyLength,
+    };
+  });
+
+  const index: CorpusIndex = {
+    docs,
+    df,
+    avgBodyLength: corpus.length > 0 ? totalBodyLength / corpus.length : 1,
+  };
+  indexCache.set(corpus, index);
+  return index;
+}
+
+// 检索最相关的文档（基于 BM25 + 标题/分类加权）
 export const retrieveRelevantDocs = (
   query: string,
   corpus: ContentItem[],
@@ -194,43 +333,40 @@ export const retrieveRelevantDocs = (
   if (!query || corpus.length === 0) return [];
 
   const keywords = extractKeywords(query);
-  if (keywords.length === 0) {
-    // 如果没有提取出有效关键词（可能都是日常问候或语气停用词），说明与数字花园内容无关，不返回任何参考文档
-    return [];
-  }
+  if (keywords.length === 0) return [];
 
-  const scoredDocs = corpus.map((doc) => {
+  const { docs, df, avgBodyLength } = getCorpusIndex(corpus);
+  const N = docs.length;
+
+  const scoredDocs = docs.map((entry) => {
     let score = 0;
-    const titleLower = doc.title.toLowerCase();
-    const contentLower = doc.content.toLowerCase();
-    const categoryLower = (doc.category || '').toLowerCase();
+    const titleLower = entry.doc.title.toLowerCase();
 
-    keywords.forEach((keyword) => {
-      // 1. 标题匹配（权重极高：每个匹配项 15 分）
-      if (titleLower.includes(keyword)) {
-        score += TITLE_MATCH_SCORE;
+    for (const keyword of keywords) {
+      const docFreq = df.get(keyword) || 0;
+      const idf = Math.log(1 + (N - docFreq + 0.5) / (docFreq + 0.5));
+
+      const titleCount = entry.titleTf.get(keyword) || (titleLower.includes(keyword) ? 1 : 0);
+      if (titleCount > 0) {
+        score += 4.5 * idf;
       }
 
-      // 2. 分类匹配（权重中：每个匹配项 5 分）
-      if (categoryLower.includes(keyword)) {
-        score += CATEGORY_MATCH_SCORE;
+      if (entry.categoryLower && entry.categoryLower.includes(keyword)) {
+        score += 1.5 * idf;
       }
 
-      // 3. 全文正文匹配（权重低：每个出现次数 1 分，上限 10 分防止长文垄断）
-      if (contentLower.includes(keyword)) {
-        const regex = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
-        const matches = contentLower.match(regex);
-        const matchCount = matches ? matches.length : 0;
-        score += Math.min(matchCount, CONTENT_MATCH_CAP);
+      const tf = entry.bodyTf.get(keyword) || 0;
+      if (tf > 0) {
+        const norm = 1 - BM25_B + BM25_B * (entry.bodyLength / avgBodyLength);
+        score += idf * ((tf * (BM25_K1 + 1)) / (tf + BM25_K1 * norm));
       }
-    });
+    }
 
-    return { doc, score };
+    return { doc: entry.doc, score };
   });
 
-  // 过滤掉得分低于阈值的文档
   return scoredDocs
-    .filter((item) => item.score >= MIN_SCORE_THRESHOLD)
+    .filter((item) => item.score >= 1.2)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 };
@@ -238,6 +374,7 @@ export const retrieveRelevantDocs = (
 // 构造大语言模型的 System Prompt
 export const buildRagPrompt = (
   relevantDocs: ContentItem[],
+  query = '',
 ): { prompt: string; sources: ContentItem[] } => {
   let sources: ContentItem[] = [];
   let prompt = `你叫“newmaybe 智能园丁”，是 newmaybe.com（作者林的数字花园）的 AI 写作伴侣与风格化共创引擎。
@@ -262,6 +399,7 @@ export const buildRagPrompt = (
     const referenceContext = buildReferenceContext(
       relevantDocs,
       MAX_SYSTEM_PROMPT_CHARS - prompt.length - requirements.length,
+      query,
     );
     prompt += referenceContext.context;
     sources = referenceContext.sources;
@@ -277,14 +415,13 @@ export const buildRagPrompt = (
   return { prompt, sources };
 };
 
-export const buildSystemPrompt = (relevantDocs: ContentItem[]): string =>
-  buildRagPrompt(relevantDocs).prompt;
+export const buildSystemPrompt = (relevantDocs: ContentItem[], query = ''): string =>
+  buildRagPrompt(relevantDocs, query).prompt;
 
 // 探测孤立节点（没有任何双向连接的节点）
 export const detectOrphanNodes = (corpus: ContentItem[]): ContentItem[] => {
   const connectedIds = new Set<string>();
 
-  // 收集所有被主动引用的节点ID
   corpus.forEach((item) => {
     if (item.connections && Array.isArray(item.connections)) {
       item.connections.forEach((connId) => {
@@ -294,12 +431,9 @@ export const detectOrphanNodes = (corpus: ContentItem[]): ContentItem[] => {
   });
 
   return corpus.filter((item) => {
-    // 只有 posts 和 notes 作为花园核心节点进行诊断
     if (item.type !== 'posts' && item.type !== 'notes') return false;
-
     const hasOutgoing = item.connections && item.connections.length > 0;
     const hasIncoming = connectedIds.has(item.id);
-
     return !hasOutgoing && !hasIncoming;
   });
 };
@@ -316,36 +450,47 @@ export interface LinkSuggestion {
   commonKeywords: string[];
 }
 
-// 智能关联推荐：寻找内容相似但未建立连接的节点
+// 智能关联推荐：预分词 + IDF 加权寻找内容相似但未建立连接的节点
 export const getLinkSuggestions = (corpus: ContentItem[], limit = 6): LinkSuggestion[] => {
   const suggestions: LinkSuggestion[] = [];
   const targets = corpus.filter((item) => item.type === 'notes' || item.type === 'posts');
+  const { df } = getCorpusIndex(corpus);
+  const N = Math.max(1, corpus.length);
 
-  for (let i = 0; i < targets.length; i++) {
-    const docA = targets[i];
-    // 提取 docA 的关键特征词（标题权重高，内容取前 300 字）
-    const kwA = extractKeywords(`${docA.title} ${docA.title} ${docA.content.slice(0, 300)}`);
-    if (kwA.length === 0) continue;
-    const setA = new Set(kwA);
+  // Pre-extract meaningful multi-character or English terms once per document (O(N), not O(N^2)).
+  const precomputed = targets.map((doc) => ({
+    doc,
+    terms: new Set(
+      extractKeywords(`${doc.title} ${doc.content.slice(0, 400)}`).filter((k) => k.length >= 2),
+    ),
+  }));
 
-    for (let j = i + 1; j < targets.length; j++) {
-      const docB = targets[j];
+  for (let i = 0; i < precomputed.length; i += 1) {
+    const a = precomputed[i];
+    if (a.terms.size === 0) continue;
 
-      // 检查是否已经连接
+    for (let j = i + 1; j < precomputed.length; j += 1) {
+      const b = precomputed[j];
       const alreadyConnected =
-        (docA.connections && docA.connections.includes(docB.id)) ||
-        (docB.connections && docB.connections.includes(docA.id));
-
+        (a.doc.connections && a.doc.connections.includes(b.doc.id)) ||
+        (b.doc.connections && b.doc.connections.includes(a.doc.id));
       if (alreadyConnected) continue;
 
-      const kwB = extractKeywords(`${docB.title} ${docB.title} ${docB.content.slice(0, 300)}`);
-      const common = kwB.filter((k) => setA.has(k));
+      const common: string[] = [];
+      let weightedScore = 0;
+      for (const term of b.terms) {
+        if (a.terms.has(term)) {
+          common.push(term);
+          const docFreq = df.get(term) || 1;
+          weightedScore += Math.log(1 + (N - docFreq + 0.5) / (docFreq + 0.5));
+        }
+      }
 
       if (common.length >= 2) {
         suggestions.push({
-          source: docA,
-          target: docB,
-          score: common.length,
+          source: a.doc,
+          target: b.doc,
+          score: Number(weightedScore.toFixed(2)),
           commonKeywords: common.slice(0, 4),
         });
       }

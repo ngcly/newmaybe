@@ -8,6 +8,7 @@ import { enabled } from './apps';
 for (const [app, port] of [
   ['main', 4401],
   ['graph', 4402],
+  ['ai', 4403],
   ['studio', 4404],
   ['study', 4405],
   ['club', 4406],

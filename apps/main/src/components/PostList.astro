@@ -1,21 +1,18 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import SectionHead from './SectionHead.astro';
 
 interface Props {
   posts: CollectionEntry<'posts'>[];
-  index?: string;
   heading?: string;
-  subheading?: string;
+  headingCn?: string;
   showMore?: boolean;
   showHeading?: boolean;
 }
 
 const {
   posts,
-  index = '壹',
-  heading = '近期文字',
-  subheading = '新写与旧作',
+  heading = 'Writing',
+  headingCn = '近期文字',
   showMore = true,
   showHeading = true,
 } = Astro.props;
@@ -27,12 +24,17 @@ const fmt = (d: Date) => d.toLocaleDateString('zh-CN', { year: 'numeric', month:
   <div class="wrap">
     {
       showHeading && (
-        <SectionHead
-          index={index}
-          title={heading}
-          subtitle={subheading}
-          more={showMore ? { href: '/writing', label: '全部文字' } : undefined}
-        />
+        <div class="section-head reveal">
+          <h2>
+            {heading}
+            <span class="cn">{headingCn}</span>
+          </h2>
+          {showMore && (
+            <a href="/writing" class="more">
+              全部文字 →
+            </a>
+          )}
+        </div>
       )
     }
 
@@ -61,6 +63,39 @@ const fmt = (d: Date) => d.toLocaleDateString('zh-CN', { year: 'numeric', month:
 <style>
   .section {
     padding: 4.5rem 0;
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 3.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .section-head h2 {
+    font-family: var(--serif-en);
+    font-weight: 600;
+    font-size: var(--fs-2xl);
+    letter-spacing: 0.01em;
+    color: var(--ink);
+  }
+  .section-head h2 .cn {
+    font-family: var(--serif-cn);
+    font-size: var(--fs-lg);
+    color: var(--ink-faint);
+    font-weight: 400;
+    margin-left: 0.8rem;
+  }
+  .section-head .more {
+    font-size: var(--fs-sm);
+    color: var(--ochre);
+    text-decoration: none;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.3s;
+  }
+  .section-head .more:hover {
+    border-color: var(--ochre);
   }
   .post {
     padding: 2.2rem 0;

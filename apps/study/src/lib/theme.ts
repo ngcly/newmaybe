@@ -1,38 +1,24 @@
 // 夜读（玄青暗黑）模式：主题读写与切换
-import { getPreferredTheme, syncBrowserTheme } from '@newmaybe/design-tokens/browser-theme';
+import {
+  getPreferredTheme,
+  setSiteTheme,
+  toggleSiteTheme,
+} from '@newmaybe/design-tokens/browser-theme';
 export { getCurrentTheme, subscribeTheme } from '@newmaybe/design-tokens/browser-theme';
 
 export type Theme = 'light' | 'dark';
 const KEY = 'linxia:theme';
-
-function setCookieTheme(t: Theme) {
-  if (typeof document === 'undefined') return;
-  const domainAttr = window.location.hostname.includes('newmaybe.com')
-    ? '; domain=.newmaybe.com'
-    : '';
-  document.cookie = `theme=${t}; path=/${domainAttr}; max-age=31536000; SameSite=Lax`;
-}
 
 export function getTheme(): Theme {
   return getPreferredTheme();
 }
 
 export function applyTheme(t: Theme) {
-  document.documentElement.classList.toggle('dark', t === 'dark');
-  document.documentElement.classList.toggle('light', t === 'light');
-  syncBrowserTheme(t);
-  setCookieTheme(t);
+  setSiteTheme(t, KEY);
 }
 
 export function toggleTheme(): Theme {
-  const next: Theme = getTheme() === 'dark' ? 'light' : 'dark';
-  try {
-    localStorage.setItem(KEY, next);
-  } catch {
-    /* ignore */
-  }
-  applyTheme(next);
-  return next;
+  return toggleSiteTheme(KEY);
 }
 
 // ---- 阅读器字体（宋/楷） ----

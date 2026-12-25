@@ -186,6 +186,17 @@ html.js .reveal.in {
   }
 }
 
+/* 各页面通用英文斜体 eyebrow 眉标（Cormorant 真斜体，与中文字体形成轻重对比） */
+.eyebrow {
+  font-family: var(--serif-en);
+  font-style: italic;
+  font-size: var(--fs-md);
+  color: var(--ochre);
+  letter-spacing: 0.05em;
+  display: block;
+  margin-bottom: 1rem;
+}
+
 /* 筛选与切换：纯文字，选中项墨色加赭石下划线（文字页、拾遗、花园共用） */
 .filter-bar {
   display: flex;

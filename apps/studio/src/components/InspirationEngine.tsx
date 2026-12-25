@@ -1,7 +1,6 @@
-import { fetchFreeAI } from '@newmaybe/ai-client/free-ai';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { DailyPoem, Prompt } from '../types';
-import { readAIResponse } from '@newmaybe/ai-client';
+import { AI_STORAGE_KEYS, sendAIChat } from '@newmaybe/ai-client';
 
 interface InspirationEngineProps {
   resolveSubdomain: (url: string) => string;
@@ -17,6 +16,13 @@ export default function InspirationEngine({ resolveSubdomain }: InspirationEngin
   const [aiError, setAiError] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('随笔');
   const [copiedPromptMsg, setCopiedPromptMsg] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   // Daily poem via jinrishici SDK
   useEffect(() => {
@@ -77,37 +83,48 @@ export default function InspirationEngine({ resolveSubdomain }: InspirationEngin
   }, []);
 
   const handleGeneratePrompt = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setAiLoading(true);
     setAiPrompt(null);
     setAiError(false);
     try {
+      const provider = localStorage.getItem(AI_STORAGE_KEYS.provider) || 'free';
+      const apiKey = (localStorage.getItem(AI_STORAGE_KEYS.apiKey) || '').trim();
+      const model = (localStorage.getItem(AI_STORAGE_KEYS.model) || '').trim();
+      const baseUrl = (localStorage.getItem(AI_STORAGE_KEYS.customBaseUrl) || '').trim();
       const endpoint = resolveSubdomain('https://ai.newmaybe.com') + '/api/chat';
-      const res = await fetchFreeAI(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [
-            {
-              role: 'system',
-              content:
-                '你是一位中文文学写作教练，擅长随笔、诗歌、散文创作。请根据用户指定的写作分类，生成一条具体、有画面感的写作命题。只返回命题本身，50-80字，不加任何前缀或解释，以句号结尾。',
-            },
-            { role: 'user', content: `请为"${selectedCategory}"分类生成一条写作命题。` },
-          ],
-        }),
+      const text = await sendAIChat({
+        provider,
+        apiKey,
+        model,
+        baseUrl,
+        freeEndpoint: endpoint,
+        mode: 'studio_prompt',
+        signal: controller.signal,
+        messages: [
+          {
+            role: 'system',
+            content:
+              '你是一位中文文学写作教练，擅长随笔、诗歌、散文创作。请根据用户指定的写作分类，生成一条具体、有画面感的写作命题。只返回命题本身，50-80字，不加任何前缀或解释，以句号结尾。',
+          },
+          { role: 'user', content: `请为"${selectedCategory}"分类生成一条写作命题。` },
+        ],
       });
-      const text = await readAIResponse(res);
+      if (controller.signal.aborted) return;
       if (text.trim()) {
         setAiPrompt({ category: selectedCategory, text: text.trim() });
       } else throw new Error('Empty AI response');
     } catch {
+      if (controller.signal.aborted) return;
       setAiError(true);
       setAiPrompt({
         category: selectedCategory,
         text: '在一个没有手机信号的山中小屋里，用一封信记录下这24小时内所有细微的感受与念头。',
       });
     } finally {
-      setAiLoading(false);
+      if (!controller.signal.aborted) setAiLoading(false);
     }
   };
 

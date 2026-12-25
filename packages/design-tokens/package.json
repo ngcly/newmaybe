@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser-theme": "./src/browser-theme.ts",
+    "./theme-bootstrap": "./src/theme-bootstrap.ts",
     "./theme-chrome": "./src/ThemeChrome.astro",
     "./tokens.css": "./tokens.css",
     "./study.css": "./study.css"

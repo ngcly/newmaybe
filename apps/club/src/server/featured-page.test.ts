@@ -59,6 +59,8 @@ test('serves an independent document and supports HEAD without returning its bod
   };
   const response = await featuredPage(request('/featured/issue-001'), assets, catalog);
   expect(response.status).toBe(200);
+  expect(response.headers.get('Content-Security-Policy')).toContain("connect-src 'none'");
+  expect(response.headers.get('X-Frame-Options')).toBe('DENY');
   expect(await response.text()).toContain('独立页面');
   const head = await featuredPage(request('/featured/issue-001', 'HEAD'), assets, catalog);
   expect(head.status).toBe(200);

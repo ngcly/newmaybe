@@ -1,5 +1,9 @@
 import { CARD_THEMES } from '@newmaybe/design-tokens';
 import type { CardTheme, CardType, FragmentForm, ExcerptForm } from './types';
+import { loadCanvasFonts } from '../../lib/canvas-fonts';
+
+const SERIF = '"Noto Serif SC", "Songti SC", serif';
+const LATIN = '"Cormorant Garamond", Georgia, serif';
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
@@ -77,7 +81,22 @@ export async function downloadCard(
   fragForm: FragmentForm,
   excForm: ExcerptForm,
 ) {
-  await document.fonts.ready;
+  // 「…」 ends a line that had to be cut short.
+  await loadCanvasFonts(
+    cardType === 'fragment'
+      ? [
+          [`italic 16px ${LATIN}`, fragForm.pubDate],
+          [`22px ${SERIF}`, `${fragForm.content}…${fragForm.location}${fragForm.mood}`],
+        ]
+      : [
+          [`normal 90px ${LATIN}`, '"'],
+          [
+            `22px ${SERIF}`,
+            `${excForm.content}…— ${excForm.author}${excForm.source}${excForm.comment}`,
+          ],
+          [`bold 11px ${SERIF}`, '随感'],
+        ],
+  );
 
   const width = 800;
   const height = 500;
@@ -100,13 +119,13 @@ export async function downloadCard(
 
   if (cardType === 'fragment') {
     ctx.fillStyle = themeColors.textFaint;
-    ctx.font = 'italic 16px "Cormorant Garamond", Georgia, serif';
+    ctx.font = `italic 16px ${LATIN}`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
     ctx.fillText(fragForm.pubDate, width - 60, 60);
 
     ctx.fillStyle = themeColors.textSoft;
-    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.font = `22px ${SERIF}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
 
@@ -120,7 +139,7 @@ export async function downloadCard(
     ctx.stroke();
 
     ctx.fillStyle = themeColors.textFaint;
-    ctx.font = '14px "Noto Serif SC", "Songti SC", serif';
+    ctx.font = `14px ${SERIF}`;
     ctx.textBaseline = 'middle';
     if (fragForm.location) {
       drawPin(ctx, 66, height - 65, 14);
@@ -134,27 +153,27 @@ export async function downloadCard(
   } else {
     ctx.fillStyle = themeColors.accent;
     ctx.globalAlpha = 0.15;
-    ctx.font = 'normal 90px "Cormorant Garamond", Georgia, serif';
+    ctx.font = `normal 90px ${LATIN}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillText('"', 50, 45);
     ctx.globalAlpha = 1.0;
 
     ctx.fillStyle = themeColors.text;
-    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.font = `22px ${SERIF}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
 
     const endY = drawWrappedText(ctx, excForm.content, 60, 110, width - 120, 38, height - 205);
 
     ctx.fillStyle = themeColors.textSoft;
-    ctx.font = '16px "Noto Serif SC", "Songti SC", serif';
+    ctx.font = `16px ${SERIF}`;
     ctx.textAlign = 'right';
     const authorY = endY + 15 > height - 180 ? height - 170 : endY + 15;
     ctx.fillText(`— ${excForm.author}`, width - 60, authorY);
     if (excForm.source) {
       ctx.fillStyle = themeColors.textFaint;
-      ctx.font = '14px "Noto Serif SC", "Songti SC", serif';
+      ctx.font = `14px ${SERIF}`;
       ctx.fillText(excForm.source, width - 60, authorY + 22);
     }
 
@@ -170,12 +189,12 @@ export async function downloadCard(
       ctx.setLineDash([]);
 
       ctx.fillStyle = themeColors.accent;
-      ctx.font = 'bold 11px "Noto Serif SC", "Songti SC", serif';
+      ctx.font = `bold 11px ${SERIF}`;
       ctx.textAlign = 'left';
       ctx.fillText('随感', 60, commentStartY + 15);
 
       ctx.fillStyle = themeColors.textSoft;
-      ctx.font = '14px "Noto Serif SC", "Songti SC", serif';
+      ctx.font = `14px ${SERIF}`;
       drawWrappedText(ctx, excForm.comment, 60, commentStartY + 35, width - 120, 22, height - 50);
     }
   }

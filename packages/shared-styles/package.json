@@ -2,6 +2,7 @@
   "name": "@newmaybe/shared-styles",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "exports": {
     "./FontStylesheet.astro": "./FontStylesheet.astro",
     "./base.css": "./base.css",
@@ -14,8 +15,6 @@
     "./tokens.css": "./tokens.css"
   },
   "dependencies": {
-    "@fontsource/cormorant-garamond": "~5.2.11",
-    "@fontsource/noto-serif-sc": "~5.2.9",
     "@newmaybe/design-tokens": "*"
   }
 }

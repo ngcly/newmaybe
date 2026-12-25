@@ -1,0 +1,84 @@
+---
+import '@newmaybe/shared-styles/base.css';
+import ThemeChrome from '@newmaybe/design-tokens/theme-chrome';
+import FontStylesheet from '@newmaybe/shared-styles/FontStylesheet.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  canonical: string;
+  showThemeToggle?: boolean;
+}
+
+const { title, description, canonical, showThemeToggle = true } = Astro.props;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <ThemeChrome />
+    <FontStylesheet />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="index, follow" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content="https://newmaybe.com/og-default.png" />
+    <meta property="og:site_name" content="newmaybe" />
+    <meta property="og:locale" content="zh_CN" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content="https://newmaybe.com/og-default.png" />
+
+    <slot name="head" />
+  </head>
+  <body>
+    {
+      showThemeToggle && (
+        <button
+          type="button"
+          id="lab-theme-toggle"
+          aria-label="切换明暗主题"
+          style="position:fixed;bottom:1rem;right:1rem;z-index:40;padding:0.35rem 0.7rem;border:1px solid var(--line);border-radius:var(--corner-sm);background:var(--paper-blur);backdrop-filter:blur(8px);color:var(--ink-soft);font-family:var(--serif-cn);font-size:var(--fs-xs);cursor:pointer;"
+        >
+          夜读
+        </button>
+      )
+    }
+    <slot />
+    <script>
+      import {
+        getCurrentTheme,
+        subscribeTheme,
+        toggleSiteTheme,
+      } from '@newmaybe/design-tokens/browser-theme';
+      const btn = document.getElementById('lab-theme-toggle');
+      if (btn) {
+        const syncLabel = () => {
+          const dark = getCurrentTheme() === 'dark';
+          btn.textContent = dark ? '日间' : '夜读';
+          btn.setAttribute('aria-label', dark ? '切换浅色模式' : '切换深色模式');
+        };
+        syncLabel();
+        subscribeTheme(syncLabel);
+        btn.addEventListener('click', () => toggleSiteTheme());
+      }
+    </script>
+  </body>
+</html>

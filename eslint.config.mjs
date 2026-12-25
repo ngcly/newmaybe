@@ -30,9 +30,15 @@ export default [
   // Astro files
   ...astroPlugin.configs.recommended,
 
-  // React app files — hooks & refresh rules only
+  // React app frontend files — hooks & refresh rules only (exclude Astro apps and Cloudflare Workers)
   {
-    files: ['apps/*/**/*.{ts,tsx}'],
+    files: ['apps/{ai,club,studio,study}/src/**/*.{ts,tsx}'],
+    ignores: [
+      'apps/*/src/worker.ts',
+      'apps/*/src/security.ts',
+      'apps/*/src/server/**',
+      'apps/*/src/test/**',
+    ],
     plugins: {
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,

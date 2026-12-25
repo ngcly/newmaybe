@@ -2,7 +2,6 @@
 import type { CollectionEntry } from 'astro:content';
 import { render } from 'astro:content';
 import SealStamp from './SealStamp.astro';
-import SectionHead from './SectionHead.astro';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -21,19 +20,22 @@ const fmtDate = (d: Date) =>
 
 <section class="section-echoes" id="echoes">
   <div class="wrap">
-    <SectionHead
-      index="贰"
-      title="念头与拾遗"
-      subtitle="瞬息与摘录"
-      intro="一侧是即时生发的瞬息手记，一侧是偶遇驻留的他山字句。"
-    />
+    <div class="section-head reveal">
+      <div>
+        <span class="eyebrow">Echoes & Fragments</span>
+        <h2>
+          念头与拾遗<span class="cn">瞬息与摘录</span>
+        </h2>
+      </div>
+      <p class="section-intro">一侧是即时生发的瞬息手记，一侧是偶遇驻留的他山字句。</p>
+    </div>
 
     <div class={`echoes-grid ${!(fragment && excerpt) ? 'is-single' : ''}`}>
       {
         fragment && FragmentContent && (
           <article class="echo-card frag-card reveal">
             <div class="card-top">
-              <span class="badge-text">最新念头</span>
+              <span class="badge-text">Fragment · 最新念头</span>
             </div>
 
             <div class="card-body frag-body">
@@ -64,7 +66,7 @@ const fmtDate = (d: Date) =>
         excerpt && ExcerptContent && (
           <figure class="echo-card excerpt-card reveal">
             <div class="card-top">
-              <span class="badge-text">今日拾遗</span>
+              <span class="badge-text">Excerpt · 今日拾遗</span>
             </div>
 
             <div class="card-body excerpt-body">
@@ -100,6 +102,39 @@ const fmtDate = (d: Date) =>
 <style>
   .section-echoes {
     padding: 4.5rem 0;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 3rem;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+  }
+
+  .section-head h2 {
+    font-family: var(--serif-cn);
+    font-weight: 500;
+    font-size: var(--fs-2xl);
+    letter-spacing: 0.02em;
+    color: var(--ink);
+  }
+
+  .section-head h2 .cn {
+    font-family: var(--serif-cn);
+    font-size: var(--fs-lg);
+    color: var(--ink-faint);
+    font-weight: 400;
+    margin-left: 0.8rem;
+  }
+
+  .section-intro {
+    color: var(--ink-soft);
+    font-size: var(--fs-sm);
+    max-width: 32ch;
+    line-height: 1.7;
+    margin: 0;
   }
 
   /* 保留双栏对齐，让每则文字按内容自然收尾。 */
@@ -303,6 +338,13 @@ const fmtDate = (d: Date) =>
   @media (max-width: 680px) {
     .section-echoes {
       padding: 3.5rem 0;
+    }
+
+    .section-head {
+      flex-direction: column;
+      align-items: flex-start;
+      margin-bottom: 2rem;
+      gap: 0.8rem;
     }
 
     .card-top {

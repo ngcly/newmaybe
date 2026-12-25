@@ -29,3 +29,30 @@ export function subscribeTheme(listener: () => void): () => void {
 export function syncBrowserTheme(theme: SiteTheme, targetDocument: Document = document): void {
   controller().sync(theme, targetDocument);
 }
+
+/** Apply a theme, persist it across subdomains via cookie, and sync browser chrome. */
+export function setSiteTheme(theme: SiteTheme, storageKey?: string): void {
+  controller().apply(theme);
+  if (typeof document !== 'undefined') {
+    const isProdDomain =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'newmaybe.com' ||
+        window.location.hostname.endsWith('.newmaybe.com'));
+    const domainAttr = isProdDomain ? '; domain=.newmaybe.com' : '';
+    document.cookie = `theme=${theme}; path=/${domainAttr}; max-age=31536000; SameSite=Lax`;
+  }
+  if (storageKey) {
+    try {
+      localStorage.setItem(storageKey, theme);
+    } catch {
+      /* Storage may be unavailable in private contexts; cookie still applies. */
+    }
+  }
+}
+
+/** Toggle between light and dark theme and return the new active theme. */
+export function toggleSiteTheme(storageKey?: string): SiteTheme {
+  const next: SiteTheme = getCurrentTheme() === 'dark' ? 'light' : 'dark';
+  setSiteTheme(next, storageKey);
+  return next;
+}

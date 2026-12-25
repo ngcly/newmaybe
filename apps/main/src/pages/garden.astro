@@ -76,6 +76,7 @@ memories.forEach((mem) => {
     <div class="wrap">
       <header class="page-head reveal">
         <div class="head-left-col">
+          <span class="eyebrow">Digital Garden & Wiki</span>
           <h1>花园<span class="zh">落叶与档案</span></h1>
           <div class="graph-action">
             <a
@@ -98,9 +99,15 @@ memories.forEach((mem) => {
       </header>
 
       <!-- 选项卡切换器 -->
-      <div class="tab-controls filter-bar reveal">
-        <button class="tab-btn filter-tab active" data-tab="notes">笔记落叶集</button>
-        <button class="tab-btn filter-tab" data-tab="memories">记忆档案库</button>
+      <div class="tab-controls reveal">
+        <button class="tab-btn active" data-tab="notes">
+          <span class="btn-label-zh">笔记落叶集</span>
+          <span class="btn-label-en" lang="en">Seedlings</span>
+        </button>
+        <button class="tab-btn" data-tab="memories">
+          <span class="btn-label-zh">记忆档案库</span>
+          <span class="btn-label-en" lang="en">Archive</span>
+        </button>
       </div>
 
       <!-- 选项卡内容：笔记落叶集 -->
@@ -276,17 +283,59 @@ memories.forEach((mem) => {
     transform: translate(2px, -2px);
   }
 
-  /* Tab 切换控制：沿用全站筛选样式，下划线落在分隔线上 */
+  /* Tab 切换控制 */
   .tab-controls {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
     gap: 2.2rem;
     margin: 3.5rem 0 2.2rem;
     border-bottom: 1px solid var(--line);
+    width: 100%;
   }
-  .tab-controls .filter-tab {
-    padding: 0.6rem 0.1rem;
+  .tab-btn {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    padding: 0.6rem 0;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    transition:
+      color 0.3s ease,
+      border-color 0.3s ease;
+    color: var(--ink-soft);
+    margin-bottom: -1px;
   }
-  .tab-controls .filter-tab::after {
-    bottom: -1px;
+  .tab-btn .btn-label-zh {
+    font-family: var(--serif-cn), serif;
+    font-size: var(--fs-md);
+    font-weight: 400;
+    color: inherit;
+    transition: color 0.3s;
+  }
+  .tab-btn .btn-label-en {
+    font-family: var(--serif-en), serif;
+    font-style: italic;
+    font-size: var(--fs-xs);
+    color: var(--ink-faint);
+    transition: color 0.3s ease;
+  }
+  .tab-btn:hover {
+    color: var(--ochre);
+    border-bottom-color: color-mix(in srgb, var(--ochre) 40%, transparent);
+  }
+  .tab-btn.active {
+    color: var(--ink);
+    border-bottom-color: var(--ochre);
+  }
+  .tab-btn.active .btn-label-zh {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .tab-btn.active .btn-label-en {
+    color: var(--ochre);
   }
 
   /* Tab 内容区 */

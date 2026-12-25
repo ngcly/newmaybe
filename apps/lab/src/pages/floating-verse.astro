@@ -1,51 +1,13 @@
 ---
-import '@newmaybe/shared-styles/base.css';
-import ThemeChrome from '@newmaybe/design-tokens/theme-chrome';
-import FontStylesheet from '@newmaybe/shared-styles/FontStylesheet.astro';
+import LabLayout from '../layouts/LabLayout.astro';
 ---
 
-<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <ThemeChrome />
-    <FontStylesheet />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="index, follow" />
-
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="shortcut icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-
-    <title>随风诗词画布 · newmaybe 实验 02</title>
-    <meta
-      name="description"
-      content="随风诗词画布 - newmaybe 实验 02。用物理粒子系统在网页画布上呈现的动态漂浮诗词，感受文字流动的视觉诗意。"
-    />
-    <link rel="canonical" href="https://lab.newmaybe.com/floating-verse" />
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="随风诗词画布 · newmaybe 实验 02" />
-    <meta
-      property="og:description"
-      content="随风诗词画布 - newmaybe 实验 02。用物理粒子系统在网页画布上呈现的动态漂浮诗词，感受文字流动的视觉诗意。"
-    />
-    <meta property="og:url" content="https://lab.newmaybe.com/floating-verse" />
-    <meta property="og:image" content="https://newmaybe.com/og-default.png" />
-    <meta property="og:site_name" content="newmaybe" />
-    <meta property="og:locale" content="zh_CN" />
-
-    <!-- Twitter -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="随风诗词画布 · newmaybe 实验 02" />
-    <meta
-      name="twitter:description"
-      content="随风诗词画布 - newmaybe 实验 02。用物理粒子系统在网页画布上呈现的动态漂浮诗词，感受文字流动的视觉诗意。"
-    />
-    <meta name="twitter:image" content="https://newmaybe.com/og-default.png" />
-
+<LabLayout
+  title="随风诗词画布 · newmaybe 实验 02"
+  description="随风诗词画布 - newmaybe 实验 02。用物理粒子系统在网页画布上呈现的动态漂浮诗词，感受文字流动的视觉诗意。"
+  canonical="https://lab.newmaybe.com/floating-verse"
+>
+  <Fragment slot="head">
     <style>
       * {
         margin: 0;
@@ -112,224 +74,222 @@ import FontStylesheet from '@newmaybe/shared-styles/FontStylesheet.astro';
         background: rgba(38, 35, 32, 0.7);
       }
     </style>
-  </head>
-  <body>
-    <header>
-      <a href="/#" class="back-link">← 返回实验室</a>
-    </header>
+  </Fragment>
+  <header>
+    <a href="/#" class="back-link">← 返回实验室</a>
+  </header>
 
-    <!-- 粒子画布 -->
-    <canvas id="canvas"></canvas>
+  <!-- 粒子画布 -->
+  <canvas id="canvas"></canvas>
 
-    <div class="info-tip">滑动鼠标抚平涟漪，文字会在离开后静静重组 ── 戴望舒《雨巷》节选</div>
+  <div class="info-tip">滑动鼠标抚平涟漪，文字会在离开后静静重组 ── 戴望舒《雨巷》节选</div>
 
-    <script is:inline>
-      // 诗歌数据
-      const verses = [
-        '撑着油纸伞，独自',
-        '彷徨在悠长、悠长',
-        '又寂寥的雨巷',
-        '我希望逢着',
-        '一个丁香一样地',
-        '结着愁怨的姑娘',
-        '她是有',
-        '丁香一样的颜色',
-        '丁香一样的芬芳',
-      ];
+  <script is:inline>
+    // 诗歌数据
+    const verses = [
+      '撑着油纸伞，独自',
+      '彷徨在悠长、悠长',
+      '又寂寥的雨巷',
+      '我希望逢着',
+      '一个丁香一样地',
+      '结着愁怨的姑娘',
+      '她是有',
+      '丁香一样的颜色',
+      '丁香一样的芬芳',
+    ];
 
-      const canvas = document.getElementById('canvas');
-      const ctx = canvas.getContext('2d');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
 
-      let width = (canvas.width = window.innerWidth);
-      let height = (canvas.height = window.innerHeight);
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
 
-      const mouse = { x: -1000, y: -1000, active: false };
-      const particles = [];
-      const springK = 0.025; // 弹性系数 (回弹力)
-      const damping = 0.85; // 摩擦阻尼 (防止简谐振动不停止)
-      const mouseRadius = 90; // 鼠标排斥范围 (像素)
-      const repulsion = 0.22; // 排斥强度
+    const mouse = { x: -1000, y: -1000, active: false };
+    const particles = [];
+    const springK = 0.025; // 弹性系数 (回弹力)
+    const damping = 0.85; // 摩擦阻尼 (防止简谐振动不停止)
+    const mouseRadius = 90; // 鼠标排斥范围 (像素)
+    const repulsion = 0.22; // 排斥强度
 
-      // 获取主站主题颜色
-      function getThemeColors() {
-        const style = getComputedStyle(document.documentElement);
-        return {
-          ink: style.getPropertyValue('--ink').trim(),
-          line: style.getPropertyValue('--line').trim(),
-          ochre: style.getPropertyValue('--ochre').trim(),
-        };
+    // 获取主站主题颜色
+    function getThemeColors() {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        ink: style.getPropertyValue('--ink').trim(),
+        line: style.getPropertyValue('--line').trim(),
+        ochre: style.getPropertyValue('--ochre').trim(),
+      };
+    }
+
+    let currentColors = getThemeColors();
+
+    // 粒子结构
+    class Particle {
+      constructor(char, tx, ty) {
+        this.char = char;
+        this.targetX = tx;
+        this.targetY = ty;
+        // 初始位置随机漂移
+        this.x = tx + (Math.random() * 200 - 100);
+        this.y = ty + (Math.random() * 200 - 100);
+        this.vx = 0;
+        this.vy = 0;
       }
 
-      let currentColors = getThemeColors();
+      update() {
+        // 1. 恢复力 (Spring pulling back to target)
+        const ax = (this.targetX - this.x) * springK;
+        const ay = (this.targetY - this.y) * springK;
 
-      // 粒子结构
-      class Particle {
-        constructor(char, tx, ty) {
-          this.char = char;
-          this.targetX = tx;
-          this.targetY = ty;
-          // 初始位置随机漂移
-          this.x = tx + (Math.random() * 200 - 100);
-          this.y = ty + (Math.random() * 200 - 100);
-          this.vx = 0;
-          this.vy = 0;
-        }
+        this.vx = (this.vx + ax) * damping;
+        this.vy = (this.vy + ay) * damping;
 
-        update() {
-          // 1. 恢复力 (Spring pulling back to target)
-          const ax = (this.targetX - this.x) * springK;
-          const ay = (this.targetY - this.y) * springK;
+        // 2. 鼠标排斥力 (Mouse Repulsion)
+        if (mouse.active) {
+          const dx = this.x - mouse.x;
+          const dy = this.y - mouse.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
 
-          this.vx = (this.vx + ax) * damping;
-          this.vy = (this.vy + ay) * damping;
-
-          // 2. 鼠标排斥力 (Mouse Repulsion)
-          if (mouse.active) {
-            const dx = this.x - mouse.x;
-            const dy = this.y - mouse.y;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-
-            if (dist < mouseRadius) {
-              const force = (mouseRadius - dist) * repulsion;
-              const angle = Math.atan2(dy, dx);
-              this.vx += Math.cos(angle) * force;
-              this.vy += Math.sin(angle) * force;
-            }
+          if (dist < mouseRadius) {
+            const force = (mouseRadius - dist) * repulsion;
+            const angle = Math.atan2(dy, dx);
+            this.vx += Math.cos(angle) * force;
+            this.vy += Math.sin(angle) * force;
           }
-
-          // 3. 位移
-          this.x += this.vx;
-          this.y += this.vy;
         }
 
-        draw() {
-          ctx.fillText(this.char, this.x, this.y);
-        }
+        // 3. 位移
+        this.x += this.vx;
+        this.y += this.vy;
       }
 
-      // 应用文字绘制样式 (canvas 尺寸变更会重置整个 2D 上下文状态，需每次重新设置)
-      function applyTextStyle() {
-        ctx.font = '20px "Noto Serif SC", "Songti SC", serif';
-        ctx.textAlign = 'center';
+      draw() {
+        ctx.fillText(this.char, this.x, this.y);
       }
+    }
 
-      // 初始化排版粒子
-      function initPoemParticles() {
-        particles.length = 0;
-        applyTextStyle();
+    // 应用文字绘制样式 (canvas 尺寸变更会重置整个 2D 上下文状态，需每次重新设置)
+    function applyTextStyle() {
+      ctx.font = '20px "Noto Serif SC", "Songti SC", serif';
+      ctx.textAlign = 'center';
+    }
 
-        const charSize = 24;
-        const lineSpacing = 42;
-        const totalLines = verses.length;
+    // 初始化排版粒子
+    function initPoemParticles() {
+      particles.length = 0;
+      applyTextStyle();
 
-        // 竖向居中布局起点
-        const startY = (height - totalLines * lineSpacing) / 2 + 10;
+      const charSize = 24;
+      const lineSpacing = 42;
+      const totalLines = verses.length;
 
-        verses.forEach((verse, lineIdx) => {
-          const chars = verse.split('');
-          const lineLen = chars.length;
-          const startX = (width - lineLen * charSize) / 2 + charSize / 2;
+      // 竖向居中布局起点
+      const startY = (height - totalLines * lineSpacing) / 2 + 10;
 
-          chars.forEach((char, charIdx) => {
-            const tx = startX + charIdx * charSize;
-            const ty = startY + lineIdx * lineSpacing;
-            particles.push(new Particle(char, tx, ty));
-          });
+      verses.forEach((verse, lineIdx) => {
+        const chars = verse.split('');
+        const lineLen = chars.length;
+        const startX = (width - lineLen * charSize) / 2 + charSize / 2;
+
+        chars.forEach((char, charIdx) => {
+          const tx = startX + charIdx * charSize;
+          const ty = startY + lineIdx * lineSpacing;
+          particles.push(new Particle(char, tx, ty));
         });
-      }
+      });
+    }
 
-      // 绘制循环
-      function loop() {
-        ctx.clearRect(0, 0, width, height);
+    // 绘制循环
+    function loop() {
+      ctx.clearRect(0, 0, width, height);
 
-        // 绘制粒子之间的隐形“细丝连线”，展现想法关联心智
-        ctx.strokeStyle = currentColors.line;
-        ctx.lineWidth = 0.5;
+      // 绘制粒子之间的隐形“细丝连线”，展现想法关联心智
+      ctx.strokeStyle = currentColors.line;
+      ctx.lineWidth = 0.5;
 
-        let prevPart = null;
-        particles.forEach((p) => {
-          p.update();
+      let prevPart = null;
+      particles.forEach((p) => {
+        p.update();
 
-          // 渲染同行的字与字之间的极淡连接线，像丝线一样
-          // 判断条件：目标Y坐标一致，说明在同一行，且距离较近
-          if (prevPart && prevPart.targetY === p.targetY) {
-            ctx.beginPath();
-            ctx.moveTo(prevPart.x, prevPart.y - 6);
-            ctx.lineTo(p.x, p.y - 6);
-            ctx.stroke();
+        // 渲染同行的字与字之间的极淡连接线，像丝线一样
+        // 判断条件：目标Y坐标一致，说明在同一行，且距离较近
+        if (prevPart && prevPart.targetY === p.targetY) {
+          ctx.beginPath();
+          ctx.moveTo(prevPart.x, prevPart.y - 6);
+          ctx.lineTo(p.x, p.y - 6);
+          ctx.stroke();
+        }
+        prevPart = p;
+
+        ctx.fillStyle = currentColors.ink;
+        p.draw();
+      });
+
+      requestAnimationFrame(loop);
+    }
+
+    // 自适应视口 (平滑更新粒子目标位置而非直接清除重建)
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      // 尺寸重置后 ctx 状态被清空，恢复文字样式
+      applyTextStyle();
+
+      const charSize = 24;
+      const lineSpacing = 42;
+      const totalLines = verses.length;
+      const startY = (height - totalLines * lineSpacing) / 2 + 10;
+
+      let pIdx = 0;
+      verses.forEach((verse, lineIdx) => {
+        const chars = verse.split('');
+        const lineLen = chars.length;
+        const startX = (width - lineLen * charSize) / 2 + charSize / 2;
+
+        chars.forEach((_char, charIdx) => {
+          const tx = startX + charIdx * charSize;
+          const ty = startY + lineIdx * lineSpacing;
+          if (particles[pIdx]) {
+            particles[pIdx].targetX = tx;
+            particles[pIdx].targetY = ty;
           }
-          prevPart = p;
-
-          ctx.fillStyle = currentColors.ink;
-          p.draw();
-        });
-
-        requestAnimationFrame(loop);
-      }
-
-      // 自适应视口 (平滑更新粒子目标位置而非直接清除重建)
-      window.addEventListener('resize', () => {
-        width = canvas.width = window.innerWidth;
-        height = canvas.height = window.innerHeight;
-        // 尺寸重置后 ctx 状态被清空，恢复文字样式
-        applyTextStyle();
-
-        const charSize = 24;
-        const lineSpacing = 42;
-        const totalLines = verses.length;
-        const startY = (height - totalLines * lineSpacing) / 2 + 10;
-
-        let pIdx = 0;
-        verses.forEach((verse, lineIdx) => {
-          const chars = verse.split('');
-          const lineLen = chars.length;
-          const startX = (width - lineLen * charSize) / 2 + charSize / 2;
-
-          chars.forEach((_char, charIdx) => {
-            const tx = startX + charIdx * charSize;
-            const ty = startY + lineIdx * lineSpacing;
-            if (particles[pIdx]) {
-              particles[pIdx].targetX = tx;
-              particles[pIdx].targetY = ty;
-            }
-            pIdx++;
-          });
+          pIdx++;
         });
       });
+    });
 
-      // 监听指针轨迹 (Pointer Events 同时覆盖鼠标与触摸)
-      window.addEventListener('pointermove', (e) => {
-        mouse.x = e.clientX;
-        mouse.y = e.clientY;
-        mouse.active = true;
-      });
+    // 监听指针轨迹 (Pointer Events 同时覆盖鼠标与触摸)
+    window.addEventListener('pointermove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      mouse.active = true;
+    });
 
-      // 指针移出窗口时关闭排斥 (relatedTarget 为空说明已离开文档)
-      document.addEventListener('pointerout', (e) => {
-        if (!e.relatedTarget) {
-          mouse.active = false;
-        }
-      });
-
-      // 触摸抬起/取消后停止排斥，让文字静静重组
-      window.addEventListener('pointerup', (e) => {
-        if (e.pointerType !== 'mouse') {
-          mouse.active = false;
-        }
-      });
-      window.addEventListener('pointercancel', () => {
+    // 指针移出窗口时关闭排斥 (relatedTarget 为空说明已离开文档)
+    document.addEventListener('pointerout', (e) => {
+      if (!e.relatedTarget) {
         mouse.active = false;
-      });
+      }
+    });
 
-      // 监听暗色模式变化
-      const observer = new MutationObserver(() => {
-        currentColors = getThemeColors();
-      });
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    // 触摸抬起/取消后停止排斥，让文字静静重组
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType !== 'mouse') {
+        mouse.active = false;
+      }
+    });
+    window.addEventListener('pointercancel', () => {
+      mouse.active = false;
+    });
 
-      // 启动
-      initPoemParticles();
-      loop();
-    </script>
-  </body>
-</html>
+    // 监听暗色模式变化
+    const observer = new MutationObserver(() => {
+      currentColors = getThemeColors();
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    // 启动
+    initPoemParticles();
+    loop();
+  </script>
+</LabLayout>

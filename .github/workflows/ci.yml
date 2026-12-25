@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -42,6 +42,7 @@ jobs:
       - run: npm run format:check
       - run: npm run tokens:check
       - run: npm run typecheck:scripts
+      - run: npm run typecheck:packages
       - run: npm test
   build:
     needs: [changes, quality]
@@ -59,13 +60,14 @@ jobs:
           cache: npm
       - run: npm ci
       - uses: actions/cache@v4
+        if: matrix.app == 'main' || matrix.app == 'graph' || matrix.app == 'lab'
         with:
-          path: |
-            apps/${{ matrix.app }}/node_modules/.vite
-            apps/${{ matrix.app }}/.astro
-          key: build-${{ runner.os }}-${{ matrix.app }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: build-${{ runner.os }}-${{ matrix.app }}-${{ hashFiles('package-lock.json') }}-
-      - run: npm run typecheck -w apps/${{ matrix.app }}
+          path: apps/${{ matrix.app }}/.astro
+          key: build-${{ runner.os }}-${{ matrix.app }}-${{ hashFiles('package-lock.json', 'packages/content/**') }}-${{ github.sha }}
+          restore-keys: build-${{ runner.os }}-${{ matrix.app }}-${{ hashFiles('package-lock.json', 'packages/content/**') }}-
+      - name: Typecheck Astro app
+        if: matrix.app == 'main' || matrix.app == 'graph' || matrix.app == 'lab'
+        run: npm run typecheck -w apps/${{ matrix.app }}
       - run: npm run build:${{ matrix.app }}
         env:
           # 这里的构建只供浏览器测试使用：全站共用字体指向测试中的主站预览（playwright.config 的 4401 端口），不依赖线上

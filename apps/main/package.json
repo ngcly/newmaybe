@@ -15,7 +15,6 @@
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.3",
-    "@fontsource/ma-shan-zheng": "~5.3.1",
     "@newmaybe/content": "*",
     "@newmaybe/design-tokens": "*",
     "@newmaybe/shared-styles": "*",
@@ -25,6 +24,7 @@
   },
   "devDependencies": {
     "@fontsource/cormorant-garamond": "~5.2.11",
+    "@fontsource/ma-shan-zheng": "~5.3.1",
     "@fontsource/noto-serif-sc": "~5.2.9",
     "pagefind": "^1.5.2"
   }

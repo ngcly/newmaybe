@@ -1,3 +1,9 @@
+import { useSyncExternalStore } from 'react';
+import {
+  getCurrentTheme,
+  subscribeTheme,
+  toggleSiteTheme,
+} from '@newmaybe/design-tokens/browser-theme';
 import type { Tab } from '../types';
 
 interface SidebarProps {
@@ -7,9 +13,10 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ activeTab, onTabChange, resolveSubdomain }: SidebarProps) {
+  const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme, () => 'light');
   return (
     <aside className="studio-sidebar w-full md:w-72 bg-[var(--paper-deep)] border-b md:border-b-0 md:border-r border-[var(--line)] flex flex-col p-6 shrink-0 transition-colors duration-500">
-      <div className="mb-3 md:mb-8">
+      <div className="mb-3 md:mb-8 flex items-start justify-between gap-2">
         <a href="/" className="nm-brand nm-brand--stacked">
           <span className="nm-brand-seal" aria-hidden="true">
             坊
@@ -22,6 +29,14 @@ export default function Sidebar({ activeTab, onTabChange, resolveSubdomain }: Si
             <span className="nm-brand-name">创作工坊</span>
           </span>
         </a>
+        <button
+          type="button"
+          onClick={() => toggleSiteTheme()}
+          aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+          className="px-2.5 py-1 text-xs rounded border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ochre)] hover:border-[var(--ochre)] bg-transparent cursor-pointer transition-colors shrink-0"
+        >
+          {theme === 'dark' ? '日间' : '夜读'}
+        </button>
       </div>
 
       <label className="md:hidden text-sm flex items-center gap-3">

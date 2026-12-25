@@ -1,18 +1,23 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import * as d3 from 'd3';
+import {
+  drag as d3Drag,
+  forceCenter,
+  forceCollide,
+  forceLink,
+  forceManyBody,
+  forceSimulation,
+  select,
+  zoom as d3Zoom,
+  zoomIdentity,
+} from 'd3';
 import { setupGraphExport } from './graph-export';
 import { parseGardenData } from './graph-data';
-import { resolveSubdomain as resolveSubdomainUrl } from '@newmaybe/content/utils';
+import { resolveSubdomainBrowser as resolveSubdomain } from '@newmaybe/content/utils';
 import type { GraphNode, GraphLink, GardenData, GraphMode } from './graph-types';
 
-const svg = d3.select('#graph');
+const svg = select<SVGSVGElement, unknown>('#graph');
 const width = window.innerWidth;
 const height = window.innerHeight;
-
-// 配置信息
-const configEl = document.getElementById('subdomain-config');
-const isDev = configEl?.getAttribute('data-dev') === 'true';
-const resolveSubdomain = (url: string) => resolveSubdomainUrl(url, isDev);
 
 // 状态数据
 let originalGardenData: GardenData = { nodes: [], links: [] };
@@ -30,8 +35,7 @@ let simulation: any = null;
 const g = svg.append('g');
 
 // 缩放
-const zoom = d3
-  .zoom()
+const zoom = d3Zoom<SVGSVGElement, unknown>()
   .scaleExtent([0.1, 4])
   .on('zoom', (event: any) => {
     g.attr('transform', event.transform);
@@ -41,7 +45,7 @@ svg.call(zoom);
 // 窗口重置自适应
 window.addEventListener('resize', () => {
   if (simulation) {
-    simulation.force('center', d3.forceCenter(window.innerWidth / 2, window.innerHeight / 2));
+    simulation.force('center', forceCenter(window.innerWidth / 2, window.innerHeight / 2));
     simulation.alpha(0.3).restart();
   }
 });
@@ -127,7 +131,7 @@ function updateGraph() {
   )
     resetLinkEndpoints();
   // 连线
-  const linkSel = linkGroup.selectAll('line').data(links, (d: any) => {
+  const linkSel = linkGroup.selectAll<SVGLineElement, GraphLink>('line').data(links, (d: any) => {
     const s = d.source.id || d.source;
     const t = d.target.id || d.target;
     return `${s}-${t}`;
@@ -150,7 +154,9 @@ function updateGraph() {
   const link = linkEnter.merge(linkSel);
 
   // 节点
-  const nodeSel = nodeGroup.selectAll('.node').data(nodes, (d: any) => d.id);
+  const nodeSel = nodeGroup
+    .selectAll<SVGGElement, GraphNode>('.node')
+    .data(nodes, (d: any) => d.id);
 
   nodeSel.exit().remove();
 
@@ -158,7 +164,9 @@ function updateGraph() {
     .enter()
     .append('g')
     .attr('class', 'node')
-    .call(d3.drag().on('start', dragstarted).on('drag', dragged).on('end', dragended));
+    .call(
+      d3Drag<SVGGElement, any>().on('start', dragstarted).on('drag', dragged).on('end', dragended),
+    );
 
   nodeEnter
     .append('circle')
@@ -244,7 +252,7 @@ function handleMouseOver(event: any, d: any) {
   });
 
   nodeSel.classed('dimmed', (n: any) => !adjacentNodeIds.has(n.id));
-  d3.select(event.currentTarget.parentNode).classed('active', true);
+  select(event.currentTarget.parentNode).classed('active', true);
 
   if (selectedNode === null && selectedLink === null) {
     const typeEl = document.getElementById('detail-type');
@@ -271,7 +279,7 @@ function handleMouseOut(event: any, _d: any) {
 
   linkSel.classed('highlighted', false);
   nodeSel.classed('dimmed', false);
-  d3.select(event.currentTarget.parentNode).classed('active', false);
+  select(event.currentTarget.parentNode).classed('active', false);
 
   if (selectedNode === null && selectedLink === null) {
     const cardEl = document.getElementById('detail-card');
@@ -370,7 +378,7 @@ function focusOnNode(d: any) {
   const x = width / 2 - d.x * scale;
   const y = height / 2 - d.y * scale;
 
-  svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity.translate(x, y).scale(scale));
+  svg.transition().duration(750).call(zoom.transform, zoomIdentity.translate(x, y).scale(scale));
 
   selectNode(d);
 }
@@ -393,8 +401,8 @@ svg.on('keydown', (event: KeyboardEvent) => {
 
   // 找出所有非 dimmed 的可见节点
   const visibleNodes = nodeGroup
-    .selectAll('.node')
-    .filter(function (this: Element) {
+    .selectAll<SVGGElement, GraphNode>('.node')
+    .filter(function () {
       return !this.classList.contains('dimmed');
     })
     .data();
@@ -692,7 +700,7 @@ function setupInteractionListeners() {
     if (valEl) valEl.innerText = String(val);
     simulation.force(
       'collision',
-      d3.forceCollide().radius((d: any) => (nodeRadii[d.group] || 10) + val - 25),
+      forceCollide<any>().radius((d: any) => (nodeRadii[d.group] || 10) + val - 25),
     );
     simulation.alpha(0.1).restart();
   });
@@ -835,30 +843,33 @@ function checkUrlParams() {
 }
 
 // 初始化获取数据并启动仿真
-d3.json('/graph-data.json').then((raw: unknown) => {
-  const data = parseGardenData(raw);
-  originalGardenData = JSON.parse(JSON.stringify(data));
-  nodes = JSON.parse(JSON.stringify(data.nodes));
-  links = JSON.parse(JSON.stringify(data.links));
+fetch('/graph-data.json')
+  .then((res) => {
+    if (!res.ok) throw new Error(`Failed to fetch graph data (${res.status})`);
+    return res.json() as Promise<unknown>;
+  })
+  .then((raw: unknown) => {
+    const data = parseGardenData(raw);
+    originalGardenData = JSON.parse(JSON.stringify(data));
+    nodes = JSON.parse(JSON.stringify(data.nodes));
+    links = JSON.parse(JSON.stringify(data.links));
 
-  simulation = d3
-    .forceSimulation(nodes)
-    .force(
-      'link',
-      d3
-        .forceLink(links)
-        .id((d: any) => d.id)
-        .distance(120),
-    )
-    .force('charge', d3.forceManyBody().strength(-240))
-    .force('center', d3.forceCenter(width / 2, height / 2))
-    .force(
-      'collision',
-      d3.forceCollide().radius((d: any) => (nodeRadii[d.group] || 10) + 25),
-    );
+    simulation = forceSimulation(nodes as any)
+      .force(
+        'link',
+        forceLink(links as any)
+          .id((d: any) => d.id)
+          .distance(120),
+      )
+      .force('charge', forceManyBody().strength(-240))
+      .force('center', forceCenter(width / 2, height / 2))
+      .force(
+        'collision',
+        forceCollide<any>().radius((d: any) => (nodeRadii[d.group] || 10) + 25),
+      );
 
-  populateNodeList();
-  checkUrlParams();
-  updateGraph();
-  setupInteractionListeners();
-});
+    populateNodeList();
+    checkUrlParams();
+    updateGraph();
+    setupInteractionListeners();
+  });

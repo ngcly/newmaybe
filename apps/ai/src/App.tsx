@@ -1,23 +1,30 @@
-import { useState, useEffect, useRef } from 'react';
-import { resolveSubdomain as _resolveSubdomain } from '@newmaybe/content/utils';
+import { useState, useEffect, useRef, lazy, Suspense, useSyncExternalStore } from 'react';
+import { resolveSubdomainBrowser as resolveSubdomain } from '@newmaybe/content/utils';
+import {
+  getCurrentTheme,
+  subscribeTheme,
+  toggleSiteTheme,
+} from '@newmaybe/design-tokens/browser-theme';
 import { useChat } from './hooks/useChat';
 import Sidebar from './components/Sidebar';
 import ChatMessage from './components/ChatMessage';
 import TypingIndicator from './components/TypingIndicator';
-import Gardener from './components/Gardener';
-import CapturePad from './components/CapturePad';
-import EgoMirror from './components/EgoMirror';
 import { AI_STORAGE_KEYS } from '@newmaybe/ai-client';
 
-const _isDev =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-const resolveSubdomain = (url: string) => _resolveSubdomain(url, _isDev);
+const Gardener = lazy(() => import('./components/Gardener'));
+const CapturePad = lazy(() => import('./components/CapturePad'));
+const EgoMirror = lazy(() => import('./components/EgoMirror'));
 
 export default function App() {
   const chat = useChat();
+  const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme, () => 'light');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'gardener' | 'capture' | 'ego'>('chat');
+  const [visitedCapture, setVisitedCapture] = useState(false);
+  const selectTab = (tab: 'chat' | 'gardener' | 'capture' | 'ego') => {
+    if (tab === 'capture') setVisitedCapture(true);
+    setActiveTab(tab);
+  };
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Only cross-app ?q= links auto-send. Normal typing must wait for submission.
@@ -121,18 +128,28 @@ export default function App() {
               <span className="text-sm font-semibold text-[var(--ink)]">思考 Agent 终端</span>
             </div>
           </div>
-          <a
-            href={resolveSubdomain('https://newmaybe.com')}
-            className="text-xs text-[var(--ink-faint)] hover:text-[var(--ochre)] transition-colors no-underline"
-          >
-            ← <span className="hidden md:inline">返回主站 </span>newmaybe.com
-          </a>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => toggleSiteTheme()}
+              aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+              className="px-2.5 py-1 text-xs rounded border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ochre)] hover:border-[var(--ochre)] bg-transparent cursor-pointer transition-colors"
+            >
+              {theme === 'dark' ? '日间' : '夜读'}
+            </button>
+            <a
+              href={resolveSubdomain('https://newmaybe.com')}
+              className="text-xs text-[var(--ink-faint)] hover:text-[var(--ochre)] transition-colors no-underline"
+            >
+              ← <span className="hidden md:inline">返回主站 </span>newmaybe.com
+            </a>
+          </div>
         </header>
 
         {/* Tab navigation */}
         <nav className="flex border-b border-[var(--line)] bg-[var(--paper-deep)] px-6 shrink-0 gap-4 transition-colors duration-500">
           <button
-            onClick={() => setActiveTab('chat')}
+            onClick={() => selectTab('chat')}
             className={`py-3.5 text-xs font-semibold tracking-wider border-b-2 transition-all cursor-pointer ${
               activeTab === 'chat'
                 ? 'border-[var(--ochre)] text-[var(--ochre)] font-bold'
@@ -142,7 +159,7 @@ export default function App() {
             问答终端
           </button>
           <button
-            onClick={() => setActiveTab('gardener')}
+            onClick={() => selectTab('gardener')}
             className={`py-3.5 text-xs font-semibold tracking-wider border-b-2 transition-all cursor-pointer ${
               activeTab === 'gardener'
                 ? 'border-[var(--ochre)] text-[var(--ochre)] font-bold'
@@ -152,7 +169,7 @@ export default function App() {
             花园园丁
           </button>
           <button
-            onClick={() => setActiveTab('capture')}
+            onClick={() => selectTab('capture')}
             className={`py-3.5 text-xs font-semibold tracking-wider border-b-2 transition-all cursor-pointer ${
               activeTab === 'capture'
                 ? 'border-[var(--ochre)] text-[var(--ochre)] font-bold'
@@ -162,7 +179,7 @@ export default function App() {
             灵感捕获
           </button>
           <button
-            onClick={() => setActiveTab('ego')}
+            onClick={() => selectTab('ego')}
             className={`py-3.5 text-xs font-semibold tracking-wider border-b-2 transition-all cursor-pointer ${
               activeTab === 'ego'
                 ? 'border-[var(--ochre)] text-[var(--ochre)] font-bold'
@@ -225,41 +242,51 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === 'gardener' && (
-            <div className="h-full overflow-y-auto p-6 md:p-8">
-              <Gardener
-                allContent={chat.allContent}
-                resolveSubdomain={resolveSubdomain}
-                onSwitchToChat={(prompt) => {
-                  chat.setInputText(prompt);
-                  setActiveTab('chat');
-                  chat.handleSend(prompt);
-                }}
-              />
-            </div>
-          )}
+          <Suspense
+            fallback={
+              <div role="status" className="p-8 text-sm text-[var(--ink-soft)]">
+                正在载入模块…
+              </div>
+            }
+          >
+            {activeTab === 'gardener' && (
+              <div className="h-full overflow-y-auto p-6 md:p-8">
+                <Gardener
+                  allContent={chat.allContent}
+                  resolveSubdomain={resolveSubdomain}
+                  onSwitchToChat={(prompt) => {
+                    chat.setInputText(prompt);
+                    selectTab('chat');
+                    chat.handleSend(prompt);
+                  }}
+                />
+              </div>
+            )}
 
-          <div hidden={activeTab !== 'capture'} className="h-full overflow-y-auto p-6 md:p-8">
-            <CapturePad
-              provider={chat.provider}
-              model={chat.model}
-              apiKey={chat.apiKey}
-              customBaseUrl={chat.customBaseUrl}
-            />
-          </div>
+            {visitedCapture && (
+              <div hidden={activeTab !== 'capture'} className="h-full overflow-y-auto p-6 md:p-8">
+                <CapturePad
+                  provider={chat.provider}
+                  model={chat.model}
+                  apiKey={chat.apiKey}
+                  customBaseUrl={chat.customBaseUrl}
+                />
+              </div>
+            )}
 
-          {activeTab === 'ego' && (
-            <div className="h-full p-6">
-              <EgoMirror
-                allContent={chat.allContent}
-                resolveSubdomain={resolveSubdomain}
-                provider={chat.provider}
-                model={chat.model}
-                apiKey={chat.apiKey}
-                customBaseUrl={chat.customBaseUrl}
-              />
-            </div>
-          )}
+            {activeTab === 'ego' && (
+              <div className="h-full p-6">
+                <EgoMirror
+                  allContent={chat.allContent}
+                  resolveSubdomain={resolveSubdomain}
+                  provider={chat.provider}
+                  model={chat.model}
+                  apiKey={chat.apiKey}
+                  customBaseUrl={chat.customBaseUrl}
+                />
+              </div>
+            )}
+          </Suspense>
         </div>
       </section>
     </div>

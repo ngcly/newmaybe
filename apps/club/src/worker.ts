@@ -5,7 +5,7 @@ import { readFeed } from './server/feed';
 import { readInput, commentInput, InputError, sourceKey } from './server/input';
 import { authRoute } from './server/auth';
 import { manuscriptRoute } from './server/manuscripts';
-import { protectWrite } from './server/http';
+import { protectWrite, json, rateLimit, applySecurityHeaders } from './server/http';
 import type { Comment } from './types';
 
 export interface D1PreparedStatement {
@@ -36,13 +36,11 @@ export interface Env {
   GMAIL_CLIENT_ID?: string;
   GMAIL_CLIENT_SECRET?: string;
   GMAIL_REFRESH_TOKEN?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   ASSETS?: {
     fetch: (request: Request) => Promise<Response>;
   };
-}
-
-function jsonResponse(data: unknown, status = 200, _request?: Request): Response {
-  return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
 type WriteAction = 'comment' | 'like';
@@ -51,30 +49,12 @@ const WRITE_LIMITS: Record<WriteAction, number> = {
   like: 60,
 };
 
-async function enforceWriteLimit(
-  request: Request,
-  db: D1Database,
-  action: WriteAction,
-): Promise<Response | null> {
-  const source = await sourceKey(request);
-  const periodStart = Math.floor(Date.now() / 3_600_000) * 3_600;
-  const key = `${action}:${source}:${periodStart}`;
-  await db
-    .prepare('DELETE FROM write_limits WHERE period_start < ?')
-    .bind(periodStart - 86_400)
-    .run();
-  const result = await db
-    .prepare(
-      `INSERT INTO write_limits (key, period_start, hits) VALUES (?, ?, 1)
-     ON CONFLICT(key) DO UPDATE SET hits = hits + 1
-       WHERE hits < ?
-     RETURNING hits`,
-    )
-    .bind(key, periodStart, WRITE_LIMITS[action])
-    .first<{ hits: number }>();
-
-  if (result) return null;
-  return jsonResponse({ error: '操作过于频繁，请稍后再试' }, 429, request);
+function decodeParam(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    throw new InputError('无效的标识参数', 400);
+  }
 }
 
 export default {
@@ -100,13 +80,23 @@ export default {
       return articlePage(request, env);
     }
 
+    if (url.pathname === '/me/' || url.pathname === '/admin/') {
+      url.pathname = url.pathname.slice(0, -1);
+      return Response.redirect(url.toString(), 308);
+    }
+
     if (['/me', '/admin'].includes(url.pathname)) {
       if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 });
       const shell = await env.ASSETS?.fetch(new Request(new URL('/', url)));
-      if (!shell?.ok) return new Response('暂时无法打开写作空间', { status: 503 });
+      if (!shell?.ok) {
+        await shell?.body?.cancel();
+        return new Response('暂时无法打开写作空间', { status: 503 });
+      }
       const headers = new Headers(shell.headers);
       headers.set('X-Robots-Tag', 'noindex');
       headers.set('Cache-Control', 'no-store');
+      applySecurityHeaders(headers);
+      if (request.method === 'HEAD') await shell.body?.cancel();
       return new Response(request.method === 'HEAD' ? null : shell.body, { headers });
     }
     // Other documents and static files use the asset binding.
@@ -128,43 +118,42 @@ export default {
         return await manuscriptRoute(request, env);
       // 1. GET /api/articles - List articles with optional filter, topic, search
       if (request.method === 'GET' && url.pathname === '/api/articles') {
-        return jsonResponse(await readFeed(url, env.DB), 200, request);
+        return json(await readFeed(url, env.DB), 200);
       }
 
       // 2. GET /api/articles/:id - Get single article & its comments
       const articleDetailMatch = url.pathname.match(/^\/api\/articles\/([^/]+)$/);
       if (request.method === 'GET' && articleDetailMatch) {
-        const id = articleDetailMatch[1];
+        const id = decodeParam(articleDetailMatch[1]);
         const row = await env.DB.prepare('SELECT * FROM published_articles WHERE id = ?')
           .bind(id)
           .first<RawArticleRow>();
 
         if (!row) {
-          return jsonResponse({ error: '篇章未找到' }, 404, request);
+          return json({ error: '篇章未找到' }, 404);
         }
 
         const { results: commentRows } = await env.DB.prepare(
-          'SELECT * FROM comments WHERE article_id = ? ORDER BY created_at DESC',
+          'SELECT * FROM comments WHERE article_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 200',
         )
           .bind(id)
           .all<RawCommentRow>();
 
-        return jsonResponse(
+        return json(
           {
             article: mapArticle(row),
             comments: commentRows.map(mapComment),
           },
           200,
-          request,
         );
       }
 
       // 4. POST /api/articles/:id/like - Like article
       const articleLikeMatch = url.pathname.match(/^\/api\/articles\/([^/]+)\/like$/);
       if (request.method === 'POST' && articleLikeMatch) {
-        const id = articleLikeMatch[1];
-        const limited = await enforceWriteLimit(request, env.DB, 'like');
-        if (limited) return limited;
+        const id = decodeParam(articleLikeMatch[1]);
+        const source = await sourceKey(request, env.AUTH_SECRET);
+        await rateLimit(env.DB, `like:${source}`, WRITE_LIMITS.like);
         const exists = await env.DB.prepare('SELECT id FROM published_articles WHERE id = ?')
           .bind(id)
           .first();
@@ -172,18 +161,18 @@ export default {
         await env.DB.prepare(
           'INSERT OR IGNORE INTO article_likes (article_id, source) VALUES (?, ?)',
         )
-          .bind(id, await sourceKey(request))
+          .bind(id, source)
           .run();
         const row = await env.DB.prepare('SELECT likes FROM articles WHERE id = ?')
           .bind(id)
           .first<{ likes: number }>();
-        return jsonResponse({ success: true, likes: row?.likes ?? 0 }, 200, request);
+        return json({ success: true, likes: row?.likes ?? 0 }, 200);
       }
 
       // 5. POST /api/articles/:id/comments - Add comment
       const addCommentMatch = url.pathname.match(/^\/api\/articles\/([^/]+)\/comments$/);
       if (request.method === 'POST' && addCommentMatch) {
-        const articleId = addCommentMatch[1];
+        const articleId = decodeParam(addCommentMatch[1]);
         const body = commentInput(await readInput(request));
         const content = body.content;
         const article = await env.DB.prepare('SELECT id FROM published_articles WHERE id = ?')
@@ -197,11 +186,11 @@ export default {
             .first<RawCommentRow>();
           if (!parent) throw new InputError('回复对象不存在或不属于当前篇章');
         }
-        const limited = await enforceWriteLimit(request, env.DB, 'comment');
-        if (limited) return limited;
+        const source = await sourceKey(request, env.AUTH_SECRET);
+        await rateLimit(env.DB, `comment:${source}`, WRITE_LIMITS.comment);
 
         const newComment: Comment = {
-          id: `comm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: `comm-${crypto.randomUUID()}`,
           articleId,
           author: body.author?.trim().slice(0, 30) || '文友',
           content,
@@ -211,9 +200,11 @@ export default {
           replyToAuthor: parent?.author,
         };
 
-        await env.DB.batch([
+        const batchResults = await env.DB.batch([
           env.DB.prepare(
-            'INSERT INTO comments (id, article_id, author, content, likes, created_at, reply_to_id, reply_to_author) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            `INSERT INTO comments (id, article_id, author, content, likes, created_at, reply_to_id, reply_to_author)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?
+             WHERE EXISTS (SELECT 1 FROM published_articles WHERE id = ?)`,
           ).bind(
             newComment.id,
             newComment.articleId,
@@ -223,21 +214,23 @@ export default {
             newComment.createdAt,
             newComment.replyToId || null,
             newComment.replyToAuthor || null,
+            articleId,
           ),
           env.DB.prepare(
-            'UPDATE articles SET comments_count = comments_count + 1 WHERE id = ?',
-          ).bind(articleId),
+            'UPDATE articles SET comments_count = comments_count + 1 WHERE id = ? AND EXISTS (SELECT 1 FROM comments WHERE id = ?)',
+          ).bind(articleId, newComment.id),
         ]);
+        if (batchResults[0]?.meta?.changes !== 1) throw new InputError('篇章未找到', 404);
 
-        return jsonResponse({ success: true, comment: newComment }, 201, request);
+        return json({ success: true, comment: newComment }, 201);
       }
 
       // 6. POST /api/comments/:id/like - Like comment
       const commentLikeMatch = url.pathname.match(/^\/api\/comments\/([^/]+)\/like$/);
       if (request.method === 'POST' && commentLikeMatch) {
-        const commentId = commentLikeMatch[1];
-        const limited = await enforceWriteLimit(request, env.DB, 'like');
-        if (limited) return limited;
+        const commentId = decodeParam(commentLikeMatch[1]);
+        const source = await sourceKey(request, env.AUTH_SECRET);
+        await rateLimit(env.DB, `like:${source}`, WRITE_LIMITS.like);
         const exists = await env.DB.prepare(
           'SELECT id FROM comments WHERE id = ? AND article_id IN (SELECT id FROM published_articles)',
         )
@@ -247,25 +240,23 @@ export default {
         await env.DB.prepare(
           'INSERT OR IGNORE INTO comment_likes (comment_id, source) VALUES (?, ?)',
         )
-          .bind(commentId, await sourceKey(request))
+          .bind(commentId, source)
           .run();
         const row = await env.DB.prepare('SELECT likes FROM comments WHERE id = ?')
           .bind(commentId)
           .first<{ likes: number }>();
-        return jsonResponse({ success: true, likes: row!.likes }, 200, request);
+        return json({ success: true, likes: row?.likes ?? 0 }, 200);
       }
 
-      return jsonResponse({ error: 'Endpoint Not Found' }, 404, request);
+      return json({ error: 'Endpoint Not Found' }, 404);
     } catch (err) {
-      if (err instanceof InputError)
-        return jsonResponse({ error: err.message }, err.status, request);
+      if (err instanceof InputError) return json({ error: err.message }, err.status);
       console.error('API Error:', err);
-      return jsonResponse(
+      return json(
         {
           error: '服务内部异常，请稍后重试',
         },
         500,
-        request,
       );
     }
   },

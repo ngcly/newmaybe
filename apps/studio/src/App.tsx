@@ -1,17 +1,13 @@
-import { useState, useEffect } from 'react';
-import { resolveSubdomain as _resolveSubdomain } from '@newmaybe/content/utils';
+import { useState, useEffect, lazy, Suspense } from 'react';
+import { resolveSubdomainBrowser as resolveSubdomain } from '@newmaybe/content/utils';
 import type { Tab } from './types';
 import Sidebar from './components/Sidebar';
-import PosterGenerator from './components/PosterGenerator';
-import InspirationEngine from './components/InspirationEngine';
-import AssetGallery from './components/AssetGallery';
-import CardExporter from './components/CardExporter';
-import TextFormatter from './components/TextFormatter';
 
-const _isDev =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-const resolveSubdomain = (url: string) => _resolveSubdomain(url, _isDev);
+const PosterGenerator = lazy(() => import('./components/PosterGenerator'));
+const InspirationEngine = lazy(() => import('./components/InspirationEngine'));
+const AssetGallery = lazy(() => import('./components/AssetGallery'));
+const CardExporter = lazy(() => import('./features/creative/CardExporter'));
+const TextFormatter = lazy(() => import('./features/creative/TextFormatter'));
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
@@ -57,23 +53,31 @@ export default function App() {
       <Sidebar activeTab={activeTab} onTabChange={selectTab} resolveSubdomain={resolveSubdomain} />
 
       <main className="flex-grow p-6 md:p-12 overflow-y-auto">
-        {visitedTabs.has('poster') && (
-          <div hidden={activeTab !== 'poster'}>
-            <PosterGenerator initialQuote={initialQuote} />
-          </div>
-        )}
-        {visitedTabs.has('card') && (
-          <div hidden={activeTab !== 'card'}>
-            <CardExporter initialContent={initialCardContent} />
-          </div>
-        )}
-        {visitedTabs.has('formatter') && (
-          <div hidden={activeTab !== 'formatter'}>
-            <TextFormatter />
-          </div>
-        )}
-        {activeTab === 'inspiration' && <InspirationEngine resolveSubdomain={resolveSubdomain} />}
-        {activeTab === 'assets' && <AssetGallery resolveSubdomain={resolveSubdomain} />}
+        <Suspense
+          fallback={
+            <div role="status" className="py-12 text-sm text-[var(--ink-soft)]">
+              正在载入工坊模块…
+            </div>
+          }
+        >
+          {visitedTabs.has('poster') && (
+            <div hidden={activeTab !== 'poster'}>
+              <PosterGenerator initialQuote={initialQuote} />
+            </div>
+          )}
+          {visitedTabs.has('card') && (
+            <div hidden={activeTab !== 'card'}>
+              <CardExporter initialContent={initialCardContent} />
+            </div>
+          )}
+          {visitedTabs.has('formatter') && (
+            <div hidden={activeTab !== 'formatter'}>
+              <TextFormatter />
+            </div>
+          )}
+          {activeTab === 'inspiration' && <InspirationEngine resolveSubdomain={resolveSubdomain} />}
+          {activeTab === 'assets' && <AssetGallery resolveSubdomain={resolveSubdomain} />}
+        </Suspense>
       </main>
     </div>
   );

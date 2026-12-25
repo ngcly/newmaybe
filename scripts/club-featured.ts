@@ -15,7 +15,7 @@ import {
   type FeaturedCatalog,
   type FeaturedIssue,
 } from '../apps/club/src/lib/featured';
-import themeBootstrap from '../packages/design-tokens/src/theme-bootstrap';
+import themeBootstrap from '@newmaybe/design-tokens/theme-bootstrap';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const sourceDirectory = join(repository, 'apps/club/featured');
@@ -30,7 +30,7 @@ const fontSources = [
   '@fontsource/cormorant-garamond/latin-400.css',
   '@fontsource/cormorant-garamond/latin-400-italic.css',
 ];
-const fontPackages = createRequire(join(repository, 'packages/shared-styles/package.json'));
+const fontPackages = createRequire(join(repository, 'apps/main/package.json'));
 
 const escapeHtml = (value: string) =>
   value.replace(

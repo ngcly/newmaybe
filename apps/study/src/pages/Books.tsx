@@ -136,14 +136,14 @@ export default function Books() {
               <div>
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="seal w-7 h-7 text-xs rounded-sm shrink-0 font-medium">
+                    <span className="seal w-7 h-7 text-xs rounded-[3px] shrink-0 font-medium">
                       {b.dynasty.slice(0, 1)}
                     </span>
                     <h3 className="text-lg font-bold text-foreground group-hover:text-cinnabar transition-colors truncate">
                       {b.title}
                     </h3>
                   </div>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-dai/10 text-dai font-medium shrink-0">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-dai/10 text-dai font-medium shrink-0">
                     {stageInfo.name}
                   </span>
                 </div>

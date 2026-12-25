@@ -16,7 +16,16 @@ const { mainSiteUrl } = Astro.props;
         >
       </span>
     </a>
-    <a href={mainSiteUrl} class="back-btn">← 返回主站</a>
+    <div style="display:flex;align-items:center;gap:0.5rem;">
+      <button
+        type="button"
+        id="graph-theme-toggle"
+        class="back-btn"
+        style="background:transparent;border:1px solid var(--line);border-radius:var(--corner-sm);padding:0.2rem 0.5rem;cursor:pointer;"
+        aria-label="切换明暗主题">夜读</button
+      >
+      <a href={mainSiteUrl} class="back-btn">← 返回主站</a>
+    </div>
   </div>
   <h1>思考的经纬</h1>
   <button id="graph-controls-toggle" aria-expanded="true" aria-controls="graph-controls"

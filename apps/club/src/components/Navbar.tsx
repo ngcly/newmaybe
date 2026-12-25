@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PenTool, Search, Moon, Sun, ArrowLeft, X } from 'lucide-react';
-import { syncBrowserTheme } from '@newmaybe/design-tokens/browser-theme';
+import { toggleSiteTheme } from '@newmaybe/design-tokens/browser-theme';
 
 interface NavbarProps {
   currentTab: 'plaza' | 'topics';
@@ -50,20 +50,7 @@ export default function Navbar({
   };
 
   const toggleTheme = () => {
-    const isDark = document.documentElement.classList.contains('dark');
-    const newTheme = isDark ? 'light' : 'dark';
-    if (isDark) {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-    } else {
-      document.documentElement.classList.remove('light');
-      document.documentElement.classList.add('dark');
-    }
-    syncBrowserTheme(newTheme);
-    const domainAttr = window.location.hostname.includes('newmaybe.com')
-      ? '; domain=.newmaybe.com'
-      : '';
-    document.cookie = `theme=${newTheme}; path=/${domainAttr}; max-age=31536000; SameSite=Lax`;
+    toggleSiteTheme();
   };
 
   return (

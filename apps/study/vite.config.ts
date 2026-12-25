@@ -6,10 +6,9 @@ import { sharedFonts } from '@newmaybe/shared-styles/fonts';
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: './',
-  plugins: [react(), tailwindcss(), sharedFonts()],
+  base: '/',
+  plugins: [react(), tailwindcss(), sharedFonts({ includeStudyFonts: true })],
   build: {
-    cssMinify: 'esbuild',
     rolldownOptions: {
       output: {
         codeSplitting: {

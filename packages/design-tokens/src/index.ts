@@ -153,79 +153,64 @@ export const clubReaderDark = {
     line: '#465749',
   },
 } as const;
-// Study keeps shadcn-style HSL variables; derive them from the shared palette so its
-// paper, ink and cinnabar match every other app. Only 黛 (dai) and the raised light
-// surface are Study's own.
-const hsl = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const d = max - min;
-  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-  const h =
-    d === 0 ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  const round = (n: number) => Math.round(n * 10) / 10;
-  return `${round(h * 60)} ${round(s * 100)}% ${round(l * 100)}%`;
-};
-
+// Study preserves its own classical studio palette: warm rice paper + ancient cinnabar (#a63a2c)
+// in light mode, and deep ink-blue (玄青深墨 #10171f) + warm cinnabar (#cd6a55) in dark mode.
 export const studyLight = {
-  background: hsl(light.paper),
-  foreground: hsl(light.ink),
+  background: '42 33% 96%',
+  foreground: '30 10% 16%',
   card: '45 60% 99%',
-  'card-foreground': hsl(light.ink),
+  'card-foreground': '30 10% 16%',
   popover: '45 60% 99%',
-  'popover-foreground': hsl(light.ink),
-  primary: hsl(light['cinnabar-text']),
+  'popover-foreground': '30 10% 16%',
+  primary: '6 58% 40%',
   'primary-foreground': '45 60% 98%',
-  secondary: hsl(light['paper-deep']),
-  'secondary-foreground': hsl(light.ink),
-  muted: hsl(light['paper-deep']),
-  'muted-foreground': hsl(light['ink-soft']),
+  secondary: '42 24% 90%',
+  'secondary-foreground': '30 10% 20%',
+  muted: '42 20% 91%',
+  'muted-foreground': '32 8% 35%',
   accent: '193 24% 31%',
   'accent-foreground': '45 60% 98%',
   destructive: '0 70% 45%',
   'destructive-foreground': '0 0% 98%',
-  border: hsl(light.line),
-  input: hsl(light.line),
-  ring: hsl(light['cinnabar-text']),
-  radius: corners['corner-sm'],
-  'study-cinnabar': light.cinnabar,
+  border: '40 22% 84%',
+  input: '40 22% 84%',
+  ring: '6 58% 40%',
+  radius: '0.5rem',
+  'study-cinnabar': '#a63a2c',
   'study-dai': '#3d5560',
-  'study-paper': light.paper,
+  'study-paper': '#f7f4ee',
   'study-surface': '#fffdf8',
-  'study-scrollbar': light.line,
-  'study-cinnabar-text': light['cinnabar-text'],
+  'study-scrollbar': '#d8cdb8',
+  'study-cinnabar-text': '#a63a2c',
   'study-dai-text': '#3d5560',
-  'study-on-accent': light.white,
+  'study-on-accent': '#ffffff',
 } as const;
 export const studyDark = {
-  background: hsl(dark.paper),
-  foreground: hsl(dark.ink),
-  card: hsl(dark['paper-deep']),
-  'card-foreground': hsl(dark.ink),
-  popover: hsl(dark['paper-deep']),
-  'popover-foreground': hsl(dark.ink),
-  primary: hsl(dark['cinnabar-text']),
-  'primary-foreground': hsl(dark.paper),
-  secondary: hsl(dark['withered-bg']),
-  'secondary-foreground': hsl(dark.ink),
-  muted: hsl(dark['withered-bg']),
-  'muted-foreground': hsl(dark['ink-soft']),
+  background: '213 30% 9%',
+  foreground: '46 18% 86%',
+  card: '213 26% 13%',
+  'card-foreground': '46 18% 86%',
+  popover: '213 26% 13%',
+  'popover-foreground': '46 18% 86%',
+  primary: '7 52% 55%',
+  'primary-foreground': '45 40% 96%',
+  secondary: '213 20% 18%',
+  'secondary-foreground': '46 15% 82%',
+  muted: '213 18% 16%',
+  'muted-foreground': '46 8% 70%',
   accent: '194 26% 55%',
   'accent-foreground': '46 18% 88%',
   destructive: '0 60% 50%',
   'destructive-foreground': '0 0% 98%',
-  border: hsl(dark.line),
-  input: hsl(dark.line),
-  ring: hsl(dark['cinnabar-text']),
-  // Seal ink is the same red by day and night; cinnabar text brightens on dark paper.
-  'study-cinnabar': light.cinnabar,
+  border: '213 18% 22%',
+  input: '213 18% 22%',
+  ring: '7 52% 55%',
+  'study-cinnabar': '#b04a38',
   'study-dai': '#46626e',
-  'study-paper': dark.paper,
-  'study-surface': dark['paper-deep'],
-  'study-scrollbar': dark.line,
-  'study-cinnabar-text': dark['cinnabar-text'],
+  'study-paper': '#10171f',
+  'study-surface': '#151e28',
+  'study-scrollbar': '#2b3a47',
+  'study-cinnabar-text': '#cd6a55',
   'study-dai-text': '#7fa3b3',
 } as const;
 

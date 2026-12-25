@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import {
   SlidersHorizontal,
   Sparkles,
@@ -12,10 +12,11 @@ import type { Article, ArticleSummary, Comment, ReaderPreferences } from '../typ
 import CommentSection from './CommentSection';
 import ReadingProgressBar from './ReadingProgressBar';
 import ReaderSettingsDrawer from './ReaderSettingsDrawer';
-import QuoteCardModal from './QuoteCardModal';
 import ArticleHeader from './ArticleHeader';
 import TitleText from './TitleText';
 import './reader.css';
+
+const QuoteCardModal = lazy(() => import('./QuoteCardModal'));
 
 interface ArticleReaderProps {
   article: Article;
@@ -416,16 +417,18 @@ export default function ArticleReader({
 
       {/* 雅集金句纸签弹窗 */}
       {isQuoteCardOpen && (
-        <QuoteCardModal
-          key={selectedQuoteText}
-          isOpen={isQuoteCardOpen}
-          onClose={() => setIsQuoteCardOpen(false)}
-          articleTitle={article.title}
-          author={article.author}
-          authorSeal={article.authorSeal}
-          initialQuote={selectedQuoteText}
-          topicName={article.topicName}
-        />
+        <Suspense fallback={null}>
+          <QuoteCardModal
+            key={selectedQuoteText}
+            isOpen={isQuoteCardOpen}
+            onClose={() => setIsQuoteCardOpen(false)}
+            articleTitle={article.title}
+            author={article.author}
+            authorSeal={article.authorSeal}
+            initialQuote={selectedQuoteText}
+            topicName={article.topicName}
+          />
+        </Suspense>
       )}
 
       {/* 划词摘录气泡 */}

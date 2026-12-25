@@ -1,55 +1,17 @@
 ---
-import '@newmaybe/shared-styles/base.css';
 import '@newmaybe/shared-styles/brand.css';
-import ThemeChrome from '@newmaybe/design-tokens/theme-chrome';
-import FontStylesheet from '@newmaybe/shared-styles/FontStylesheet.astro';
+import LabLayout from '../layouts/LabLayout.astro';
 
 const isDev = import.meta.env.DEV;
 const mainSiteUrl = isDev ? 'http://localhost:4321' : 'https://newmaybe.com';
 ---
 
-<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <ThemeChrome />
-    <FontStylesheet />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="index, follow" />
-
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="shortcut icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-
-    <title>网页物理交互与感官艺术博物馆 · newmaybe 实验层</title>
-    <meta
-      name="description"
-      content="newmaybe 实验层 - 网页物理交互与感官艺术博物馆。集合了禅意写作、诗词粒子画布、视听冥想空间及水墨流体模拟的交互物理实验项目。"
-    />
-    <link rel="canonical" href="https://lab.newmaybe.com/" />
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="网页物理交互与感官艺术博物馆 · newmaybe 实验层" />
-    <meta
-      property="og:description"
-      content="newmaybe 实验层 - 网页物理交互与感官艺术博物馆。集合了禅意写作、诗词粒子画布、视听冥想空间及水墨流体模拟的交互物理实验项目。"
-    />
-    <meta property="og:url" content="https://lab.newmaybe.com/" />
-    <meta property="og:image" content="https://newmaybe.com/og-default.png" />
-    <meta property="og:site_name" content="newmaybe" />
-    <meta property="og:locale" content="zh_CN" />
-
-    <!-- Twitter -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="网页物理交互与感官艺术博物馆 · newmaybe 实验层" />
-    <meta
-      name="twitter:description"
-      content="newmaybe 实验层 - 网页物理交互与感官艺术博物馆。集合了禅意写作、诗词粒子画布、视听冥想空间及水墨流体模拟的交互物理实验项目。"
-    />
-    <meta name="twitter:image" content="https://newmaybe.com/og-default.png" />
-
+<LabLayout
+  title="网页物理交互与感官艺术博物馆 · newmaybe 实验层"
+  description="newmaybe 实验层 - 网页物理交互与感官艺术博物馆。集合了禅意写作、诗词粒子画布、视听冥想空间及水墨流体模拟的交互物理实验项目。"
+  canonical="https://lab.newmaybe.com/"
+>
+  <Fragment slot="head">
     <style>
       * {
         margin: 0;
@@ -195,92 +157,90 @@ const mainSiteUrl = isDev ? 'http://localhost:4321' : 'https://newmaybe.com';
         }
       }
     </style>
-  </head>
-  <body>
-    <div class="container">
-      <header>
-        <div class="lab-brand-row">
-          <a href="/" class="nm-brand">
-            <span class="nm-brand-seal" aria-hidden="true">验</span>
-            <span class="nm-brand-text">
-              <span class="nm-brand-word"
-                >newmaybe<span class="nm-brand-dot">.</span><span class="nm-brand-sub">lab</span
-                ></span
-              >
-              <span class="nm-brand-name">实验室</span>
-            </span>
-          </a>
-          <a href={mainSiteUrl} class="back-btn">← 返回主站</a>
-        </div>
-        <h1>物理交互与感官艺术博物馆</h1>
-        <p class="intro">
-          这里是 newmaybe
-          探索网页作为艺术材质的试验场。在这里，网页不只是死板的信息容器，而可以被感知、抚摸、倾听与冥想。在这里找到最解压而优雅的心流瞬间。
-        </p>
-      </header>
-
-      <div class="lab-grid">
-        <!-- 实验一 -->
-        <a href="/zen-writer" class="lab-card">
-          <div>
-            <span class="card-meta">壹 · 沉浸心智</span>
-            <h2 class="card-title">禅意写作空间</h2>
-            <p class="card-desc">
-              纯净至极的全屏输入白板。内置雨声与风声白噪音，键盘输入时周围控制条自动淡出，让您进入绝对心流的文字创作状态，并支持一键跨域导出。
-            </p>
-          </div>
-          <div class="card-foot">
-            <span>HTML5 Audio + 沉浸式动效</span>
-            <span>开启实验 →</span>
-          </div>
+  </Fragment>
+  <div class="container">
+    <header>
+      <div class="lab-brand-row">
+        <a href="/" class="nm-brand">
+          <span class="nm-brand-seal" aria-hidden="true">验</span>
+          <span class="nm-brand-text">
+            <span class="nm-brand-word"
+              >newmaybe<span class="nm-brand-dot">.</span><span class="nm-brand-sub">lab</span
+              ></span
+            >
+            <span class="nm-brand-name">实验室</span>
+          </span>
         </a>
-
-        <!-- 实验二 -->
-        <a href="/floating-verse" class="lab-card">
-          <div>
-            <span class="card-meta">贰 · 物理交互</span>
-            <h2 class="card-title">随风诗词画布</h2>
-            <p class="card-desc">
-              将诗词文字打碎为在夜空中静静漂浮的粒子，鼠标滑过产生平滑物理排斥波动，移开后徐徐聚合重组，隐喻脑海中半成形的灵感流淌。
-            </p>
-          </div>
-          <div class="card-foot">
-            <span>HTML5 Canvas + 粒子物理引擎</span>
-            <span>开启实验 →</span>
-          </div>
-        </a>
-
-        <!-- 实验三 -->
-        <a href="/audio-zen" class="lab-card">
-          <div>
-            <span class="card-meta">叁 · 视听冥想</span>
-            <h2 class="card-title">视听冥想空间</h2>
-            <p class="card-desc">
-              通过磬（Singing Bowl）声释放压力。点击屏幕敲击磬圈，发出空灵正弦泛音，Canvas
-              实时涟漪扩散，可伴随大自然风雨的呼唤进行呼吸冥想。
-            </p>
-          </div>
-          <div class="card-foot">
-            <span>Web Audio API + 交互波纹</span>
-            <span>开启实验 →</span>
-          </div>
-        </a>
-
-        <!-- 实验四 -->
-        <a href="/ink-flow" class="lab-card">
-          <div>
-            <span class="card-meta">肆 · 网页材质</span>
-            <h2 class="card-title">水墨生成流体</h2>
-            <p class="card-desc">
-              将纸墨香气融入网页流体物理。鼠标拖动会渲染如水墨落于宣纸般的飘散烟雾粒子轨迹，提供墨汁厚度、色调控制与一键清空重绘。
-            </p>
-          </div>
-          <div class="card-foot">
-            <span>Generative Flow + 流体渲染</span>
-            <span>开启实验 →</span>
-          </div>
-        </a>
+        <a href={mainSiteUrl} class="back-btn">← 返回主站</a>
       </div>
+      <h1>物理交互与感官艺术博物馆</h1>
+      <p class="intro">
+        这里是 newmaybe
+        探索网页作为艺术材质的试验场。在这里，网页不只是死板的信息容器，而可以被感知、抚摸、倾听与冥想。在这里找到最解压而优雅的心流瞬间。
+      </p>
+    </header>
+
+    <div class="lab-grid">
+      <!-- 实验一 -->
+      <a href="/zen-writer" class="lab-card">
+        <div>
+          <span class="card-meta">壹 · 沉浸心智</span>
+          <h2 class="card-title">禅意写作空间</h2>
+          <p class="card-desc">
+            纯净至极的全屏输入白板。内置雨声与风声白噪音，键盘输入时周围控制条自动淡出，让您进入绝对心流的文字创作状态，并支持一键跨域导出。
+          </p>
+        </div>
+        <div class="card-foot">
+          <span>HTML5 Audio + 沉浸式动效</span>
+          <span>开启实验 →</span>
+        </div>
+      </a>
+
+      <!-- 实验二 -->
+      <a href="/floating-verse" class="lab-card">
+        <div>
+          <span class="card-meta">贰 · 物理交互</span>
+          <h2 class="card-title">随风诗词画布</h2>
+          <p class="card-desc">
+            将诗词文字打碎为在夜空中静静漂浮的粒子，鼠标滑过产生平滑物理排斥波动，移开后徐徐聚合重组，隐喻脑海中半成形的灵感流淌。
+          </p>
+        </div>
+        <div class="card-foot">
+          <span>HTML5 Canvas + 粒子物理引擎</span>
+          <span>开启实验 →</span>
+        </div>
+      </a>
+
+      <!-- 实验三 -->
+      <a href="/audio-zen" class="lab-card">
+        <div>
+          <span class="card-meta">叁 · 视听冥想</span>
+          <h2 class="card-title">视听冥想空间</h2>
+          <p class="card-desc">
+            通过磬（Singing Bowl）声释放压力。点击屏幕敲击磬圈，发出空灵正弦泛音，Canvas
+            实时涟漪扩散，可伴随大自然风雨的呼唤进行呼吸冥想。
+          </p>
+        </div>
+        <div class="card-foot">
+          <span>Web Audio API + 交互波纹</span>
+          <span>开启实验 →</span>
+        </div>
+      </a>
+
+      <!-- 实验四 -->
+      <a href="/ink-flow" class="lab-card">
+        <div>
+          <span class="card-meta">肆 · 网页材质</span>
+          <h2 class="card-title">水墨生成流体</h2>
+          <p class="card-desc">
+            将纸墨香气融入网页流体物理。鼠标拖动会渲染如水墨落于宣纸般的飘散烟雾粒子轨迹，提供墨汁厚度、色调控制与一键清空重绘。
+          </p>
+        </div>
+        <div class="card-foot">
+          <span>Generative Flow + 流体渲染</span>
+          <span>开启实验 →</span>
+        </div>
+      </a>
     </div>
-  </body>
-</html>
+  </div>
+</LabLayout>

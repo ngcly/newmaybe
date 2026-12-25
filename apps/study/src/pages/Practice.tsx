@@ -151,7 +151,7 @@ export default function Practice() {
                   setAiConfig((current) => ({ ...current, model: event.target.value }))
                 }
                 className="w-full rounded-lg border bg-paper p-2.5 text-xs outline-none focus:border-cinnabar/60"
-                placeholder="例如 gpt-4o-mini 或 gemini-1.5-flash"
+                placeholder="例如 gpt-4o-mini 或 gemini-2.5-flash"
               />
             </div>
 

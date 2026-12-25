@@ -13,14 +13,32 @@ export const AI_MAX_TOTAL_CHARS = 7_000;
 export const AI_MAX_MESSAGES = 30;
 export const AI_MAX_BODY_BYTES = 32 * 1024;
 
+export const AI_DEFAULT_MODELS = {
+  free: 'workers-ai',
+  openai: 'gpt-4o-mini',
+  gemini: 'gemini-2.5-flash',
+} as const;
+
+export type AIProvider = 'free' | 'openai' | 'gemini' | 'custom';
+export type AIMode =
+  'garden_chat' | 'ego_mirror' | 'capture_md' | 'studio_prompt' | 'study_critique';
+
+function assertHttpUrl(raw: string): string {
+  const parsed = new URL(raw);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('自定义 API 地址必须使用 http 或 https 协议');
+  }
+  return raw.replace(/\/$/, '');
+}
+
 export function createGeminiRequest(
   baseUrl: string,
   model: string,
   apiKey: string,
 ): { url: string; headers: Record<string, string> } {
-  const cleanBaseUrl = (baseUrl || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
+  const cleanBaseUrl = assertHttpUrl(baseUrl || 'https://generativelanguage.googleapis.com');
   return {
-    url: `${cleanBaseUrl}/v1beta/models/${model}:generateContent`,
+    url: `${cleanBaseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,
@@ -28,7 +46,17 @@ export function createGeminiRequest(
   };
 }
 
-interface ChatMessageLike {
+/** Code-point-safe slice by UTF-16 length budget so surrogate pairs are never split. */
+function sliceSafe(text: string, maxUnits: number): string {
+  if (maxUnits <= 0 || !text) return '';
+  if (text.length <= maxUnits) return text;
+  let end = maxUnits;
+  const code = text.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+  return text.slice(0, end);
+}
+
+export interface ChatMessageLike {
   role: string;
   content: string;
 }
@@ -73,7 +101,7 @@ function fitMessages<T extends ChatMessageLike>(messages: T[], maxChars: number)
     const systemBudget = Math.max(0, maxChars - latestReserve);
     fittedSystem = {
       ...systemMessage,
-      content: systemMessage.content.slice(0, systemBudget),
+      content: sliceSafe(systemMessage.content, systemBudget),
     };
     remaining -= fittedSystem.content.length;
   }
@@ -82,11 +110,14 @@ function fitMessages<T extends ChatMessageLike>(messages: T[], maxChars: number)
   for (let index = conversation.length - 1; index >= 0 && remaining > 0; index -= 1) {
     const message = conversation[index];
     const truncated = message.content.length > remaining;
+    // Preserve the start (task/prompt) of a truncated message rather than chopping from the front.
+    const content = truncated ? sliceSafe(message.content, remaining) : message.content;
+    if (!content) break;
     fittedConversation.unshift({
       ...message,
-      content: truncated ? message.content.slice(-remaining) : message.content,
+      content,
     });
-    remaining -= Math.min(message.content.length, remaining);
+    remaining -= content.length;
     if (truncated) break;
   }
 
@@ -207,4 +238,110 @@ export async function readAIResponse(
     await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+}
+
+export interface SendAIChatOptions {
+  provider: string;
+  model?: string;
+  apiKey?: string;
+  baseUrl?: string;
+  freeEndpoint?: string;
+  mode?: AIMode;
+  messages: ChatMessageLike[];
+  stream?: boolean;
+  temperature?: number;
+  signal?: AbortSignal;
+  onToken?: (token: string, accumulated: string) => void;
+  freeFetch?: (endpoint: string, init: RequestInit) => Promise<Response>;
+}
+
+/**
+ * Unified chat transport shared by ai, study and studio.
+ * Supports free Cloudflare Workers AI channel, OpenAI-compatible endpoints, and Gemini.
+ */
+export async function sendAIChat(options: SendAIChatOptions): Promise<string> {
+  const {
+    provider,
+    model = '',
+    apiKey = '',
+    baseUrl = '',
+    freeEndpoint = '/api/chat',
+    mode,
+    messages,
+    stream = true,
+    temperature,
+    signal,
+    onToken,
+    freeFetch,
+  } = options;
+
+  if (provider === 'gemini' && apiKey) {
+    const systemMessage = messages.find((m) => m.role === 'system');
+    const contents = messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      }));
+    const req = createGeminiRequest(baseUrl, model || AI_DEFAULT_MODELS.gemini, apiKey);
+    const response = await fetch(req.url, {
+      method: 'POST',
+      headers: req.headers,
+      signal,
+      body: JSON.stringify({
+        ...(systemMessage
+          ? { systemInstruction: { parts: [{ text: systemMessage.content }] } }
+          : {}),
+        contents,
+        ...(temperature !== undefined ? { generationConfig: { temperature } } : {}),
+      }),
+    });
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string | { message?: string };
+      };
+      const error = typeof payload.error === 'string' ? payload.error : payload.error?.message;
+      throw new Error(error || `Gemini 请求失败 (${response.status})`);
+    }
+    const data = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (text) onToken?.(text, text);
+    return text;
+  }
+
+  if (provider !== 'free' && apiKey) {
+    const endpointBase = assertHttpUrl(baseUrl || 'https://api.openai.com/v1');
+    const url = endpointBase.endsWith('/chat/completions')
+      ? endpointBase
+      : `${endpointBase}/chat/completions`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      signal,
+      body: JSON.stringify({
+        model: model || AI_DEFAULT_MODELS.openai,
+        messages,
+        stream,
+        ...(temperature !== undefined ? { temperature } : {}),
+      }),
+    });
+    return readAIResponse(response, onToken);
+  }
+
+  const transport = freeFetch ?? (await import('./free-ai')).fetchFreeAI;
+  const response = await transport(freeEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      ...(mode ? { mode } : {}),
+      messages: fitMessagesToCharBudget(messages),
+    }),
+  });
+  return readAIResponse(response, onToken);
 }

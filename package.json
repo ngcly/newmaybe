@@ -6,6 +6,7 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "node --import tsx scripts/dev-all.ts",
     "dev:main": "cross-env ASTRO_TELEMETRY_DISABLED=1 npm run dev -w apps/main",
     "dev:graph": "cross-env ASTRO_TELEMETRY_DISABLED=1 npm run dev -w apps/graph",
     "dev:ai": "npm run dev -w apps/ai",
@@ -30,7 +31,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "prepare": "husky",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck:packages && npm run typecheck --workspaces --if-present",
+    "typecheck:packages": "tsc --noEmit -p tsconfig.packages.json",
     "build": "npm run build --workspaces --if-present",
     "tokens:build": "node --import tsx scripts/generate-tokens.ts",
     "tokens:check": "node --import tsx scripts/generate-tokens.ts --check",

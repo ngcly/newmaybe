@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { validateMessages } from '../../../apps/ai/src/worker';
 import {
+  AI_MAX_MESSAGES,
   AI_MAX_TOTAL_CHARS,
   createGeminiRequest,
   fitMessagesToCharBudget,
@@ -107,7 +107,7 @@ describe('readAIResponse', () => {
 });
 
 describe('fitMessagesToCharBudget', () => {
-  it('keeps the sixteenth short turn acceptable to the Worker', () => {
+  it('keeps the sixteenth short turn within the shared message budget', () => {
     const messages = [
       { role: 'system', content: '写作助手' },
       ...Array.from({ length: 30 }, (_, i) => ({
@@ -117,7 +117,10 @@ describe('fitMessagesToCharBudget', () => {
       { role: 'user', content: '继续' },
     ];
     const fitted = fitMessagesToCharBudget(messages);
-    expect(validateMessages(fitted)).not.toBeNull();
+    expect(fitted.length).toBeLessThanOrEqual(AI_MAX_MESSAGES);
+    expect(fitted.reduce((sum, message) => sum + message.content.length, 0)).toBeLessThanOrEqual(
+      AI_MAX_TOTAL_CHARS,
+    );
     expect(fitted.at(-1)?.content).toBe('继续');
   });
 
@@ -129,7 +132,7 @@ describe('fitMessagesToCharBudget', () => {
     expect(
       new TextEncoder().encode(JSON.stringify({ messages: fitted })).byteLength,
     ).toBeLessThanOrEqual(32 * 1024);
-    expect(validateMessages(fitted)).not.toBeNull();
+    expect(fitted.length).toBeLessThanOrEqual(AI_MAX_MESSAGES);
     expect(fitted.at(-1)?.content).toBe('最后的问题');
   });
 

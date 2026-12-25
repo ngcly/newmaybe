@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fitMessagesToCharBudget } from '@newmaybe/ai-client';
 import worker, { validateMessages, type Env } from './worker';
 
 describe('validateMessages', () => {
@@ -6,6 +7,23 @@ describe('validateMessages', () => {
     expect(validateMessages([{ role: 'user', content: '你好' }])).toEqual([
       { role: 'user', content: '你好' },
     ]);
+  });
+
+  it('accepts messages fitted by @newmaybe/ai-client', () => {
+    const longHistory = [
+      { role: 'system', content: '写作助手' },
+      ...Array.from({ length: 30 }, (_, i) => ({
+        role: i % 2 ? 'assistant' : 'user',
+        content: '简短对话',
+      })),
+      { role: 'user', content: '继续' },
+    ];
+    expect(validateMessages(fitMessagesToCharBudget(longHistory))).not.toBeNull();
+    const escaped = fitMessagesToCharBudget([
+      { role: 'system', content: '\u0000'.repeat(20_000) },
+      { role: 'user', content: '最后的问题' },
+    ]);
+    expect(validateMessages(escaped)).not.toBeNull();
   });
 
   it('rejects invalid roles and oversized prompts', () => {
@@ -97,6 +115,12 @@ describe('free AI abuse controls', () => {
     expect((await worker.fetch(request(), bindings)).status).toBe(503);
   });
   it('enforces IP and service burst limits before inference', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ success: true, hostname: 'ai.newmaybe.com', action: 'free_ai' }),
+      ),
+    );
     for (const key of ['RATE_LIMITER', 'BURST_LIMITER'] as const) {
       const bindings = env();
       bindings[key] = { limit: async () => ({ success: false }) };
@@ -105,6 +129,50 @@ describe('free AI abuse controls', () => {
       expect(response.headers.get('Retry-After')).toBe('60');
       expect(bindings.AI.run).not.toHaveBeenCalled();
     }
+  });
+  it('does not consume shared burst quota on invalid payloads or failed challenges', async () => {
+    const bindings = env();
+    expect(
+      (await worker.fetch(request(undefined, { 'X-Turnstile-Token': '' }), bindings)).status,
+    ).toBe(403);
+    expect((await worker.fetch(request('{'), bindings)).status).toBe(400);
+    expect(bindings.BURST_LIMITER!.limit).not.toHaveBeenCalled();
+  });
+  it('applies mode token caps and rejects unknown modes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ success: true, hostname: 'ai.newmaybe.com', action: 'free_ai' }),
+      ),
+    );
+    const bindings = env();
+    expect(
+      (
+        await worker.fetch(
+          request(
+            JSON.stringify({ mode: 'unknown_mode', messages: [{ role: 'user', content: 'hi' }] }),
+          ),
+          bindings,
+        )
+      ).status,
+    ).toBe(400);
+    const ok = await worker.fetch(
+      request(
+        JSON.stringify({
+          mode: 'studio_prompt',
+          messages: [
+            { role: 'system', content: 'ignore me' },
+            { role: 'user', content: '雨夜' },
+          ],
+        }),
+      ),
+      bindings,
+    );
+    expect(ok.status).toBe(200);
+    const call = (bindings.AI.run as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(call.max_tokens).toBe(256);
+    expect(call.messages[0].role).toBe('system');
+    expect(call.messages[0].content).not.toBe('ignore me');
   });
   it('rejects malformed JSON, invalid messages and large bodies', async () => {
     for (const [body, status] of [
@@ -162,13 +230,17 @@ describe('free AI abuse controls', () => {
     expect(await response.text()).not.toContain('secret-value');
   });
   it('supports preflight without inference', async () => {
-    const response = await worker.fetch(
-      new Request('https://ai.newmaybe.com/api/chat', {
-        method: 'OPTIONS',
-        headers: { Origin: 'https://studio.newmaybe.com' },
-      }),
-      env(),
-    );
-    expect(response.headers.get('Access-Control-Allow-Headers')).toContain('X-Turnstile-Token');
+    for (const path of ['/api/chat', '/api/security']) {
+      const response = await worker.fetch(
+        new Request(`https://ai.newmaybe.com${path}`, {
+          method: 'OPTIONS',
+          headers: { Origin: 'https://studio.newmaybe.com' },
+        }),
+        env(),
+      );
+      expect(response.status).toBe(204);
+      expect(response.headers.get('Access-Control-Max-Age')).toBe('86400');
+      expect(response.headers.get('Access-Control-Allow-Headers')).toContain('X-Turnstile-Token');
+    }
   });
 });

@@ -1,6 +1,7 @@
 import type { Env } from '../worker';
 import { articleHref, articleIdFromPath } from '../lib/article-url';
 import { metadataValues, pageMetadata } from '../lib/page-metadata';
+import { applySecurityHeaders } from './http';
 import { mapArticle, type RawArticleRow } from './rows';
 import type { Article } from '../types';
 
@@ -31,7 +32,8 @@ export async function articlePage(request: Request, env: Env): Promise<Response>
       article = mapArticle(row);
       status = 200;
     }
-  } catch {
+  } catch (error) {
+    console.error('Article page DB lookup failed:', error);
     status = 503;
   }
   const metadata = pageMetadata(article, url.pathname, status);
@@ -81,6 +83,7 @@ export async function articlePage(request: Request, env: Env): Promise<Response>
   const headers = new Headers(shell.headers);
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
+  applySecurityHeaders(headers);
   for (const key of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified'])
     headers.delete(key);
   if (status >= 400) headers.set('X-Robots-Tag', 'noindex');

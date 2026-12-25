@@ -60,7 +60,7 @@ export default function QuoteCardModal({
 
     // Top Header: Branding & Topic
     ctx.fillStyle = light.ochre;
-    ctx.font = 'italic 13px "Noto Serif SC", "Songti SC", "SimSun", serif';
+    ctx.font = '500 13px "Cormorant Garamond", "Noto Serif SC", "Songti SC", serif';
     ctx.textAlign = 'left';
     ctx.fillText(`NEWMAYBE CLUB · ${topicName.toUpperCase()}`, 52, 68);
 
@@ -187,10 +187,20 @@ export default function QuoteCardModal({
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    let cancelled = false;
+    const render = async () => {
+      try {
+        await document.fonts?.ready;
+      } catch {
+        /* ignore */
+      }
+      if (!cancelled) drawCard();
+    };
     const timer = setTimeout(() => {
-      drawCard();
+      void render();
     }, 50);
     return () => {
+      cancelled = true;
       clearTimeout(timer);
     };
   }, [isOpen, drawCard]);
@@ -324,7 +334,10 @@ export default function QuoteCardModal({
             <div className="border border-[var(--line)] rounded shadow-md overflow-hidden w-full max-w-[280px] sm:max-w-[320px] bg-[var(--paper)]">
               <canvas ref={canvasRef} className="w-full h-auto block" />
             </div>
-            <span className="text-[11px] font-serif text-[var(--ink-faint)] mt-2 italic">
+            <span
+              className="text-[11px] text-[var(--ink-faint)] mt-2"
+              style={{ fontFamily: 'var(--serif-kai)' }}
+            >
               宣纸底色 · 朱砂印章 · 雅集便览
             </span>
           </div>

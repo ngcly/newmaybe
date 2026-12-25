@@ -4,6 +4,7 @@ import type { D1Database, D1PreparedStatement, D1Result } from '../worker';
 
 export function testDatabase() {
   const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec('PRAGMA foreign_keys = ON');
   sqlite.exec(readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8'));
   const folder = new URL('../../migrations/', import.meta.url);
   for (const file of readdirSync(folder)

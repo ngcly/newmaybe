@@ -31,12 +31,14 @@ export function sectionTitles(paras: string[][]): Set<string> {
 }
 
 // 解析并高亮朱砂夹批/括号注释
+const ANNOTATION_SPLIT = /(（[^）]+）|\([^)]+\))/g;
+const ANNOTATION_MATCH = /^(?:（[^）]+）|\([^)]+\))$/;
+
 export function renderAnnotatedText(text: string): React.ReactNode {
-  const regex = /(（[^）]+）|\([^)]+\))/g;
-  const parts = text.split(regex);
+  const parts = text.split(ANNOTATION_SPLIT);
   if (parts.length === 1) return text;
   return parts.map((part, i) => {
-    if (regex.test(part)) {
+    if (ANNOTATION_MATCH.test(part)) {
       return (
         <span key={i} className="cinnabar-annotation">
           {part}

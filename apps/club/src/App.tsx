@@ -1,8 +1,9 @@
 import { useClubFeed } from './hooks/useClubFeed';
 import { usePageMetadata } from './hooks/usePageMetadata';
 import { useArticleRoute } from './hooks/useArticleRoute';
-import { useState, useEffect, useRef } from 'react';
-import { resolveSubdomain as _resolveSubdomain } from '@newmaybe/content/utils';
+import { useReaderPreferences } from './hooks/useReaderPreferences';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { resolveSubdomainBrowser as resolveSubdomain } from '@newmaybe/content/utils';
 import {
   Sparkles,
   Clock,
@@ -14,24 +15,19 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { Article, ArticleSummary, Comment, ReaderPreferences, FeedFilter } from './types';
+import type { Article, ArticleSummary, Comment, FeedFilter } from './types';
 import { TOPICS } from './data/topics';
 import { ClubAPI, getCachedComments } from './lib/api';
 import { initialArticle } from './lib/initial-article';
 import Navbar from './components/Navbar';
 import ArticleCard from './components/ArticleCard';
 import TopicCard from './components/TopicCard';
-import ArticleReader from './components/ArticleReader';
 import ArticleReaderSkeleton from './components/ArticleReaderSkeleton';
 import FeaturedInvitation from './components/FeaturedInvitation';
 import './club.css';
 
-const _isDev =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-const resolveSubdomain = (url: string) => _resolveSubdomain(url, _isDev);
+const ArticleReader = lazy(() => import('./components/ArticleReader'));
 
-const STORAGE_PREFS_KEY = 'newmaybe_club_reader_prefs';
 const SIDEBAR_SERIES = 4;
 
 /** Scroll an element up to just below the sticky header, unless it already sits near the top. */
@@ -45,13 +41,6 @@ function revealUnderNav(element: Element) {
     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
   });
 }
-
-const DEFAULT_PREFERENCES: ReaderPreferences = {
-  theme: 'paper',
-  font: 'song',
-  fontSize: 'md',
-  lineHeight: 'normal',
-};
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'plaza' | 'topics'>('plaza');
@@ -114,16 +103,7 @@ export default function App() {
   };
 
   // Reader Preferences
-  const [preferences, setPreferences] = useState<ReaderPreferences>(() => {
-    if (typeof window === 'undefined') return DEFAULT_PREFERENCES;
-    try {
-      const saved = localStorage.getItem(STORAGE_PREFS_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      /* ignore */
-    }
-    return DEFAULT_PREFERENCES;
-  });
+  const { preferences, setPreferences, resetPreferences } = useReaderPreferences();
 
   const query = new URLSearchParams({
     filter: feedFilter,
@@ -229,15 +209,6 @@ export default function App() {
       active = false;
     };
   }, [activeArticleId, syncVersion]);
-
-  // Persist preferences
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(preferences));
-    } catch {
-      /* ignore */
-    }
-  }, [preferences]);
 
   // Group all series for sidebar showcase
   const seriesMap = articles.reduce<
@@ -408,22 +379,32 @@ export default function App() {
 
       <main id="club-main" className="club-main" tabIndex={-1}>
         {activeArticleId && selectedArticle?.id === activeArticleId ? (
-          <ArticleReader
-            key={selectedArticle.id}
-            article={selectedArticle}
-            allArticles={articles}
-            comments={commentsMap[selectedArticle.id] ?? null}
-            commentsFailed={articleFailed && !commentsMap[selectedArticle.id]}
-            onRetryComments={() => setSyncVersion((version) => version + 1)}
-            preferences={preferences}
-            onPreferencesChange={setPreferences}
-            onResetPreferences={() => setPreferences(DEFAULT_PREFERENCES)}
-            onBack={() => selectArticle(null)}
-            onSelectArticle={selectArticle}
-            onLikeArticle={handleLikeArticle}
-            onAddComment={handleAddComment}
-            onLikeComment={handleLikeComment}
-          />
+          <Suspense
+            fallback={
+              <ArticleReaderSkeleton
+                summary={selectedArticle}
+                theme={preferences.theme}
+                onBack={() => selectArticle(null)}
+              />
+            }
+          >
+            <ArticleReader
+              key={selectedArticle.id}
+              article={selectedArticle}
+              allArticles={articles}
+              comments={commentsMap[selectedArticle.id] ?? null}
+              commentsFailed={articleFailed && !commentsMap[selectedArticle.id]}
+              onRetryComments={() => setSyncVersion((version) => version + 1)}
+              preferences={preferences}
+              onPreferencesChange={setPreferences}
+              onResetPreferences={resetPreferences}
+              onBack={() => selectArticle(null)}
+              onSelectArticle={selectArticle}
+              onLikeArticle={handleLikeArticle}
+              onAddComment={handleAddComment}
+              onLikeComment={handleLikeComment}
+            />
+          </Suspense>
         ) : activeArticleId && !invalidPath && articleLoading ? (
           <ArticleReaderSkeleton
             summary={articles.find((article) => article.id === activeArticleId) ?? null}
@@ -528,6 +509,7 @@ export default function App() {
                   aria-pressed={selectedTopicId === null}
                 >
                   全部专题
+                  {shownTotal !== null ? <span aria-hidden="true">({shownTotal})</span> : null}
                 </button>
                 {TOPICS.map((topic) => {
                   const count = chipCount(topic.id);
@@ -546,10 +528,12 @@ export default function App() {
                             ? `${topic.name}，暂无文章`
                             : topic.name
                       }
-                      className={count === 0 ? 'is-empty' : undefined}
                     >
+                      <span className="club-topic-chip-icon" aria-hidden="true">
+                        {topic.icon}
+                      </span>
                       {topic.name}
-                      {count ? <span aria-hidden="true">{count}</span> : null}
+                      {count !== null ? <span aria-hidden="true">({count})</span> : null}
                     </button>
                   );
                 })}
@@ -728,6 +712,40 @@ export default function App() {
                         )}
                       </section>
                     )}
+                    <section className="club-sidebar-section club-sidebar-topics">
+                      <div className="club-sidebar-head">
+                        <h3 className="club-sidebar-title">推荐专题分类</h3>
+                        <button
+                          type="button"
+                          className="club-sidebar-more"
+                          onClick={() => setCurrentTab('topics')}
+                        >
+                          全部专题 →
+                        </button>
+                      </div>
+                      <div className="club-sidebar-topic-list">
+                        {TOPICS.map((topic) => {
+                          const count = chipCount(topic.id);
+                          return (
+                            <button
+                              type="button"
+                              key={topic.id}
+                              aria-pressed={selectedTopicId === topic.id}
+                              className="club-sidebar-topic-item"
+                              onClick={() => selectTopicFromElsewhere(topic.id)}
+                            >
+                              <span className="club-sidebar-topic-name">
+                                <span aria-hidden="true">{topic.icon}</span>
+                                <span>{topic.name}</span>
+                              </span>
+                              {count !== null && (
+                                <span className="club-sidebar-topic-count">{count} 篇</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
                     <section className="club-editor-note">
                       <Feather aria-hidden="true" />
                       <h3>留白之约</h3>
@@ -753,21 +771,20 @@ export default function App() {
         ) : (
           <div className="club-container club-collections">
             <div className="club-collection-intro">
-              <p className="club-eyebrow">WORDS, IN GOOD COMPANY</p>
+              <p className="club-collection-eyebrow" lang="en">
+                Featured Collections
+              </p>
               <h1>
                 专题文集 <span>· 卷册分类</span>
               </h1>
-              <p>
-                每一种心绪，都有一处可以停留的地方。
-                <br />
-                循着日常、记忆与远方，找到与你同频的文字。
-              </p>
+              <p>按不同情境与意象收录的文友篇章，点击任意专题即可进入文集精选。</p>
             </div>
             <div className="club-topic-grid">
               {TOPICS.map((topic) => (
                 <TopicCard
                   key={topic.id}
                   topic={{ ...topic, articleCount: topicCount(topic.id) }}
+                  isSelected={selectedTopicId === topic.id}
                   onSelect={(topicId) => {
                     selectTopicFromElsewhere(topicId);
                     setCurrentTab('plaza');

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { SlidersHorizontal, X, Minus, Plus, Eye, EyeOff, Maximize2 } from 'lucide-react';
 import type { ReaderFont, WritingMode } from '@/lib/theme';
 
@@ -28,18 +29,37 @@ export function ReaderSettingsDrawer({
   onToggleAnnotation,
   onToggleZen,
 }: ReaderSettingsDrawerProps) {
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm">
-      <div className="fixed inset-0" onClick={onClose} />
-      <div className="relative w-full max-w-lg bg-surface border-t rounded-t-2xl p-6 shadow-2xl space-y-5 z-10">
+      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="study-reader-settings-title"
+        className="relative w-full max-w-lg bg-surface border-t rounded-t-2xl p-6 shadow-2xl space-y-5 z-10"
+      >
         <div className="flex items-center justify-between border-b pb-3">
-          <h3 className="font-semibold text-base flex items-center gap-2">
+          <h3
+            id="study-reader-settings-title"
+            className="font-semibold text-base flex items-center gap-2"
+          >
             <SlidersHorizontal className="w-4 h-4 text-cinnabar" /> 排版与阅读偏好
           </h3>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="关闭排版设置"
             className="p-1 rounded-full text-muted-foreground hover:text-foreground"
           >
             <X className="w-5 h-5" />

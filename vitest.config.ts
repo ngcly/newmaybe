@@ -8,14 +8,6 @@ export default defineConfig({
     },
   },
   test: {
-    include: [
-      'packages/**/*.test.ts',
-      'apps/main/src/**/*.test.ts',
-      'apps/ai/src/**/*.test.ts',
-      'apps/study/src/**/*.test.ts',
-      'apps/graph/src/**/*.test.ts',
-      'apps/club/src/**/*.test.ts',
-      'scripts/**/*.test.ts',
-    ],
+    include: ['packages/**/*.test.ts', 'apps/*/src/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 });

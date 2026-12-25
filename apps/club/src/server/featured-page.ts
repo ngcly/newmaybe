@@ -6,6 +6,9 @@ import {
 } from '../lib/featured';
 import type { D1Database, Env } from '../worker';
 
+export const FEATURED_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' https://newmaybe.com; connect-src 'none'; form-action 'none'; base-uri 'self'; frame-ancestors 'none'";
+
 function unavailable(request: Request, status: 404 | 503): Response {
   const title = status === 404 ? '这一期尚未发布或不存在' : '精选暂时无法读取';
   return new Response(
@@ -18,6 +21,10 @@ function unavailable(request: Request, status: 404 | 503): Response {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Robots-Tag': 'noindex',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': FEATURED_CSP,
       },
     },
   );
@@ -49,7 +56,8 @@ export async function featuredPage(
           .first())
       )
         return unavailable(request, 404);
-    } catch {
+    } catch (error) {
+      console.error('Featured edition DB check failed:', error);
       return unavailable(request, 503);
     }
   }
@@ -70,28 +78,51 @@ export async function featuredPage(
     if (!document && request.headers.has('Range'))
       assetHeaders.set('Range', request.headers.get('Range')!);
     const response = await assets.fetch(new Request(url, { headers: assetHeaders }));
-    if (!document && response.status === 416)
+    if (!document && response.status === 416) {
+      if (request.method === 'HEAD') await response.body?.cancel();
       return new Response(request.method === 'HEAD' ? null : response.body, response);
-    if (!response.ok) return unavailable(request, response.status === 404 ? 404 : 503);
-    const isHtml = response.headers.get('Content-Type')?.includes('text/html');
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      return unavailable(request, response.status === 404 ? 404 : 503);
+    }
+    const contentType = response.headers.get('Content-Type') || '';
+    const isHtml = contentType.includes('text/html');
     if (!document) {
-      if (isHtml) return unavailable(request, 404);
+      if (isHtml) {
+        await response.body?.cancel();
+        return unavailable(request, 404);
+      }
       const headers = new Headers(response.headers);
       headers.set('Cache-Control', fontFile ? 'public, max-age=31536000, immutable' : 'no-store');
+      headers.set('X-Content-Type-Options', 'nosniff');
+      headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+      if (contentType.includes('image/svg+xml')) {
+        headers.set('Content-Security-Policy', FEATURED_CSP);
+      }
+      if (request.method === 'HEAD') await response.body?.cancel();
       return new Response(request.method === 'HEAD' ? null : response.body, {
         status: response.status,
         headers,
       });
     }
-    if (!isHtml) return unavailable(request, 503);
+    if (!isHtml) {
+      await response.body?.cancel();
+      return unavailable(request, 503);
+    }
     const body = await response.text();
     if (!body.includes(`<meta name="club-featured" content="${path}">`))
       return unavailable(request, 503);
     const headers = new Headers(response.headers);
     headers.set('Cache-Control', 'no-store');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    headers.set('X-Frame-Options', 'DENY');
+    headers.set('Content-Security-Policy', FEATURED_CSP);
     for (const key of ['Content-Length', 'Content-Encoding', 'ETag']) headers.delete(key);
     return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers });
-  } catch {
+  } catch (error) {
+    console.error('Featured edition asset fetch failed:', error);
     return unavailable(request, 503);
   }
 }

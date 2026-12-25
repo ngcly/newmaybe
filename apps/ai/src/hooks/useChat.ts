@@ -94,7 +94,7 @@ export function useChat(): UseChatReturn {
     if (savedModel) {
       setModel(savedModel);
     } else if (savedProvider === 'gemini') {
-      setModel('gemini-3.5-flash');
+      setModel('gemini-2.5-flash');
     } else if (savedProvider === 'openai') {
       setModel('gpt-4o-mini');
     }
@@ -136,7 +136,7 @@ export function useChat(): UseChatReturn {
   const handleSend = useCallback(
     async (overrideText?: string) => {
       const textToSend = (overrideText !== undefined ? overrideText : inputText).trim();
-      if (!textToSend) return;
+      if (!textToSend || contentLoading) return;
 
       if (contentError) {
         setMessages((prev) => [
@@ -188,6 +188,7 @@ export function useChat(): UseChatReturn {
         const matchedDocs = retrieveRelevantDocs(userMessage.text, allContent);
         const { prompt: systemPromptContent, sources } = buildRagPrompt(
           matchedDocs.map((m) => m.doc),
+          userMessage.text,
         );
         const references = sources.map((doc) => ({
           type: getTypeLabel(doc.type),
@@ -220,7 +221,10 @@ export function useChat(): UseChatReturn {
 
           const body =
             provider === 'free'
-              ? JSON.stringify({ messages: fitMessagesToCharBudget(promptHistory) })
+              ? JSON.stringify({
+                  mode: 'garden_chat',
+                  messages: fitMessagesToCharBudget(promptHistory),
+                })
               : JSON.stringify({
                   model,
                   messages: promptHistory.map((m) => ({ role: m.role, content: m.content })),
@@ -336,6 +340,7 @@ export function useChat(): UseChatReturn {
       messages,
       checkFreeTurns,
       decrementFreeTurns,
+      contentLoading,
       contentError,
       begin,
     ],

@@ -419,3 +419,70 @@ test('a new pen name reaches an existing publication only after another review',
     article: { author: '新的笔名' },
   });
 });
+
+test('admins cannot inspect or withdraw private unsubmitted drafts and security headers are set', async () => {
+  const author = await login();
+  const editor = await login('editor@example.test');
+  const item = await create(author);
+  expect((await api(`admin/manuscripts/${item.id}`, 'GET', undefined, editor)).status).toBe(404);
+  expect(
+    (await api(`admin/manuscripts/${item.id}/revisions`, 'GET', undefined, editor)).status,
+  ).toBe(404);
+  expect(
+    (await api(`admin/manuscripts/${item.id}/withdraw`, 'POST', { version: item.version }, editor))
+      .status,
+  ).toBe(404);
+  const slashMe = await worker.fetch(new Request('https://club.newmaybe.com/me/'), env);
+  expect(slashMe.status).toBe(308);
+  expect(slashMe.headers.get('Location')).toBe('https://club.newmaybe.com/me');
+  const mePage = await worker.fetch(new Request('https://club.newmaybe.com/me'), env);
+  expect(mePage.headers.get('X-Frame-Options')).toBe('DENY');
+  expect(mePage.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  expect(mePage.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+});
+
+test('resend cooldown does not consume email or global daily quota and optional Turnstile is enforced when configured', async () => {
+  const email = 'cooldown@example.test';
+  expect((await api('auth/code', 'POST', { email })).status).toBe(200);
+  // Rapid resend hits 60s cooldown before burning per-email or global quotas.
+  expect((await api('auth/code', 'POST', { email })).status).toBe(429);
+  const globalHits = database.sqlite
+    .prepare("SELECT hits FROM write_limits WHERE key LIKE 'login-global-day:%'")
+    .get()?.hits;
+  expect(globalHits).toBe(1);
+
+  env.TURNSTILE_SITE_KEY = 'club-site-key';
+  env.TURNSTILE_SECRET_KEY = 'club-secret-key';
+  const missingToken = await api('auth/code', 'POST', { email: 'turnstile@example.test' });
+  expect(missingToken.status).toBe(403);
+});
+
+test('same series titles from different authors stay separated in feed stats', async () => {
+  const alice = await login('alice@example.test');
+  const bob = await login('bob@example.test');
+  const editor = await login('editor@example.test');
+  await api('auth/profile', 'PUT', { penName: '甲客' }, alice);
+  await api('auth/profile', 'PUT', { penName: '乙客' }, bob);
+  const a1 = await api('manuscripts', 'POST', { ...draft, seriesTitle: '夜雨集' }, alice);
+  const b1 = await api('manuscripts', 'POST', { ...draft, seriesTitle: '夜雨集' }, bob);
+  const ma = await action(
+    await action(((await a1.json()) as { manuscript: Manuscript }).manuscript, 'submit', alice),
+    'approve',
+    editor,
+    true,
+  );
+  const mb = await action(
+    await action(((await b1.json()) as { manuscript: Manuscript }).manuscript, 'submit', bob),
+    'approve',
+    editor,
+    true,
+  );
+  expect(ma.isPublic && mb.isPublic).toBe(true);
+  const feed = (await (await api('articles')).json()) as {
+    stats: { series: { title: string; count: number; author: string }[] };
+  };
+  expect(feed.stats.series).toEqual([
+    { title: '夜雨集', count: 1, author: '乙客' },
+    { title: '夜雨集', count: 1, author: '甲客' },
+  ]);
+});

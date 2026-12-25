@@ -6,6 +6,15 @@ interface ChatMessageProps {
   resolveSubdomain: (url: string) => string;
 }
 
+function safeHttpUrl(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ChatMessage({ msg, resolveSubdomain }: ChatMessageProps) {
   const isUser = msg.role === 'user';
   const isError = msg.id.includes('error');
@@ -35,17 +44,21 @@ export default function ChatMessage({ msg, resolveSubdomain }: ChatMessageProps)
               参考引证
             </span>
             <div className="flex flex-wrap gap-2 text-xs">
-              {msg.references.map((ref, idx) => (
-                <a
-                  key={idx}
-                  href={ref.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-[var(--paper-deep)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ochre)] px-2.5 py-1 rounded transition-colors no-underline"
-                >
-                  [{ref.type}] {ref.title}
-                </a>
-              ))}
+              {msg.references.map((ref, idx) => {
+                const href = safeHttpUrl(ref.url);
+                if (!href) return null;
+                return (
+                  <a
+                    key={idx}
+                    href={resolveSubdomain(href)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-[var(--paper-deep)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ochre)] px-2.5 py-1 rounded transition-colors no-underline"
+                  >
+                    [{ref.type}] {ref.title}
+                  </a>
+                );
+              })}
             </div>
           </div>
         )}
