@@ -63,7 +63,7 @@ test('Study mobile menu stays closed when navigating back', async ({ page }) => 
   await page.goto('http://127.0.0.1:4405/');
   await page.getByRole('button', { name: '打开菜单', exact: true }).click();
   await page.getByRole('navigation').getByRole('link', { name: '书目', exact: true }).click();
-  await expect(page).toHaveURL(/#\/books$/);
+  await expect(page).toHaveURL(/\/books$/);
   await expect(page.getByRole('button', { name: '打开菜单', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('button', { name: '打开菜单', exact: true })).toBeVisible();

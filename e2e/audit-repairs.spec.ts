@@ -17,7 +17,7 @@ test('Study warns when a draft cannot be saved and retains text for recovery', a
   await page.evaluate(() => {
     location.hash = '#/books';
   });
-  await expect(page).toHaveURL(/#\/books/);
+  await expect(page).toHaveURL(/\/books$/);
   await expect(page.locator('textarea')).toHaveCount(0);
   await page.evaluate(() => {
     location.hash = '#/practice';

@@ -12,12 +12,17 @@ import {
 } from 'd3';
 import { setupGraphExport } from './graph-export';
 import { parseGardenData } from './graph-data';
-import { resolveSubdomainBrowser as resolveSubdomain } from '@newmaybe/content/utils';
+import { resolveSubdomain as resolveSubdomainUrl } from '@newmaybe/content/utils';
 import type { GraphNode, GraphLink, GardenData, GraphMode } from './graph-types';
 
 const svg = select<SVGSVGElement, unknown>('#graph');
 const width = window.innerWidth;
 const height = window.innerHeight;
+
+// 配置信息（由服务端 Astro 模板根据 import.meta.env.DEV 注入，避免生产预览在 127.0.0.1 上被误判为开发模式）
+const configEl = document.getElementById('subdomain-config');
+const isDev = configEl?.getAttribute('data-dev') === 'true';
+const resolveSubdomain = (url: string) => resolveSubdomainUrl(url, isDev);
 
 // 状态数据
 let originalGardenData: GardenData = { nodes: [], links: [] };
