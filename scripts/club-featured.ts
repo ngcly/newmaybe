@@ -332,10 +332,18 @@ export function clubFeatured(): Plugin {
       const normalized = path.replace(/\/$/, '').replace(/\.html$/, '');
       const file = normalized.slice(1);
       const key = assets.has(`${file}.html`) ? `${file}.html` : file;
-      const body = assets.get(key);
+      let body = assets.get(key);
       if (body !== undefined && path !== normalized && key.endsWith('.html')) {
         res.writeHead(308, { Location: normalized }).end();
         return;
+      }
+      // Standalone pages bypass Vite's HTML transform. Connect them to the
+      // full-reload notifications below, without rewriting edition assets.
+      if (development && key.endsWith('.html') && typeof body === 'string') {
+        body = body.replace(
+          /<\/head>/i,
+          '<script type="module" src="/@vite/client"></script></head>',
+        );
       }
       res.writeHead(body === undefined ? 404 : 200, {
         'Content-Type':

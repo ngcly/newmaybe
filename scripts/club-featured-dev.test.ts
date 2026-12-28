@@ -14,6 +14,8 @@ test('Vite serves the catalog module while keeping featured source documents pri
     const address = server.httpServer!.address();
     if (!address || typeof address === 'string') throw Error('Missing local server');
     const origin = `http://127.0.0.1:${address.port}`;
+    const edition = await fetch(`${origin}/featured/issue-002`);
+    expect(await edition.text()).toContain('<script type="module" src="/@vite/client"></script>');
     const response = await fetch(`${origin}/featured/catalog.json?import`);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('javascript');

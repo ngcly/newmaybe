@@ -50,6 +50,7 @@ test('publishes standalone HTML and relative assets, but never draft HTML or ass
   const assets = buildFeaturedAssets(fixture());
   const page = String(assets.get('featured/issue-001.html'));
   expect(page).toContain('<base href="/featured/issue-001/">');
+  expect(page).not.toContain('/@vite/client');
   expect(page).toContain('<h1>独立版式</h1>');
   expect(page).toContain('<script>window.edition = true;</script>');
   expect(page).toContain('雨与光 &lt;序&gt;');

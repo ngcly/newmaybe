@@ -10,6 +10,7 @@
       "publishedAt": "2026-10-20",
       "sourcePost": "rainy_alley_remembered",
       "articleRevision": "2025-10-10 · 首期定稿",
+      "cover": "assets/lane.webp",
       "status": "published"
     },
     {
@@ -19,6 +20,7 @@
       "author": "newmaybe",
       "description": "一个路口，一次挥手。沿着铺满落叶的旧路往下读，看暮色收走背影，听风从身边经过。",
       "publishedAt": "2026-10-26",
+      "cover": "assets/year.webp",
       "sourcePost": "that_year_that_person_that_road",
       "articleRevision": "2026-07-11 · 主站定稿",
       "status": "published"

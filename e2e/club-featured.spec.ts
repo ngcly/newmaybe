@@ -110,6 +110,41 @@ for (const width of [320, 1280]) {
   });
 }
 
+test('the first edition follows the crossing, water and inscription in both directions', async ({
+  page,
+}) => {
+  test.skip(!enabled('club'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('http://127.0.0.1:4406/featured/issue-001');
+  const stage = page.locator('.stage');
+  await expect(stage).toHaveAttribute('data-view', 'lane');
+  await page.getByRole('link', { name: '循着雨声，往里走' }).click();
+  await expect(page.locator('.outside .wet')).toHaveCount(3);
+  const scrollTo = async (fraction: number) => {
+    await page.locator('.journey').evaluate((el, t) => {
+      window.scrollTo({ top: (el.offsetHeight - innerHeight) * t, behavior: 'instant' });
+    }, fraction);
+  };
+  await scrollTo(0.31);
+  await expect(stage).toHaveAttribute('data-view', 'crossing');
+  await expect(page.locator('.outside .wet').first()).toHaveText('青石路，灰砖墙，');
+  await scrollTo(0.47);
+  await expect(stage).toHaveAttribute('data-view', 'water');
+  await scrollTo(0.76);
+  await expect(stage).toHaveAttribute('data-view', 'desk');
+  await expect(page.locator('.inside .wet')).toHaveCount(5);
+  await scrollTo(0.96);
+  await expect(page.locator('.inside .wet')).toHaveCount(8);
+  await expect(page.locator('.last .wet')).toHaveText('再无红袖添新香。');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://127.0.0.1:4406/featured/issue-001#stanza-lamp');
+  await expect(stage).toHaveAttribute('data-view', 'crossing');
+  await expect(page.locator('.book')).toHaveCSS('opacity', '0');
+  await expect(page.locator('.inside .wet')).toHaveCount(0);
+  await scrollTo(0);
+  await expect(stage).toHaveAttribute('data-state', 'title');
+});
+
 test('the complete first edition remains readable without JavaScript', async ({ browser }) => {
   test.skip(!enabled('club'));
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -148,25 +183,58 @@ for (const width of [320, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    // The painting stays pinned; scrolling walks the road and each stanza is inscribed in turn.
     const stage = page.locator('.stage');
+    const suffix = width < 900 ? '-m.webp' : '.webp';
+    for (const [i, shot] of ['early', 'late', 'dusk'].entries()) {
+      await expect(stage.locator('picture img').nth(i)).toHaveJSProperty(
+        'currentSrc',
+        new URL('issue-002/assets/' + shot + suffix, page.url()).href,
+      );
+    }
     await expect(stage).toHaveAttribute('data-state', 'title');
+    await expect(stage).toHaveAttribute('data-action', 'facing');
+    await expect(stage.locator('.late')).toHaveCSS('opacity', '0');
+    await expect(stage.locator('.dusk')).toHaveCSS('opacity', '0');
     await page.getByRole('link', { name: '往下读，就是往前走' }).click();
     await expect(stage).toHaveAttribute('data-state', 'year');
-    await expect(page.locator('#stanza-year .glyph').last()).toHaveCSS('opacity', '1');
-    await page.evaluate(() => (window.location.hash = 'stanza-person'));
+    await expect(stage).toHaveAttribute('data-action', 'wave');
+    const verse = page.locator('#stanza-year');
+    const lines = verse.locator('.line');
+    await expect(lines).toHaveCount(4);
+    await expect(lines.last()).toHaveAttribute('data-phase', 'reading');
+    await expect(lines.last().locator('span').last()).toHaveCSS('opacity', '1');
+    // A small scroll moves the text by the same distance, without changing the shot.
+    const target = await verse.evaluate((e) => parseFloat(getComputedStyle(e).scrollMarginTop));
+    await expect
+      .poll(async () =>
+        Math.abs((await verse.evaluate((e) => e.getBoundingClientRect().top)) - target),
+      )
+      .toBeLessThan(1);
+    const top = await verse.evaluate((e) => e.getBoundingClientRect().top);
+    await page.evaluate(() => window.scrollBy({ top: 40, behavior: 'instant' }));
+    await expect
+      .poll(() => verse.evaluate((e) => e.getBoundingClientRect().top))
+      .toBeCloseTo(top - 40, 0);
+    await expect(stage).toHaveAttribute('data-state', 'year');
+    await page.locator('#stanza-road').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+    await expect(stage).toHaveAttribute('data-state', 'road');
+    await expect(stage.locator('.late')).toHaveCSS('opacity', '1');
+    await page.goto('http://127.0.0.1:4406/featured/issue-002#stanza-person');
     await expect(stage).toHaveAttribute('data-state', 'person');
+    await page.reload();
+    await expect(stage).toHaveAttribute('data-state', 'person');
+    await expect(stage).toHaveAttribute('data-action', /walk|bend/);
+    const replay = page.getByRole('button', { name: '重看挥手' });
+    await expect(replay).toBeVisible();
+    await expect(replay).toHaveText('');
+    await replay.click();
+    await expect(stage).toHaveAttribute('data-state', 'year');
+    await expect(stage).toHaveAttribute('data-action', 'wave');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-
-    // The reader's hand is the wind: a sweep and a tap over the painting.
-    const box = (await stage.boundingBox())!;
-    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.4);
-    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.35, { steps: 8 });
-    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.5);
-
     const sound = page.getByRole('button', { name: '开启风声与琴音' });
+    await expect(sound).toHaveText('');
     await expect(sound).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('slider', { name: '音量' })).toBeHidden();
     await sound.click();
@@ -177,16 +245,40 @@ for (const width of [320, 1280]) {
     await page.getByRole('slider', { name: '音量' }).fill('20');
     await page.getByRole('button', { name: '关闭风声与琴音' }).click();
     await expect(page.getByRole('slider', { name: '音量' })).toBeHidden();
-    await page.getByRole('button', { name: '暂停落叶' }).click();
+    await page.getByRole('button', { name: '暂停动效' }).click();
     await expect(page.locator('html')).toHaveClass(/motion-paused/);
-    await page.getByRole('button', { name: '继续落叶' }).click();
+    await page.getByRole('button', { name: '继续动效' }).click();
 
+    await page.locator('#stanza-now').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+    await expect(stage).toHaveAttribute('data-state', 'now');
+    await expect(stage.locator('.late')).toHaveCSS('opacity', '1');
     await page.evaluate(() => (window.location.hash = 'coda'));
     await expect(stage).toHaveAttribute('data-state', 'wind');
-    await page.screenshot({ path: testInfo.outputPath('that-road.png'), animations: 'disabled' });
+    await expect(stage.locator('.dusk')).toHaveCSS('opacity', '1');
+    const closing = page.locator('#coda .line');
+    await expect(closing).toHaveAttribute('data-phase', 'reading');
+    await expect(closing.locator('span').last()).toHaveCSS('transform', 'none');
+    await closing.hover();
+    await expect
+      .poll(() => closing.evaluate((line) => line.getAnimations({ subtree: true }).length))
+      .toBeGreaterThan(0);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.getByRole('button', { name: '已减少动态' })).toBeDisabled();
-    await expect(page.locator('#coda .glyph').last()).toHaveCSS('opacity', '1');
+    await expect(stage).toHaveAttribute('data-action', 'gone');
+    await expect(replay).toBeHidden();
+    await expect(page.locator('.coda-line')).toHaveCSS('opacity', '1');
+    await expect(closing.locator('span').first()).toHaveCSS('translate', 'none');
+    await expect(lines.first().locator('span').first()).toHaveCSS('transform', 'none');
+    await page.screenshot({ path: testInfo.outputPath('that-road.png') });
+    await page.locator('footer').scrollIntoViewIfNeeded();
+    await expect(page.locator('footer')).toBeInViewport();
+    await expect(page.getByRole('link', { name: /再读一遍/ })).toHaveCount(0);
+    await expect(page.locator('footer')).toContainText('愿你也有一条，可以重走的路。');
+    await expect(page.locator('footer a')).toHaveCount(4);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(stage).toHaveAttribute('data-state', 'title');
+    await expect(stage.locator('.late')).toHaveCSS('opacity', '0');
+    await expect(stage).toHaveAttribute('data-action', 'facing');
     const audit = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
       .analyze();
@@ -196,6 +288,61 @@ for (const width of [320, 1280]) {
     expect(failures).toEqual([]);
   });
 }
+
+test('the farewell follows the verse in both directions and waits for the reader', async ({
+  page,
+}) => {
+  test.skip(!enabled('club'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await page.goto('http://127.0.0.1:4406/featured/issue-002');
+  const stage = page.locator('.stage');
+  const expectPose = (action: string) => expect(stage).toHaveAttribute('data-action', action);
+  await expectPose('facing');
+  await page.clock.fastForward(30000);
+  await expectPose('facing');
+  const [year, road, person, now] = await page
+    .locator('article > p')
+    .evaluateAll((verses) =>
+      verses.map(
+        (p) =>
+          p.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(p).scrollMarginTop),
+      ),
+    );
+  const readAt = async (top: number, action: string) => {
+    await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), top);
+    await expectPose(action);
+  };
+  await readAt(year * 0.5, 'wave');
+  await readAt(year, 'wave');
+  await page.clock.runFor(4500);
+  await expectPose('wave');
+  const autumn = stage.locator('.late');
+  const dusk = stage.locator('.dusk');
+  await readAt((year + road) / 2, 'turn');
+  await page.clock.runFor(1600);
+  const light = await autumn.evaluate((e) => Number(getComputedStyle(e).opacity));
+  expect(light).toBeGreaterThan(0.4);
+  expect(light).toBeLessThan(0.6);
+  await page.getByRole('button', { name: '暂停动效' }).click();
+  await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), road);
+  await page.clock.runFor(500);
+  expect(await autumn.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(light);
+  await page.getByRole('button', { name: '继续动效' }).click();
+  await expectPose('walk');
+  await page.clock.runFor(3500);
+  await expectPose('walk');
+  await expect(autumn).toHaveCSS('opacity', '1');
+  await expect(dusk).toHaveCSS('opacity', '0');
+  await readAt(person + (now - person) * 0.16, 'bend');
+  await readAt(now, 'gone');
+  expect(await dusk.evaluate((e) => Number(getComputedStyle(e).opacity))).toBeGreaterThan(0.5);
+  await readAt(road, 'walk');
+  await readAt(year, 'wave');
+  await expect(autumn).toHaveCSS('opacity', '0');
+  await expect(dusk).toHaveCSS('opacity', '0');
+  await readAt(0, 'facing');
+});
 
 test('the second edition remains readable without JavaScript', async ({ browser }) => {
   test.skip(!enabled('club'));

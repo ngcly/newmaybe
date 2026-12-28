@@ -1,13 +1,7 @@
 /* global document, window */
-// 记忆里的雨巷. Scrolling walks deeper into a Jiangnan rain alley, then unfurls the scene into an
-// aged candlelit book scroll. Rain, puddle ripples, lilac petals, and procedural ambience (layered
-// rain, eave drips, and Karplus–Strong plucked pentatonic strings) are generated in the browser.
 const root = document.documentElement;
 const journey = document.querySelector('.journey');
 const stage = document.querySelector('.stage');
-const plates = [...document.querySelectorAll('.plate')];
-const canvas = document.querySelector('.layer-rain');
-const navigation = document.querySelector('.club-edition-nav');
 const sound = document.querySelector('#sound');
 const motion = document.querySelector('#motion');
 const volume = document.querySelector('#volume');
@@ -16,392 +10,616 @@ const player = document.querySelector('.reading-controls');
 const options = document.querySelector('#player-options');
 const panel = document.querySelector('#player-panel');
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-// Share of the scroll track assigned to each of the 5 poetic acts.
-const steps = [
-  ['title', 0.12],
-  ['alley', 0.22],
-  ['lamp', 0.22],
-  ['scroll', 0.22],
-  ['coda', 0.22],
-];
-const rainCount = { title: 92, alley: 120, lamp: 150, scroll: 36, coda: 26 };
-const rainSlant = { title: -0.16, alley: -0.2, lamp: -0.34, scroll: -0.14, coda: -0.12 };
 const rainFilterHz = { title: 1120, alley: 1220, lamp: 1460, scroll: 540, coda: 460 };
 const rainGainLevel = { title: 0.12, alley: 0.14, lamp: 0.17, scroll: 0.085, coda: 0.075 };
 
-// 商/羽调式 (pentatonic, contemplative Jiangnan rain cadence; dots are rests)
-const pitches = [146.83, 164.81, 196, 220, 261.63, 293.66, 329.63, 392];
-const phrase = '4.32.1..2.0...5.43.2.1..3...4.32..0...6.54.3..2....';
+// A low open fifth and small answers under the eaves. Each event gives
+// the MIDI pitch, seconds to the next attack, and touch.
+// prettier-ignore
+const phrase = [
+  [50, 0.84, 0.77], [57, 1.85, 0.85], [67, 1.05, 0.78], [65, 3.65, 0.66],
+  [62, 1.28, 0.94], [57, 0.76, 0.63], [55, 4.68, 0.75],
+  [48, 0.91, 0.66], [55, 1.87, 0.68], [62, 1.18, 0.9], [67, 3.34, 0.59],
+  [65, 1.43, 0.78], [60, 0.94, 0.56], [62, 5.25, 0.86],
+  [50, 1.04, 0.8], [57, 2.08, 0.68], [65, 1.08, 0.72], [69, 2.84, 0.6],
+  [67, 0.92, 0.66], [62, 1.73, 0.76], [60, 4.7, 0.64],
+  [55, 1.33, 0.78], [62, 1.06, 0.63], [65, 3.14, 0.71],
+  [57, 1.53, 0.64], [62, 6.2, 0.76],
+];
+// Frequency ratio, relative amplitude and decay time constant in seconds.
+const partials = [
+  [1, 1, 0.86],
+  [2.001, 0.45, 0.52],
+  [3.004, 0.27, 0.31],
+  [4.01, 0.08, 0.23],
+  [5.016, 0.095, 0.13],
+  [7.04, 0.052, 0.08],
+];
 const random = (min, max) => min + Math.random() * (max - min);
 
 let scene = stage.dataset.state || 'title';
 let paused = reduced.matches;
-
-// ---- 雨润晕墨: split each verse into individually animated glyphs while preserving an intact
-// hidden copy for screen readers.
-for (const verse of document.querySelectorAll('.verse')) {
-  const lines = [''];
-  for (const node of verse.childNodes) {
-    if (node.nodeName === 'BR') lines.push('');
-    else lines[lines.length - 1] += node.textContent.replace(/\s+/g, '');
-  }
-  const reader = document.createElement('span');
-  reader.className = 'visually-hidden';
-  reader.textContent = lines.join('');
-  const glyphs = document.createElement('span');
-  glyphs.className = 'glyphs';
-  glyphs.setAttribute('aria-hidden', 'true');
-  let index = 0;
-  for (const text of lines.filter(Boolean)) {
-    const line = document.createElement('span');
-    line.className = 'line';
-    for (const character of text) {
-      const glyph = document.createElement('span');
-      glyph.className = 'glyph';
-      glyph.textContent = character;
-      for (const [name, value] of [
-        ['--i', index++],
-        ['--dx', `${random(-10, 10).toFixed(0)}px`],
-        ['--dy', `${random(-26, -8).toFixed(0)}px`],
-        ['--bx', `${random(-18, 22).toFixed(0)}px`],
-        ['--by', `${random(18, 44).toFixed(0)}px`],
-      ])
-        glyph.style.setProperty(name, value);
-      line.append(glyph);
-    }
-    glyphs.append(line);
-  }
-  verse.replaceChildren(reader, glyphs);
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const portrait = window.matchMedia('(max-aspect-ratio: 1/1)');
+const lane = document.querySelector('.lane');
+const book = document.querySelector('.book');
+const header = document.querySelector('header');
+const enter = document.querySelector('.enter');
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const mix = (a, b, t) => a + (b - a) * t;
+function ease(a, b, value) {
+  const x = clamp((value - a) / (b - a));
+  return x * x * (3 - 2 * x);
 }
-root.classList.add('js');
+const tau = Math.PI * 2;
+let width,
+  height,
+  tall,
+  onScreen = true,
+  frame,
+  lastTime,
+  clock = 0,
+  wind = 0;
+let target = 0,
+  progress = 0;
+let street, desk;
+const anchors = [
+  ['poem', 0.145],
+  ['stanza-alley', 0.145],
+  ['stanza-lamp', 0.308],
+  ['stanza-scroll', 0.76],
+  ['stanza-coda', 0.957],
+];
+// Keep native hash navigation and the original document order for readers without animation.
+for (const [id] of anchors) {
+  const node = document.getElementById(id);
+  node.removeAttribute('id');
+  const marker = document.createElement('span');
+  marker.className = 'anchor';
+  marker.id = id;
+  journey.append(marker);
+}
+const columns = [];
+for (const stanza of document.querySelectorAll('.outside p, .inside p')) {
+  const original = document.createElement('span');
+  original.className = 'sr';
+  original.append(...stanza.childNodes);
+  stanza.append(original);
+  for (const child of original.childNodes) {
+    const text = child.textContent.trim();
+    if (!text) continue;
+    const line = document.createElement('span');
+    line.className = 'column';
+    line.setAttribute('aria-hidden', 'true');
+    Array.from(text).forEach((letter, index) => {
+      const glyph = document.createElement('span');
+      glyph.textContent = letter;
+      glyph.style.setProperty('--order', index);
+      line.append(glyph);
+    });
+    columns.push(line);
+    stanza.append(line);
+  }
+}
+// The first lines dissolve in the rain; the last eight stay on the paper.
+const arrives = [
+  0.06, 0.089, 0.118, 0.222, 0.254, 0.282, 0.568, 0.616, 0.65, 0.692, 0.733, 0.805, 0.852, 0.91,
+];
+const departs = [0.173, 0.188, 0.206, 0.355, 0.382, 0.408];
+function inscribe(p) {
+  const next =
+    p < 0.055 ? 'title' : p < 0.214 ? 'alley' : p < 0.533 ? 'lamp' : p < 0.8 ? 'scroll' : 'coda';
+  if (scene !== next) {
+    scene = next;
+    stage.dataset.state = scene;
+    syncAudioScene();
+  }
+  const fade = ease(0, 0.058, p);
+  header.style.opacity = 1 - fade;
+  header.style.translate = '0 ' + -fade * 3 + 'vh';
+  enter.hidden = p > 0.032;
+  columns.forEach((column, i) => {
+    const gone = i < departs.length && p > departs[i];
+    column.classList.toggle('gone', gone);
+    column.classList.toggle('wet', p >= arrives[i] && !gone);
+  });
+}
+function place(image, ratio, zoom, ax, ay, paper = false) {
+  const w = Math.min(Math.max(width, height * ratio), width * (paper ? 1.21 : 1.51)) * zoom;
+  const h = Math.min(Math.max(height, width / ratio), height * (paper ? 1.13 : 1.34)) * zoom;
+  const x = (width - w) * ax,
+    y = (height - h) * ay;
+  image.style.transform =
+    'translate3d(' + x + 'px,' + y + 'px,0) scale(' + w / width + ',' + h / height + ')';
+  return { x, y, w, h };
+}
+function compose(p) {
+  inscribe(p);
+  const tilt = ease(departure, 0.532, p);
+  const inside = ease(0.479, 0.581, p);
+  const walk = ease(0, 0.39, p);
+  const ratio = tall ? 941 / 1672 : 1672 / 941;
+  street = place(
+    lane,
+    ratio,
+    1 + walk * 0.18 + tilt * 1.62,
+    mix(0.46, 0.332, tilt),
+    mix(0.48, 1, tilt),
+  );
+  desk = place(book, ratio, 1 + 0.047 * (1 - ease(0.55, 1, p)), 0.34, 0.15, true);
+  const pageX = desk.x + desk.w * (tall ? 0.592 : 0.676);
+  const pageY = desk.y + desk.h * 0.503;
+  stage.style.setProperty('--page-x', width - pageX + 'px');
+  stage.style.setProperty('--page-y', pageY + 'px');
+  stage.style.setProperty('--shade', 1 - 0.85 * inside);
+  // Let the paper surface through a widening wash around the fallen lilac.
+  book.style.opacity = ease(0, 0.7, inside);
+  const reach = inside * 180;
+  book.style.maskImage =
+    inside > 0 && inside < 1
+      ? `radial-gradient(ellipse farthest-corner at 30% 62%, black ${reach - 80}%, transparent ${reach}%)`
+      : 'none';
+  // The reflection diffuses as the candle comes into focus.
+  const haze = 4 * ease(0.437, 0.536, p) * (1 - inside);
+  lane.style.filter = haze > 0.04 ? 'blur(' + haze + 'px)' : 'none';
+  stage.dataset.view =
+    inside === 1 ? 'desk' : tilt > 0 ? 'water' : p > 0.045 && p < departure ? 'crossing' : 'lane';
+}
+function measure() {
+  target = clamp(-journey.getBoundingClientRect().top / Math.max(1, journey.offsetHeight - height));
+  if (paused || !ctx || !onScreen) {
+    progress = target;
+    compose(progress);
+    paint(0);
+  }
+}
+function resize() {
+  width = stage.clientWidth;
+  height = stage.clientHeight;
+  tall = portrait.matches;
+  const ratio = Math.min(2, window.devicePixelRatio);
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  ctx?.setTransform(ratio, 0, 0, ratio, 0, 0);
+  for (const [id, pos] of anchors)
+    document.getElementById(id).style.top = pos * (journey.offsetHeight - height) + 'px';
+  measure();
+  compose(progress);
+  paint(0);
+}
 
-// ---- Scroll-driven 5-act choreography
-const leaving = new Map();
-function showPlate(name) {
-  for (const plate of plates) {
-    if (plate.dataset.scene === name) {
-      window.clearTimeout(leaving.get(plate));
-      plate.classList.remove('is-leaving');
-      plate.classList.add('is-active');
-    } else if (plate.classList.contains('is-active')) {
-      plate.classList.replace('is-active', 'is-leaving');
-      leaving.set(
-        plate,
-        window.setTimeout(() => plate.classList.remove('is-leaving'), 1500),
+// Each frame is projected at its own distance. The closer views keep the
+// hand, bamboo ribs and folds sharp as the umbrellas pass one another.
+// Frames -64 through -1 approach from the distant bend. Frame 0 starts
+// the original five stride cycles, so the feet keep their phase at the join.
+const walkSheets = [
+  { image: new window.Image(), file: 'mist', start: -64, cols: 8, rows: 8 },
+  { image: new window.Image(), file: 'lilac', start: 0, cols: 10, rows: 8 },
+  { image: new window.Image(), file: 'near', start: 80, cols: 8, rows: 5 },
+  { image: new window.Image(), file: 'passing', start: 120, cols: 8, rows: 5 },
+];
+const pose = document.createElement('canvas');
+pose.width = 500;
+pose.height = 600;
+const brush = pose.getContext('2d');
+let drawnPose;
+
+// Blend adjacent projections on transparent paper. A slow scroll can stop
+// between two poses, with the support shoe still fixed to the same stone.
+function drawPose(position) {
+  if (!brush) return false;
+  if (drawnPose === position) return true;
+  drawnPose = undefined;
+  brush.clearRect(0, 0, pose.width, pose.height);
+  brush.globalCompositeOperation = 'lighter';
+  const first = Math.floor(position);
+  for (let n = first; n <= Math.ceil(position); n++) {
+    const { image, start, cols, rows } = walkSheets.findLast((sheet) => n >= sheet.start);
+    if (!image.naturalWidth) return false;
+    const sw = image.naturalWidth / cols,
+      sh = image.naturalHeight / rows;
+    const index = n - start;
+    brush.globalAlpha = 1 - Math.abs(position - n);
+    brush.drawImage(
+      image,
+      (index % cols) * sw,
+      Math.floor(index / cols) * sh,
+      sw,
+      sh,
+      0,
+      0,
+      pose.width,
+      pose.height,
+    );
+  }
+  // Atmospheric perspective lightens the ink without making the street
+  // visible through the figure. Close up, the original pigments take over.
+  if (position < 72) {
+    brush.globalCompositeOperation = 'source-atop';
+    brush.globalAlpha =
+      0.84 * (1 - ease(firstPose, 72, position)) * (1 - 0.38 * ease(-16, 36, position));
+    brush.fillStyle = 'rgba(177, 195, 209, 1)';
+    brush.fillRect(0, 0, pose.width, pose.height);
+  }
+  drawnPose = position;
+  return true;
+}
+
+const departure = 0.384;
+const firstPose = walkSheets[0].start;
+const lastPose = 159;
+
+// The distant doorway is a finite distance away. The steps compress
+// beyond the junction, then follow the stone paving towards the reader.
+function perspectiveAt(n) {
+  return 1 / (7.42 - (5.69 * n) / lastPose + 0.00081 * Math.max(0, 85 - n) ** 2);
+}
+function lateralAt(n) {
+  return (-0.04 * n) / lastPose - 0.835 * ease(-4, 109, n);
+}
+function scaleAt(n) {
+  return perspectiveAt(n) * (1 + 0.48 * ease(89, 170, n));
+}
+
+function passerby(p) {
+  if (p <= 0 || p >= departure) return;
+  const position = mix(firstPose, lastPose, p / departure);
+  if (!drawPose(position)) return;
+  const { x, y, w, h } = street;
+  const t = position / lastPose;
+  const bend = ease(firstPose, 56, position);
+  const horizon = y + (tall ? mix(0.441, 0.48, bend) : mix(0.51, 0.513, bend)) * h;
+  const vanishingX = x + (tall ? mix(0.744, 0.691, bend) : mix(0.409, 0.399, bend)) * w;
+  const focal = (tall ? 0.594 : 0.758) * h;
+  const ground = focal * scaleAt(position);
+  // The painted doorway gives the figure a larger apparent height at
+  // the cross street. Keep the footfalls on their original paving stones.
+  const junction = ease(-18, 38, position) * (1 - ease(38, 105, position));
+  const unit = ground + h * (tall ? 0.024 : 0.033) * junction;
+  const inset = 0.53 * ease(0.57, 1, t);
+  const across = tall ? Math.min(0.78, (width / height) * 1.54) : 0.94;
+  // She has already yielded the centre of the lane before she looks up.
+  // As she passes the viewer, carry the edge of the parasol out of frame.
+  const exit = Math.max(0, (position - 92) / (lastPose - 92)) ** 4.5;
+  const travel = vanishingX + (0.56 + lateralAt(lastPose) * across) * focal * scaleAt(lastPose);
+  const center = vanishingX + lateralAt(position) * ground * across - exit * travel;
+  const left = center - (640 / 560 + inset) * unit;
+  const feet = horizon + 1.44 * ground;
+  const soleOffset = 2.37 * unit;
+  const top = feet - soleOffset;
+  const dw = (unit * 640) / 280,
+    dh = (unit * 768) / 280;
+  const ripples = ease(-18, 55, position);
+
+  ctx.save();
+  if (feet < height && ripples > 0) {
+    const { width: sw, height: sh } = pose;
+    const sole = (soleOffset / dh) * sh;
+    const step = sh / 80;
+    for (let j = 0; j + step <= sole; j += step) {
+      const depth = j / sole;
+      const dy = ((j * dh) / sh) * 0.87;
+      if (feet + dy > height) break;
+      const r = clock * 3 + depth * 38;
+      const dx = (Math.sin(r) + 0.65 * Math.cos(2.7 * r) + Math.sin(j * 2.7)) * (1 + depth * 5);
+      ctx.globalAlpha = ripples * (0.48 - 0.35 * depth) * (0.85 + 0.15 * Math.cos(j * 1.3));
+      ctx.drawImage(
+        pose,
+        0,
+        sole - j - step,
+        sw,
+        step,
+        left + dx,
+        feet + dy,
+        dw,
+        ((step * dh) / sh) * 0.87 + 0.5,
       );
     }
   }
-}
-function setScene(next) {
-  scene = next;
-  stage.dataset.state = next;
-  showPlate(next);
-  syncAudioScene();
-}
-function walkLength() {
-  return Math.max(1, journey.offsetHeight - stage.offsetHeight);
-}
-function sceneAt(progress) {
-  let end = 0;
-  for (const [name, share] of steps) {
-    end += share;
-    if (progress < end) return name;
+  // Two restrained rings stay on the stones where the heels landed. Each
+  // step lasts 16 frames, and the heel is 23 cm ahead of the hips on contact.
+  const steps = position / 16;
+  const heel = Math.floor(steps);
+  for (let i = heel; i >= Math.max(0, heel - 1); i--) {
+    const age = (steps - i) / 1.72;
+    if (age >= 1) continue;
+    const contact = i * 16;
+    const scale = (focal * scaleAt(contact)) / (1 - 0.23 * perspectiveAt(contact));
+    const shoe =
+      (lateralAt(contact) +
+        (i % 2 ? 0.05 : -0.05) -
+        0.055 * ease(-8, 48, contact) -
+        0.033 * ease(85, 140, contact)) *
+      scale;
+    ctx.globalAlpha = ripples * (1 - ease(95, 128, position));
+    ring(vanishingX + shoe * across, horizon + 1.44 * scale, unit * 0.26, age, 0.59);
   }
-  return steps[steps.length - 1][0];
+  ctx.globalAlpha = ease(firstPose, -37, position);
+  ctx.drawImage(pose, left, top, dw, dh);
+  ctx.restore();
 }
-let frame = 0;
-function measure() {
-  frame = 0;
-  const progress = Math.min(1, Math.max(0, -journey.getBoundingClientRect().top / walkLength()));
-  if (reduced.matches) stage.style.removeProperty('--walk');
-  else stage.style.setProperty('--walk', progress.toFixed(4));
-  const next = sceneAt(progress);
-  if (next !== scene) setScene(next);
+
+function light(x, y, r, alpha) {
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+  glow.addColorStop(0, 'rgba(255,216,135,' + alpha + ')');
+  glow.addColorStop(1, 'rgba(255,175,76,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-function schedule() {
-  if (!frame) frame = window.requestAnimationFrame(measure);
-}
-function walkTo(id, smooth) {
-  const plate = document.getElementById(id);
-  if (!plate || !plates.includes(plate)) return false;
-  let start = 0;
-  for (const [name, share] of steps) {
-    if (name === plate.dataset.scene) {
-      start += share * 0.3;
-      break;
-    }
-    start += share;
+function ring(x, y, r, t, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, 0.26);
+  for (const gap of [0, 0.19]) {
+    if (t < gap) continue;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * Math.sqrt(t - gap), 0, tau);
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(36,57,66,' + alpha * (1 - t) * 0.6 + ')';
+    ctx.stroke();
+    ctx.translate(0, 2.2);
+    ctx.strokeStyle = 'rgba(246,242,222,' + alpha * (1 - t) + ')';
+    ctx.stroke();
   }
-  const top = window.scrollY + journey.getBoundingClientRect().top + start * walkLength();
-  window.scrollTo({ top, behavior: smooth && !reduced.matches ? 'smooth' : 'auto' });
-  return true;
+  ctx.restore();
 }
-document.addEventListener('click', (event) => {
-  const link = event.target.closest('a[href*="#"]');
-  if (!link || link.pathname !== window.location.pathname) return;
-  if (walkTo(decodeURIComponent(link.hash.slice(1)), true)) {
-    event.preventDefault();
-    window.history.replaceState(null, '', link.hash);
+const drops = Array.from({ length: 335 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  z: Math.random(),
+}));
+const splashes = [];
+function rain(dt, p) {
+  const gust = ease(0.235, 0.358, p);
+  const slant = -0.092 - 0.135 * gust + 0.035 * Math.sin(clock * 1.4) + wind;
+  const lx = street.x + (tall ? 0.255 : 0.269) * street.w;
+  const ly = street.y + (tall ? 0.38 : 0.32) * street.h;
+  light(lx, ly, 0.158 * height, 0.24 + 0.045 * Math.sin(clock * 2.1));
+  // Ripples narrow with distance and stay on the wet stones.
+  for (let i = 0; i < 42; i++) {
+    const d = drops[i + 170],
+      t = (clock * (0.74 + d.z * 0.38) + i * 0.618) % 1;
+    const depth = 0.5 + 0.48 * Math.sin(3.96 * i);
+    const center = tall ? 0.58 : 0.45;
+    const x = street.x + street.w * (center + (0.14 + 0.24 * depth) * Math.sin(i * 82.13));
+    const y = street.y + street.h * (0.628 + 0.376 * depth);
+    ring(x, y, 8 + depth * street.h * 0.028, t, 0.58);
   }
-});
-window.addEventListener('hashchange', () =>
-  walkTo(decodeURIComponent(window.location.hash.slice(1)), true),
-);
-
-// ---- Canvas particle engine: multi-depth rain streaks, wet-stone ripples, lilac petals & candle dust
-const ctx = canvas.getContext('2d');
-const probeNames = ['rain', 'glint', 'ripple', 'petal', 'dust'];
-const probes = probeNames.map((name) => {
-  const el = document.createElement('i');
-  el.className = `rain-probe probe-${name}`;
-  el.setAttribute('aria-hidden', 'true');
-  stage.append(el);
-  return el;
-});
-let palette = ['', '', '', '', ''];
-let width = 0;
-let height = 0;
-let running = false;
-let onScreen = true;
-let lastTime = 0;
-let tick = 0;
-
-const drops = [];
-const ripples = [];
-const petals = [];
-const motes = [];
-const hand = { x: -1e4, y: -1e4, vx: 0, energy: 0, time: 0 };
-
-function resizeCanvas() {
-  const ratio = Math.min(2, window.devicePixelRatio || 1);
-  width = stage.clientWidth;
-  height = stage.clientHeight;
-  canvas.width = Math.round(width * ratio);
-  canvas.height = Math.round(height * ratio);
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-}
-function spawnDrop(randomY = false) {
-  const depth = Math.random();
-  return {
-    x: random(-0.2, 1.2) * width,
-    y: randomY ? random(0, height) : random(-140, -10),
-    len: 12 + depth * 28,
-    speed: 440 + depth * 560,
-    alpha: 0.14 + depth * 0.34,
-    width: 0.7 + depth * 0.85,
-    depth,
-  };
-}
-function addRipple(x, y, maxR = random(18, 42), warm = false, flat = true) {
-  if (ripples.length > 42) ripples.shift();
-  ripples.push({ x, y, r: 2, maxR, alpha: warm ? 0.55 : 0.36, warm, flat });
-}
-function addPetal(x = random(0.45, 1.05) * width, y = random(-20, 0.35 * height)) {
-  if (petals.length > 18) return;
-  petals.push({
-    x,
-    y,
-    vx: random(-34, -10),
-    vy: random(22, 48),
-    rot: random(0, 6.28),
-    spin: random(-1.8, 1.8),
-    size: random(3.2, 5.8),
-    alpha: random(0.28, 0.56),
-  });
-}
-function addMote() {
-  if (motes.length > 26) return;
-  motes.push({
-    x: random(0.15, 0.85) * width,
-    y: random(0.15, 0.9) * height,
-    vx: random(-8, 8),
-    vy: random(-18, -5),
-    r: random(1, 2.4),
-    phase: random(0, 6.28),
-  });
-}
-
-function drawFrame(now) {
-  if (!running) return;
-  const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000 || 0.016));
-  lastTime = now;
-  if (tick++ % 8 === 0) palette = probes.map((p) => window.getComputedStyle(p).color);
-
-  const inScroll = scene === 'scroll' || scene === 'coda';
-  const targetDrops = rainCount[scene] ?? 90;
-  while (drops.length < targetDrops) drops.push(spawnDrop(drops.length < targetDrops * 0.8));
-  if (drops.length > targetDrops) drops.length = targetDrops;
-
-  hand.vx *= 0.04 ** dt;
-  hand.energy *= 0.06 ** dt;
-  const windOffset = Math.max(-0.42, Math.min(0.42, hand.vx / 1400));
-  const slant = (rainSlant[scene] ?? -0.18) + windOffset;
-
-  ctx.clearRect(0, 0, width, height);
-
-  // Lantern warm-glow center in viewport coordinates for rain glint
-  const lampX = width * 0.64;
-  const lampY = height * 0.51;
-  const lampRadius = Math.min(width, height) * 0.34;
-
-  // 1. Multi-depth rain streaks
-  ctx.lineCap = 'round';
+  passerby(p);
   for (let i = 0; i < drops.length; i++) {
     const d = drops[i];
-    const vx = d.speed * slant;
-    d.x += vx * dt;
-    d.y += d.speed * dt;
-
-    // Alley floor splash & ripple
-    const floorLine = height * (0.68 + d.depth * 0.3);
-    if (!inScroll && d.depth > 0.52 && d.y >= floorLine) {
-      if (Math.random() < 0.22) {
-        const nearLamp = Math.abs(d.x - lampX) < width * 0.16;
-        addRipple(d.x, floorLine, random(12, 26 + d.depth * 18), nearLamp, true);
-      }
-      drops[i] = spawnDrop(false);
-      continue;
-    }
-    if (d.y > height + 30 || d.x < -120 || d.x > width + 120) {
-      drops[i] = spawnDrop(false);
-      continue;
-    }
-    const distLamp = Math.hypot(d.x - lampX, d.y - lampY);
-    const inLampGlow = !inScroll && distLamp < lampRadius;
-    ctx.strokeStyle = inLampGlow ? palette[1] : palette[0];
-    ctx.globalAlpha = inScroll
-      ? d.alpha * 0.42
-      : inLampGlow
-        ? Math.min(0.85, d.alpha * 1.65)
-        : d.alpha;
-    ctx.lineWidth = d.width;
+    if (i > width * 0.21 + height * 0.12) break;
+    const fall = dt * (0.61 + 1.2 * d.z);
+    d.y = (d.y + fall) % 1;
+    d.x = (d.x + (fall * slant * height) / width + 2) % 1;
+    const x = d.x * width,
+      y = d.y * (height + 30) - 15;
+    const length = 4 + 24 * d.z * d.z;
     ctx.beginPath();
-    ctx.moveTo(d.x, d.y);
-    ctx.lineTo(d.x - d.len * slant, d.y - d.len);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + length * slant, y + length);
+    ctx.lineWidth = 0.42 + d.z * 0.63;
+    ctx.strokeStyle =
+      Math.abs(x - lx) < height * 0.09 && Math.abs(y - ly) < height * 0.18
+        ? 'rgba(255,232,177,.64)'
+        : 'rgba(220,236,239,' + (0.18 + 0.26 * d.z) + ')';
     ctx.stroke();
   }
-
-  // 2. Puddle & tap ripples
-  for (let i = ripples.length - 1; i >= 0; i--) {
-    const rp = ripples[i];
-    rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 2.6) + dt * 10;
-    rp.alpha -= dt * 0.42;
-    if (rp.alpha <= 0.01 || rp.r >= rp.maxR) {
-      ripples.splice(i, 1);
-      continue;
-    }
-    ctx.strokeStyle = rp.warm ? palette[1] : palette[2];
-    ctx.globalAlpha = rp.alpha;
-    ctx.lineWidth = rp.warm ? 1.25 : 0.95;
-    ctx.beginPath();
-    const rx = Math.max(0.5, rp.r);
-    ctx.ellipse(rp.x, rp.y, rx, rp.flat ? rx * 0.25 : rx * 0.72, 0, 0, Math.PI * 2);
-    ctx.stroke();
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    const s = splashes[i],
+      t = (clock - s.born) / 1.42;
+    if (t >= 1) splashes.splice(i, 1);
+    else ring(s.x, s.y, 66, t, 1);
   }
-
-  // 3. Drifting lilac petals in lamp & scroll acts
-  if ((scene === 'lamp' || scene === 'scroll') && Math.random() < dt * 1.4) addPetal();
-  for (let i = petals.length - 1; i >= 0; i--) {
-    const p = petals[i];
-    p.x += (p.vx + windOffset * 180 + Math.sin(now * 0.002 + p.rot) * 14) * dt;
-    p.y += p.vy * dt;
-    p.rot += p.spin * dt;
-    if (p.y > height + 20 || p.x < -40 || p.x > width + 40) {
-      petals.splice(i, 1);
-      continue;
-    }
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.rot);
-    ctx.fillStyle = palette[3];
-    ctx.globalAlpha = p.alpha;
+}
+// The underside of the reader's umbrella lifts out of view as we look down.
+function shelter(p) {
+  const span = width / 11;
+  const lift = ease(0.352, 0.428, p);
+  const duck = ease(0.293, 0.35, p) * (1 - ease(0.35, 0.398, p));
+  const hem =
+    height * (0.044 - lift * 0.23 - 0.23 * (1 - ease(0.013, 0.098, p))) +
+    3 * Math.sin(clock * 0.91 + p * 38);
+  const edge = (u) =>
+    hem +
+    height * duck * (tall ? 0.168 : 0.202) * Math.max(0, 1 - u * 1.8) +
+    height * (0.238 * (u - 0.54) ** 2 + 0.003 * Math.sin(u * 11 + clock * 0.62));
+  ctx.save();
+  for (let i = -3; i < 14; i++) {
+    const x = span * (i + 0.24),
+      y = edge(x / width),
+      end = edge((x + span) / width);
     ctx.beginPath();
-    ctx.ellipse(0, 0, p.size, p.size * 0.56, 0, 0, Math.PI * 2);
+    ctx.moveTo(width * 0.49, -height * 0.38);
+    ctx.lineTo(x, y);
+    ctx.quadraticCurveTo(x + span * 0.5, (y + end) / 2 - span * 0.047, x + span + 0.5, end);
+    ctx.closePath();
+    const shade = ctx.createLinearGradient(x, 0, x + span, y);
+    shade.addColorStop(0, 'rgba(45,31,26,.93)');
+    shade.addColorStop(0.82, 'rgba(136,91,54,.88)');
+    shade.addColorStop(1, 'rgba(61,42,29,.97)');
+    ctx.fillStyle = shade;
     ctx.fill();
+    ctx.strokeStyle = 'rgba(38,26,16,.76)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(242,178,108,.42)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y - 2);
+    ctx.lineTo(width * 0.49, -height * 0.38);
+    ctx.moveTo(x + 1, y - 3);
+    ctx.quadraticCurveTo(x + span * 0.5, (y + end) / 2 - span * 0.047 - 4, x + span, end - 3);
+    ctx.stroke();
+    const t = (clock * 0.53 + i * 0.381 + 2) % 1;
+    if (y < 0) continue;
+    const drip = y + Math.pow(Math.max(0, t - 0.82) * 5.6, 2) * height * 0.56;
+    ctx.beginPath();
+    ctx.ellipse(x, drip, 1.7, 2 + t * 2.7, 0, 0, tau);
+    ctx.fillStyle = 'rgba(244,239,220,.76)';
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Carry one lilac blossom from the lamp's reflection to the pressed stem.
+function lilac(p) {
+  if (p < 0.381 || p > 0.609) return;
+  const fall = ease(0.381, 0.478, p),
+    bloom = ease(0.478, 0.594, p);
+  const destX = desk.x + desk.w * (tall ? 0.128 : 0.272);
+  const destY = desk.y + desk.h * (tall ? 0.463 : 0.39);
+  const impactX = street.x + street.w * (tall ? 0.332 : 0.361);
+  const impactY = height * 0.64;
+  const x = mix(
+    mix(width * 0.24, impactX, fall) + width * 0.052 * Math.sin(fall * 9) * (1 - fall),
+    destX,
+    bloom,
+  );
+  const y = mix(mix(-20, impactY, fall), destY, bloom);
+  ctx.save();
+  if (p > 0.478) ring(impactX, impactY, width * 0.54, ease(0.478, 0.565, p), 1);
+  light(
+    mix(street.x + street.w * 0.274, desk.x + desk.w * (tall ? 0.121 : 0.094), bloom),
+    mix(height * 0.52, desk.y + desk.h * 0.076, bloom),
+    height * 0.45,
+    Math.sin(bloom * Math.PI) * 0.63,
+  );
+  ctx.translate(x, y);
+  ctx.rotate(fall * 6.5 + bloom * 0.6);
+  ctx.scale(1, 1 - 0.57 * ease(0.447, 0.478, p) + 0.41 * bloom);
+  ctx.globalAlpha = 1 - ease(0.562, 0.608, p);
+  const size = Math.min(17, width * 0.026) * (1 + bloom * 0.3);
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(tau / 4);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-size * 0.75, -size * 0.76, -size * 0.31, -size * 1.4, 0, -size);
+    ctx.bezierCurveTo(size * 0.68, -size * 1.21, size * 0.53, -size * 0.19, 0, 0);
+    ctx.fillStyle = i % 2 ? 'rgb(193,161,198)' : 'rgb(217,191,219)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(101,66,122,.46)';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function candle(p) {
+  const { x, y, w, h } = desk;
+  const cx = x + w * (tall ? 0.121 : 0.094),
+    cy = y + h * (tall ? 0.072 : 0.079);
+  const shimmer = Math.sin(clock * 5.5) * 0.3 + Math.cos(clock * 3) + Math.cos(clock * 12.6) * 0.26;
+  light(cx + shimmer * 1.4, cy, h * 0.15, 0.29 + 0.09 * shimmer);
+  light(cx, cy, h * 0.046, 0.54 + 0.21 * shimmer);
+  // Slender strokes on the window, well above the open book.
+  for (const drop of drops.slice(0, 42)) {
+    const dy = y + ((drop.y + clock * (0.53 + drop.z * 0.4)) % (tall ? 0.16 : 0.118)) * h;
+    const dx = x + w * drop.x;
+    ctx.beginPath();
+    ctx.moveTo(dx, dy);
+    ctx.lineTo(dx - 1, dy + 9);
+    ctx.strokeStyle = 'rgba(226,239,248,.41)';
+    ctx.lineWidth = 0.74;
+    ctx.stroke();
+  }
+  // A turning corner casts a soft wedge over the uninscribed margin.
+  const curl = ease(0.77, 0.846, p) * (1 - ease(0.846, 0.931, p));
+  if (!curl) return;
+  const r = Math.min(w, h) * 0.112 * curl;
+  ctx.save();
+  ctx.translate(x + (tall ? 0.996 : 0.975) * w, y + h * (tall ? 0.718 : 0.875));
+  ctx.rotate(tall ? -0.135 : -0.034);
+  ctx.shadowColor = 'rgba(91,46,22,.42)';
+  ctx.shadowBlur = r * 0.19;
+  ctx.shadowOffsetY = r * 0.073;
+  const sheet = ctx.createLinearGradient(-r, -r, -r * 0.2, -r * 0.2);
+  sheet.addColorStop(0, 'rgb(195,145,90)');
+  sheet.addColorStop(0.58, 'rgb(253,225,178)');
+  sheet.addColorStop(1, 'rgb(218,176,121)');
+  ctx.fillStyle = sheet;
+  ctx.beginPath();
+  ctx.moveTo(-r * 1.38, 0);
+  ctx.quadraticCurveTo(-r * 0.73, -r * 0.57, -r * 0.03, -r * 1.19);
+  ctx.quadraticCurveTo(-r * 0.5, -r * 0.95, -r * 1.14, -r * 1.12);
+  ctx.quadraticCurveTo(-r * 0.97, -r * 0.5, -r * 1.38, 0);
+  ctx.fill();
+  ctx.restore();
+}
+function paint(dt) {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, width, height);
+  const p = progress,
+    inside = ease(0.479, 0.581, p);
+  if (inside < 1) {
+    ctx.save();
+    ctx.globalAlpha = 1 - inside;
+    rain(dt, p);
+    if (p > 0.01 && p < 0.421) shelter(p);
     ctx.restore();
   }
-
-  // 4. Warm candlelit dust / incense motes in scroll & coda acts
-  if (inScroll && motes.length < 22 && Math.random() < dt * 3) addMote();
-  if (!inScroll && motes.length) motes.length = 0;
-  for (let i = motes.length - 1; i >= 0; i--) {
-    const m = motes[i];
-    m.x += (m.vx + windOffset * 40 + Math.sin(now * 0.001 + m.phase) * 6) * dt;
-    m.y += m.vy * dt;
-    if (m.y < -10) {
-      motes.splice(i, 1);
-      continue;
+  if (inside > 0) {
+    ctx.save();
+    ctx.globalAlpha = inside;
+    candle(p);
+    ctx.restore();
+  }
+  lilac(p);
+}
+function drawFrame(time) {
+  if (time - lastTime >= (target !== progress && progress < departure ? 15 : 30)) {
+    const dt = Math.min(0.13, (time - lastTime) / 1000);
+    clock += dt;
+    lastTime = time;
+    wind *= Math.exp(-dt * 3.2);
+    const delta = target - progress;
+    if (delta) {
+      // Allow a measured gait during reading and catch up on longer jumps.
+      const beyond = ease(0.368, 0.42, progress);
+      const gait = mix(0.074, 0.036, ease(0.026, 0.14, progress));
+      const gap = Math.max(0, Math.abs(delta) - mix(0.145, 0.066, beyond));
+      const catchUp =
+        progress < departure && target < departure ? Math.min(gap * 3.8, 0.052) : gap * 3.8;
+      const speed = mix(gait, 0.091, beyond) + catchUp;
+      progress = Math.abs(delta) < speed * dt ? target : progress + Math.sign(delta) * speed * dt;
+      compose(progress);
     }
-    ctx.fillStyle = palette[4];
-    ctx.globalAlpha = 0.22 + 0.16 * Math.sin(now * 0.002 + m.phase);
-    ctx.beginPath();
-    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-    ctx.fill();
+    paint(dt);
   }
-
-  ctx.globalAlpha = 1;
-  window.requestAnimationFrame(drawFrame);
+  frame = window.requestAnimationFrame(drawFrame);
 }
-
 function updateRunning() {
-  const next = onScreen && !paused && !reduced.matches && !document.hidden;
-  if (next && !running) {
-    running = true;
+  window.cancelAnimationFrame(frame);
+  measure();
+  if (ctx && onScreen && !paused && !document.hidden) {
     lastTime = window.performance.now();
-    window.requestAnimationFrame(drawFrame);
-  } else if (!next && running) {
-    running = false;
-    if (reduced.matches) ctx.clearRect(0, 0, width, height);
+    frame = window.requestAnimationFrame(drawFrame);
   }
 }
-
-// ---- Tactile reader interaction: sweep bends the rain, tap drops a ripple & eave drip
 let press;
 stage.addEventListener('pointermove', (event) => {
-  const box = stage.getBoundingClientRect();
-  const x = event.clientX - box.left;
-  const y = event.clientY - box.top;
-  const elapsed = event.timeStamp - hand.time;
-  if (hand.time && elapsed > 0 && elapsed < 120) {
-    hand.vx = hand.vx * 0.55 + ((x - hand.x) / Math.max(8, elapsed)) * 420;
-    hand.energy = Math.min(1400, Math.max(hand.energy, Math.abs(hand.vx)));
-    swellRain(hand.energy);
-  }
-  hand.x = x;
-  hand.y = y;
-  hand.time = event.timeStamp;
-});
-stage.addEventListener('pointerleave', () => {
-  hand.time = 0;
+  if (paused || progress >= 0.52) return;
+  wind = Math.max(-0.39, Math.min(0.39, wind + event.movementX * 0.0028));
+  swellRain(Math.abs(wind) * 1700);
 });
 stage.addEventListener('pointerdown', (event) => {
-  press = event.target.closest('.reading-controls, .cue')
-    ? undefined
-    : { x: event.clientX, y: event.clientY, time: event.timeStamp };
+  press = event.target.closest('button,a,label') ? null : event;
 });
 stage.addEventListener('pointerup', (event) => {
   if (
-    running &&
-    press &&
-    Math.hypot(event.clientX - press.x, event.clientY - press.y) < 12 &&
-    event.timeStamp - press.time < 450
-  ) {
-    const box = stage.getBoundingClientRect();
-    const x = event.clientX - box.left;
-    const y = event.clientY - box.top;
-    const inScroll = scene === 'scroll' || scene === 'coda';
-    addRipple(x, y, inScroll ? 54 : 62, true, !inScroll);
-    window.setTimeout(() => addRipple(x, y, inScroll ? 34 : 38, false, !inScroll), 110);
-    if (scene === 'lamp' || scene === 'scroll') {
-      for (let i = 0; i < 3; i++) addPetal(x + random(-24, 24), y + random(-16, 16));
-    }
-    playDrip((x / Math.max(1, width)) * 2 - 1);
-  }
-  press = undefined;
+    !press ||
+    paused ||
+    progress > 0.5 ||
+    Math.hypot(press.clientX - event.clientX, press.clientY - event.clientY) > 10
+  )
+    return;
+  const rect = stage.getBoundingClientRect();
+  const x = event.clientX - rect.left,
+    y = event.clientY - rect.top;
+  splashes.push({ x, y, born: clock });
+  playDrip((x / width) * 2 - 1);
+  press = null;
 });
-
-// ---- Procedural Web Audio: layered rain, eave drips & Karplus–Strong plucked pentatonic strings
+// ---- Procedural Web Audio: layered rain, eave drips & quiet resonant strings
 let context;
 let master;
 let rainFilter;
@@ -414,7 +632,6 @@ let melodyTimer;
 let dripTimer;
 let step = 0;
 let swelled = 0;
-const strings = new Map();
 const voices = new Set();
 
 function updateMotion() {
@@ -439,30 +656,6 @@ function impulse(seconds) {
     const data = buffer.getChannelData(ch);
     for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2.8;
   }
-  return buffer;
-}
-function pluck(frequency) {
-  const rate = context.sampleRate;
-  const length = Math.floor(rate * 4.2);
-  const buffer = context.createBuffer(1, length, rate);
-  const data = buffer.getChannelData(0);
-  const period = Math.max(2, Math.round(rate / frequency));
-  const ring = new Float32Array(period);
-  let smooth = 0;
-  for (let i = 0; i < period; i++) {
-    smooth = smooth * 0.58 + (Math.random() * 2 - 1) * 0.42;
-    ring[i] = smooth;
-  }
-  for (let i = 0, idx = 0; i < length; i++) {
-    const next = (idx + 1) % period;
-    const val = ring[idx];
-    ring[idx] = (val + ring[next]) * 0.4986;
-    data[i] = val;
-    idx = next;
-  }
-  for (let i = 0; i < 110; i++) data[i] *= i / 110;
-  const tail = Math.floor(rate * 0.55);
-  for (let i = 0; i < tail; i++) data[length - 1 - i] *= i / tail;
   return buffer;
 }
 function createAudio() {
@@ -513,14 +706,24 @@ function createAudio() {
   shimmerGain.gain.value = 0.02;
   rainSrc.connect(shimmerFilter).connect(shimmerGain).connect(master);
   rainSrc.start();
-
-  for (const f of pitches) strings.set(f, pluck(f));
 }
 function syncAudioScene() {
   if (!playing || !context || !rainFilter || !rainGain) return;
   const now = context.currentTime;
+  shimmerGain.gain.cancelScheduledValues(now);
+  shimmerGain.gain.setTargetAtTime(
+    scene === 'scroll' || scene === 'coda' ? 0.003 : 0.02,
+    now,
+    0.85,
+  );
   rainFilter.frequency.setTargetAtTime(rainFilterHz[scene] ?? 1120, now, 1.1);
   rainGain.gain.setTargetAtTime(rainGainLevel[scene] ?? 0.12, now, 1.1);
+  if (scene === 'coda') {
+    window.clearTimeout(melodyTimer);
+    melodyTimer = undefined;
+  } else if (melodyTimer === undefined) {
+    melodyTimer = window.setTimeout(playNote, 650);
+  }
 }
 function swellRain(energy) {
   if (!playing || !context || !shimmerGain || context.currentTime - swelled < 0.15) return;
@@ -562,29 +765,39 @@ function scheduleDrip() {
   dripTimer = window.setTimeout(scheduleDrip, gap);
 }
 function playNote() {
-  if (!playing) return;
-  const symbol = phrase[step++ % phrase.length];
-  if (symbol === '.') return;
-  const voice = context.createBufferSource();
-  voice.buffer = strings.get(pitches[Number(symbol)]);
-  const gain = context.createGain();
-  gain.gain.value = 0.16 * (0.85 + Math.random() * 0.28);
+  if (!playing || scene === 'coda') return;
+  const [pitch, gap, touch] = phrase[step++ % phrase.length];
+  const frequency = 440 * 2 ** ((pitch - 69) / 12);
+  const indoors = scene === 'scroll';
+  const level = touch * (indoors ? 0.055 : 0.096);
+  const now = context.currentTime + 0.015;
   const pan = context.createStereoPanner();
-  pan.pan.value = random(-0.35, 0.35);
-  voice.connect(gain).connect(pan);
+  pan.pan.value = (pitch - 59) * 0.012;
   pan.connect(master);
   pan.connect(reverb);
-  voice.start();
-  voices.add(voice);
-  voice.onended = () => {
-    voices.delete(voice);
-    voice.disconnect();
-    gain.disconnect();
-    pan.disconnect();
-  };
+  // The overtone falls away first, leaving a soft, sustained fundamental.
+  for (const [ratio, weight, decay] of partials) {
+    const voice = context.createOscillator();
+    voice.frequency.value = frequency * ratio;
+    const env = context.createGain();
+    env.gain.setValueAtTime(0, now);
+    env.gain.linearRampToValueAtTime(level * weight, now + 0.016);
+    env.gain.setTargetAtTime(0, now + 0.016, decay);
+    voice.connect(env).connect(pan);
+    voices.add(voice);
+    voice.onended = () => {
+      voices.delete(voice);
+      voice.disconnect();
+      env.disconnect();
+    };
+    voice.start(now);
+    voice.stop(now + 7 * decay);
+  }
+  melodyTimer = window.setTimeout(playNote, gap * (indoors ? 1.24 : 1) * 1000);
 }
 function stopMusic() {
-  window.clearInterval(melodyTimer);
+  window.clearTimeout(melodyTimer);
+  melodyTimer = undefined;
   window.clearTimeout(dripTimer);
   for (const voice of voices) {
     voice.stop();
@@ -605,10 +818,12 @@ sound.addEventListener('click', async () => {
       await context.suspend();
     } else {
       await context.resume();
+      if (document.hidden) {
+        await context.suspend();
+        return;
+      }
       playing = true;
       syncAudioScene();
-      playNote();
-      melodyTimer = window.setInterval(playNote, 960);
       dripTimer = window.setTimeout(scheduleDrip, 1100);
     }
     status.textContent = playing ? '雨声与配乐已开启' : '声音已关闭';
@@ -617,7 +832,6 @@ sound.addEventListener('click', async () => {
     stopMusic();
     if (context) await context.close().catch(() => {});
     context = undefined;
-    strings.clear();
     status.textContent = '声音暂时无法开启，仍可继续阅读。';
   } finally {
     changing = false;
@@ -650,73 +864,48 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => {
   playing = false;
   stopMusic();
+  updateSound();
   if (context) void context.suspend();
 });
 
-// ---- Player capsule hover/pin/keyboard accessibility (preserves Issue 001 contracts)
+// Keep the volume control available until dismissed or focus leaves the player.
 function setPanel(open) {
   panel.hidden = !open;
   options.setAttribute('aria-expanded', String(open));
 }
-let pinned = false;
+
 options.addEventListener('click', () => {
-  pinned = !pinned;
-  setPanel(pinned);
-});
-player.addEventListener('pointerenter', (event) => {
-  if (event.pointerType === 'mouse') setPanel(true);
-});
-player.addEventListener('pointerleave', (event) => {
-  if (event.pointerType === 'mouse' && !pinned && !panel.contains(document.activeElement))
-    setPanel(false);
+  setPanel(panel.hidden);
 });
 player.addEventListener('focusout', (event) => {
-  if (!player.contains(event.relatedTarget) && !pinned) setPanel(false);
+  if (event.relatedTarget && !player.contains(event.relatedTarget)) setPanel(false);
 });
 document.addEventListener('pointerdown', (event) => {
   if (!player.contains(event.target)) {
-    pinned = false;
     setPanel(false);
   }
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !panel.hidden) {
-    pinned = false;
     setPanel(false);
     options.focus();
   }
 });
 
-function positionPlayer() {
-  const navBottom = navigation ? Math.max(0, navigation.getBoundingClientRect().bottom) : 0;
-  player.style.setProperty('--player-nav-bottom', `${navBottom}px`);
-  stage.style.setProperty('--nav', `${navigation ? navigation.offsetHeight : 0}px`);
+root.classList.add('js');
+for (const { image, file } of walkSheets) {
+  image.onload = () => paint(0);
+  image.src = './assets/' + file + '.webp';
 }
-function resize() {
-  positionPlayer();
-  resizeCanvas();
-  schedule();
-}
-window.addEventListener(
-  'scroll',
-  () => {
-    positionPlayer();
-    schedule();
-  },
-  { passive: true },
-);
-window.addEventListener('resize', resize);
+resize();
+progress = target;
+compose(progress);
+updateMotion();
+updateSound();
+player.hidden = false;
+window.addEventListener('scroll', measure, { passive: true });
+new window.ResizeObserver(resize).observe(stage);
 new window.IntersectionObserver(([entry]) => {
   onScreen = entry.isIntersecting;
   updateRunning();
 }).observe(stage);
-
-showPlate(scene);
-resize();
-measure();
-updateMotion();
-updateSound();
-player.hidden = false;
-const opening = decodeURIComponent(window.location.hash.slice(1));
-if (walkTo(opening, false))
-  window.addEventListener('load', () => walkTo(opening, false), { once: true });
