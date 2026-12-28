@@ -1,6 +1,7 @@
+/* 记忆里的雨巷: a Jiangnan rain alley dissolves into an aged candlelit book scroll.
+   Every scene colour is mixed from shared design tokens (no hardcoded hex values). */
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 24px;
 }
 * {
   box-sizing: border-box;
@@ -23,388 +24,1219 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible {
   outline: 2px solid var(--ochre);
-  outline-offset: 5px;
+  outline-offset: 4px;
 }
 .skip {
   position: absolute;
   top: -100px;
   left: 20px;
-  z-index: 20;
+  z-index: 30;
   padding: 14px;
   background: var(--paper);
+  color: var(--ink);
 }
 .skip:focus {
   top: 12px;
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .club-edition-nav {
-  background: var(--ink);
+  background: color-mix(in oklch, var(--ink) 88%, var(--black));
   color: var(--paper);
-  border-bottom: 1px solid color-mix(in srgb, var(--paper) 18%, transparent);
-  padding-inline: clamp(20px, 5vw, 80px);
+  border-bottom: 1px solid color-mix(in srgb, var(--paper) 16%, transparent);
+  padding-inline: clamp(16px, 3.4vw, 48px);
 }
 .club-edition-nav a,
 .club-edition-nav > span {
   color: var(--paper);
 }
-.opening {
-  min-height: min(900px, 94svh);
+
+/* Without JavaScript: the painting opens the page and the complete poem reads below on paper.
+   With JavaScript: the painting pins over a scroll track and each act unfolds in place. */
+.journey {
+  position: relative;
+}
+.stage {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
-  background: var(--ink);
-  color: var(--paper);
-  display: flex;
-  align-items: center;
-}
-.opening::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    90deg,
-    var(--ink) 3%,
-    color-mix(in srgb, var(--ink) 90%, transparent) 27%,
-    transparent 72%
-  );
 }
 .scene {
   position: absolute;
-  inset: -8% -6% -4% 21%;
-  z-index: -2;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100svh;
   overflow: hidden;
+  background: var(--sky-0);
 }
-.scene svg {
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+svg.layer,
+.layer > svg {
+  display: block;
   width: 100%;
   height: 100%;
 }
-.distant {
-  fill: color-mix(in srgb, var(--ink-soft) 50%, var(--ink));
+.scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--black);
+  opacity: 0;
+  pointer-events: none;
 }
-.alley {
-  fill: color-mix(in srgb, var(--ink-soft) 75%, var(--ink));
+.layer-rain,
+.track {
+  display: none;
 }
-.wall {
-  fill: var(--ink);
+.js .stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
 }
-.right-wall {
-  fill: color-mix(in srgb, var(--ink) 80%, var(--black));
+.js .scene {
+  height: 100%;
 }
-.brickwork {
-  fill: url(#bricks);
-  opacity: 0.14;
+.js .layer-rain {
+  display: block;
 }
-#bricks path,
-#tiles path {
-  fill: none;
-  stroke: var(--paper);
-  stroke-width: 1;
+.js .track {
+  display: block;
+  height: 520vh;
+  height: 520svh;
 }
-.roof {
-  fill: color-mix(in srgb, var(--ink) 70%, var(--black));
+.rain-probe {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  color: var(--probe);
+  transition: color var(--fade) ease;
 }
-.roof-tiles {
-  fill: url(#tiles);
-  opacity: 0.22;
+.rain-probe.probe-rain {
+  --probe: var(--rain-cool);
 }
-.architecture {
-  fill: color-mix(in srgb, var(--ink) 75%, var(--black));
-  stroke: var(--ink-soft);
-  stroke-width: 3;
+.rain-probe.probe-glint {
+  --probe: var(--rain-warm);
 }
-.pavement {
-  fill: none;
-  stroke: var(--paper);
-  opacity: 0.18;
-  stroke-width: 1.5;
+.rain-probe.probe-ripple {
+  --probe: var(--ripple-color);
 }
-.door {
-  fill: var(--ink);
+.rain-probe.probe-petal {
+  --probe: var(--lilac-petal);
 }
-.lamp-halo {
-  fill: url(#lamp);
-  animation: glow 8s ease-in-out infinite alternate;
+.rain-probe.probe-dust {
+  --probe: var(--dust-warm);
 }
-.lamp-core {
-  stop-color: var(--ochre);
-  stop-opacity: 0.65;
+
+/* Parallax forward camera walk down the rain alley */
+.js .scene > .layer:not(.layer-rain):not(.layer-scroll) {
+  transform-origin: 50% 56%;
+  will-change: scale;
 }
-.lamp-edge {
-  stop-color: var(--ochre);
+.js .layer-sky {
+  scale: calc(1 + var(--walk, 0) * 0.03);
+}
+.js .layer-far {
+  scale: calc(1 + var(--walk, 0) * 0.1);
+}
+.js .layer-alley {
+  scale: calc(1 + var(--walk, 0) * 0.22);
+}
+.js .layer-eaves {
+  scale: calc(1 + var(--walk, 0) * 0.42);
+}
+
+/* 5-Act Palettes: title (初入雨巷) → alley (油纸伞独行) → lamp (街角昏黄) → scroll (旧书卷) → coda (朱笔余香) */
+.stage {
+  --fade: 2s;
+  /* Shared poetic pigment bases derived strictly from design tokens */
+  --indigo: color-mix(in oklch, var(--bamboo) 46%, var(--black));
+  --slate-blue: color-mix(in oklch, var(--bamboo) 34%, var(--ink));
+  --amber: color-mix(in oklch, var(--ochre) 74%, var(--cinnabar));
+  --warm-gold: color-mix(in oklch, var(--ochre) 72%, var(--white));
+  --lilac: color-mix(in oklch longer hue, var(--cinnabar) 44%, var(--bamboo));
+
+  --sky-0: color-mix(in oklch, var(--indigo) 78%, var(--black));
+  --sky-1: color-mix(in oklch, var(--slate-blue) 70%, var(--black));
+  --sky-2: color-mix(in oklch, var(--slate-blue) 42%, var(--paper));
+  --cloud: color-mix(in oklch, var(--paper) 20%, var(--slate-blue));
+  --cloud-opacity: 0.28;
+
+  --hill-far: color-mix(in oklch, var(--indigo) 66%, var(--paper));
+  --hill-mid: color-mix(in oklch, var(--indigo) 78%, var(--black));
+  --far-roof: color-mix(in oklch, var(--indigo) 84%, var(--black));
+  --mist-0: color-mix(in oklch, var(--paper) 34%, var(--slate-blue));
+  --mist-1: color-mix(in oklch, var(--paper) 18%, var(--slate-blue));
+  --mist-2: transparent;
+  --far-mist-opacity: 0.36;
+
+  --arch-wall: color-mix(in oklch, var(--indigo) 82%, var(--black));
+  --arch-open: color-mix(in oklch, var(--slate-blue) 52%, var(--paper));
+  --arch-bot: color-mix(in oklch, var(--indigo) 78%, var(--black));
+
+  --pavement: color-mix(in oklch, var(--indigo) 76%, var(--black));
+  --pavement-line: color-mix(in srgb, var(--paper) 12%, transparent);
+  --sheen: color-mix(in srgb, var(--paper) 8%, transparent);
+
+  --wall-left: color-mix(in oklch, var(--ink) 86%, var(--indigo));
+  --wall-right: color-mix(in oklch, var(--ink) 82%, var(--black));
+  --brick-stroke: color-mix(in srgb, var(--paper) 16%, transparent);
+  --plinth: color-mix(in oklch, var(--black) 74%, var(--indigo));
+  --roof-cap: color-mix(in oklch, var(--black) 78%, var(--indigo));
+  --wood: color-mix(in oklch, var(--black) 70%, var(--ochre));
+  --win-recess: color-mix(in oklch, var(--black) 84%, var(--indigo));
+  --win-glow: var(--amber);
+  --win-glow-opacity: 0.16;
+
+  --lamp-core: color-mix(in oklch, var(--white) 86%, var(--ochre));
+  --lamp-mid: var(--amber);
+  --lamp-opacity: 0.72;
+  --reflect-opacity: 0.48;
+  --wall-wash-opacity: 0.26;
+  --lilac-branch: color-mix(in oklch, var(--lilac) 62%, var(--white));
+  --lilac-opacity: 0.45;
+  --phantom-opacity: 0;
+
+  --walker-fill: color-mix(in oklch, var(--black) 82%, var(--indigo));
+  --walker-rim: color-mix(in oklch, var(--warm-gold) 45%, var(--paper));
+  --umb-light: color-mix(in oklch, var(--ochre) 66%, var(--white));
+  --umb-mid: var(--ochre);
+  --umb-shade: color-mix(in oklch, var(--ochre) 52%, var(--black));
+
+  --scroll-opacity: 0;
+  --scroll-scale: 0.96;
+  --scroll-y: 26px;
+  --desk-bg: color-mix(in oklch, var(--black) 72%, var(--ochre));
+  --candle-core: color-mix(in oklch, var(--ochre) 52%, var(--white));
+  --candle-opacity: 0.24;
+  --paper-0: color-mix(in oklch, var(--paper) 94%, var(--ochre));
+  --paper-1: color-mix(in oklch, var(--paper-deep) 88%, var(--ochre));
+  --paper-2: color-mix(in oklch, var(--paper-deep) 74%, var(--ochre));
+  --paper-stain: color-mix(in oklch, var(--ochre) 32%, var(--paper-deep));
+  --rule-line: color-mix(in oklch, var(--ink-soft) 36%, var(--paper-deep));
+  --pressed-lilac-color: color-mix(in oklch, var(--lilac) 52%, var(--ink-soft));
+  --brush-opacity: 0;
+  --smoke-opacity: 0;
+
+  /* Canvas probes */
+  --rain-cool: color-mix(in oklch, var(--paper) 64%, var(--slate-blue));
+  --rain-warm: color-mix(in oklch, var(--warm-gold) 84%, var(--white));
+  --ripple-color: color-mix(in oklch, var(--paper) 58%, var(--warm-gold));
+  --lilac-petal: color-mix(in oklch, var(--lilac) 60%, var(--white));
+  --dust-warm: color-mix(in oklch, var(--warm-gold) 76%, var(--white));
+
+  /* Typography colours & scrims */
+  --ink-on: color-mix(in oklch, var(--white) 94%, var(--paper));
+  --accent-on: color-mix(in oklch, var(--warm-gold) 82%, var(--white));
+  --glow: color-mix(in srgb, var(--black) 72%, transparent);
+  --glyph-birth: color-mix(in oklch, var(--paper) 50%, var(--slate-blue));
+}
+
+.stage[data-state='alley'] {
+  --sky-0: color-mix(in oklch, var(--indigo) 84%, var(--black));
+  --sky-1: color-mix(in oklch, var(--slate-blue) 62%, var(--black));
+  --sky-2: color-mix(in oklch, var(--slate-blue) 36%, var(--paper));
+  --far-mist-opacity: 0.44;
+  --lamp-opacity: 0.8;
+  --reflect-opacity: 0.56;
+  --wall-wash-opacity: 0.34;
+  --win-glow-opacity: 0.24;
+  --lilac-opacity: 0.58;
+}
+
+.stage[data-state='lamp'] {
+  --sky-0: color-mix(in oklch, var(--black) 76%, var(--indigo));
+  --sky-1: color-mix(in oklch, var(--indigo) 78%, var(--black));
+  --sky-2: color-mix(in oklch, var(--amber) 24%, var(--indigo));
+  --far-mist-opacity: 0.5;
+  --lamp-opacity: 0.98;
+  --reflect-opacity: 0.82;
+  --wall-wash-opacity: 0.54;
+  --win-glow-opacity: 0.46;
+  --lilac-opacity: 0.82;
+  --phantom-opacity: 0.56;
+  --rain-warm: color-mix(in oklch, var(--warm-gold) 92%, var(--white));
+}
+
+.stage[data-state='scroll'] {
+  --scroll-opacity: 1;
+  --scroll-scale: 1;
+  --scroll-y: 0px;
+  --candle-opacity: 0.32;
+  --brush-opacity: 0.55;
+  --smoke-opacity: 0.36;
+  --ink-on: color-mix(in oklch, var(--ink) 88%, var(--black));
+  --accent-on: color-mix(in oklch, var(--cinnabar) 74%, var(--black));
+  --glow: color-mix(in srgb, var(--paper) 65%, transparent);
+  --glyph-birth: color-mix(in oklch, var(--ochre) 66%, var(--paper-deep));
+  --rain-cool: color-mix(in oklch, var(--ink-soft) 28%, var(--paper-deep));
+}
+
+.stage[data-state='coda'] {
+  --scroll-opacity: 1;
+  --scroll-scale: 1.02;
+  --scroll-y: -4px;
+  --desk-bg: color-mix(in oklch, var(--black) 84%, var(--ochre));
+  --paper-0: color-mix(in oklch, var(--paper-deep) 88%, var(--ochre));
+  --paper-1: color-mix(in oklch, var(--paper-deep) 78%, var(--ochre));
+  --paper-2: color-mix(in oklch, var(--ochre) 30%, var(--paper-deep));
+  --candle-opacity: 0.42;
+  --brush-opacity: 1;
+  --smoke-opacity: 0.85;
+  --ink-on: color-mix(in oklch, var(--ink) 92%, var(--black));
+  --accent-on: color-mix(in oklch, var(--cinnabar) 78%, var(--black));
+  --glow: color-mix(in srgb, var(--paper) 55%, transparent);
+  --glyph-birth: color-mix(in oklch, var(--cinnabar) 54%, var(--ochre));
+  --rain-cool: color-mix(in oklch, var(--ink-soft) 22%, var(--paper-deep));
+}
+
+/* SVG fills & crossfades */
+.sky-fill {
+  fill: url(#sky-grad);
+}
+.sky-0 {
+  stop-color: var(--sky-0);
+}
+.sky-1 {
+  stop-color: var(--sky-1);
+}
+.sky-2 {
+  stop-color: var(--sky-2);
+}
+.mist-0 {
+  stop-color: var(--mist-0);
+}
+.mist-1 {
+  stop-color: var(--mist-1);
+}
+.mist-2 {
+  stop-color: var(--mist-2);
+}
+.glow-core {
+  stop-color: var(--lamp-core);
+  stop-opacity: 0.92;
+}
+.glow-mid {
+  stop-color: var(--lamp-mid);
+  stop-opacity: 0.42;
+}
+.glow-edge {
+  stop-color: var(--lamp-mid);
   stop-opacity: 0;
 }
-.lamp-arm {
+.win-core {
+  stop-color: var(--win-glow);
+  stop-opacity: 0.8;
+}
+.win-edge {
+  stop-color: var(--win-glow);
+  stop-opacity: 0;
+}
+.ref-0 {
+  stop-color: var(--lamp-core);
+  stop-opacity: 0.42;
+}
+.ref-1 {
+  stop-color: var(--lamp-mid);
+  stop-opacity: 0.24;
+}
+.ref-2 {
+  stop-color: var(--lamp-mid);
+  stop-opacity: 0;
+}
+.umb-light {
+  stop-color: var(--umb-light);
+}
+.umb-mid {
+  stop-color: var(--umb-mid);
+}
+.umb-shade {
+  stop-color: var(--umb-shade);
+}
+.paper-0 {
+  stop-color: var(--paper-0);
+}
+.paper-1 {
+  stop-color: var(--paper-1);
+}
+.paper-2 {
+  stop-color: var(--paper-2);
+}
+.candle-0 {
+  stop-color: var(--candle-core);
+  stop-opacity: var(--candle-opacity);
+}
+.candle-1 {
+  stop-color: var(--amber);
+  stop-opacity: calc(var(--candle-opacity) * 0.4);
+}
+.candle-2 {
+  stop-color: var(--black);
+  stop-opacity: 0.48;
+}
+.layer stop {
+  transition:
+    stop-color var(--fade) ease,
+    stop-opacity var(--fade) ease;
+}
+
+.cloud {
+  fill: var(--cloud);
+  opacity: var(--cloud-opacity);
+  transition:
+    fill var(--fade) ease,
+    opacity var(--fade) ease;
+}
+.cloud-drift {
+  animation: cloud-drift 48s linear infinite alternate;
+}
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-36px);
+  }
+  to {
+    transform: translateX(48px);
+  }
+}
+
+.hill-far {
+  fill: var(--hill-far);
+  transition: fill var(--fade) ease;
+}
+.hill-mid {
+  fill: var(--hill-mid);
+  transition: fill var(--fade) ease;
+}
+.far-roofs {
+  fill: var(--far-roof);
+  transition: fill var(--fade) ease;
+}
+.far-eaves {
   fill: none;
-  stroke: var(--ink);
-  stroke-width: 6;
+  stroke: var(--far-roof);
+  stroke-width: 5;
+  stroke-linecap: round;
 }
-.lamp-box {
-  fill: var(--paper-deep);
+.far-mist {
+  fill: url(#mist-grad);
+  opacity: var(--far-mist-opacity);
+  transition: opacity var(--fade) ease;
 }
-.lamp-ribs,
-.lamp-tassel {
+.arch-wall {
+  fill: var(--arch-wall);
+}
+.arch-opening {
+  fill: url(#arch-mist-grad);
+}
+.arch-top {
+  stop-color: var(--arch-open);
+  stop-opacity: 0.62;
+}
+.arch-mid {
+  stop-color: var(--slate-blue);
+  stop-opacity: 0.56;
+}
+.arch-bot {
+  stop-color: var(--arch-bot);
+  stop-opacity: 0.92;
+}
+.arch-inner-rim {
   fill: none;
-  stroke: var(--ochre);
-  stroke-width: 2;
+  stroke: color-mix(in srgb, var(--black) 44%, transparent);
+  stroke-width: 5;
 }
-.reflection {
-  fill: var(--ochre);
-  opacity: 0.14;
-  filter: blur(12px);
-}
-.traveller {
-  fill: var(--ink);
-  stroke: color-mix(in srgb, var(--paper) 32%, var(--ink));
-  stroke-width: 2;
-}
-.traveller .umbrella {
-  fill: var(--ochre);
-  stroke: var(--ink-soft);
-}
-.traveller .coat {
-  fill: var(--ink);
-}
-.fog {
-  fill: url(#mist);
-  pointer-events: none;
-}
-.mist-start {
-  stop-color: var(--paper);
-  stop-opacity: 0.1;
-}
-.mist-end {
-  stop-color: var(--ink);
-  stop-opacity: 0.18;
-}
-.rain {
-  position: absolute;
-  inset: -100%;
-  pointer-events: none;
-  background-image: repeating-linear-gradient(
-    100deg,
-    transparent 0 34px,
-    color-mix(in srgb, var(--paper) 18%, transparent) 35px,
-    transparent 36px 77px
-  );
-  background-size: 121px 93px;
-  mask-image: repeating-linear-gradient(
-    transparent 0 12px,
-    var(--black) 13px 29px,
-    transparent 30px 96px
-  );
-  animation: rainfall 1.2s linear infinite;
-  transform: rotate(8deg);
-}
-.rain-far {
-  opacity: 0.32;
-  background-size: 67px 80px;
-  animation-duration: 2.1s;
-}
-.rain-near {
+.deep-lantern-halo {
+  fill: var(--amber);
   opacity: 0.45;
 }
-.opening-copy {
+.deep-lantern {
+  fill: var(--lamp-core);
+  opacity: 0.82;
+}
+.arch-ground-mist {
+  fill: var(--mist-0);
+  opacity: 0.3;
+}
+.arch-roof {
+  fill: var(--roof-cap);
+}
+.cloud-low {
+  opacity: calc(var(--cloud-opacity) * 0.72);
+}
+
+/* Ephemeral lilac silhouette in the misty archway during "lamp" */
+.phantom-lilac {
+  opacity: var(--phantom-opacity);
+  transition: opacity 2.2s ease;
+}
+.phantom-mist {
+  fill: var(--lilac-branch);
+  opacity: 0.2;
+}
+.phantom-robe {
+  fill: color-mix(in oklch, var(--lilac) 34%, var(--indigo));
+  opacity: 0.6;
+}
+.phantom-umb {
+  fill: color-mix(in oklch, var(--lilac) 52%, var(--paper));
+  opacity: 0.65;
+}
+
+/* Alley pavement, brick walls & warm reflections */
+.pavement-base {
+  fill: var(--pavement);
+  transition: fill var(--fade) ease;
+}
+.pavement-stones path {
+  fill: none;
+  stroke: var(--pavement-line);
+  stroke-width: 1.4;
+}
+.stone-sheen {
+  fill: var(--sheen);
+}
+.lantern-reflection {
+  opacity: var(--reflect-opacity);
+  transition: opacity var(--fade) ease;
+}
+.reflect-glow {
+  fill: url(#lamp-glow);
+  opacity: 0.45;
+  animation: shimmer 6.5s ease-in-out infinite alternate;
+}
+.reflect-streak {
+  fill: url(#puddle-reflect);
+}
+.reflect-bars rect {
+  fill: var(--lamp-core);
+  opacity: 0.24;
+  animation: shimmer-bar 4.6s ease-in-out infinite alternate;
+}
+.reflect-bars rect:nth-child(2n) {
+  animation-delay: -2.1s;
+}
+@keyframes shimmer {
+  from {
+    opacity: 0.34;
+    transform: scaleX(0.96);
+  }
+  to {
+    opacity: 0.58;
+    transform: scaleX(1.05);
+  }
+}
+@keyframes shimmer-bar {
+  from {
+    opacity: 0.14;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 0.34;
+    transform: translateX(5px);
+  }
+}
+
+.wall-left {
+  fill: var(--wall-left);
+}
+.wall-right {
+  fill: var(--wall-right);
+}
+.wall-left-brick,
+.wall-right-brick {
+  fill: url(#brick-pat);
+  opacity: 0.55;
+}
+#brick-pat path,
+#tile-pat path {
+  fill: none;
+  stroke: var(--brick-stroke);
+  stroke-width: 1;
+}
+.wall-lamp-wash {
+  fill: url(#lamp-glow);
+  opacity: var(--wall-wash-opacity);
+  transition: opacity var(--fade) ease;
+}
+.wall-plinth {
+  fill: var(--plinth);
+}
+.roof-cap {
+  fill: var(--roof-cap);
+}
+.roof-tile-overlay {
+  fill: url(#tile-pat);
+  opacity: 0.45;
+}
+.wood-frame {
+  fill: none;
+  stroke: var(--wood);
+  stroke-width: 5;
+}
+.win-recess {
+  fill: var(--win-recess);
+}
+.win-glow-pane {
+  fill: url(#window-glow);
+  opacity: var(--win-glow-opacity);
+  transition: opacity var(--fade) ease;
+}
+.win-lattice {
+  fill: none;
+  stroke: var(--wood);
+  stroke-width: 2.6;
+}
+
+.wall-lilac {
+  opacity: var(--lilac-opacity);
+  transform-origin: 1146px 330px;
+  animation: branch-sway 7.5s ease-in-out infinite alternate;
+  transition: opacity var(--fade) ease;
+}
+.lilac-stem {
+  fill: none;
+  stroke: color-mix(in oklch, var(--black) 66%, var(--indigo));
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.lilac-leaves path {
+  fill: color-mix(in oklch, var(--bamboo) 54%, var(--black));
+}
+.lilac-blooms circle {
+  fill: var(--lilac-branch);
+}
+@keyframes branch-sway {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(2.4deg);
+  }
+}
+
+/* Corner oiled-paper lantern */
+.lantern-bracket {
+  fill: none;
+  stroke: var(--roof-cap);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lantern-sway {
+  transform-origin: 1026px 468px;
+  animation: lantern-sway 6.4s ease-in-out infinite alternate;
+}
+.stage[data-state='lamp'] .lantern-sway {
+  animation-duration: 3.8s;
+}
+@keyframes lantern-sway {
+  from {
+    transform: rotate(-2.2deg);
+  }
+  to {
+    transform: rotate(2.8deg);
+  }
+}
+.lamp-halo {
+  fill: url(#lamp-glow);
+  opacity: var(--lamp-opacity);
+  animation: lamp-breathe 5.8s ease-in-out infinite alternate;
+  transition: opacity var(--fade) ease;
+}
+.lamp-halo-inner {
+  fill: url(#lamp-glow);
+  opacity: calc(var(--lamp-opacity) * 0.85);
+}
+@keyframes lamp-breathe {
+  from {
+    transform: scale(0.95);
+    transform-origin: 1026px 512px;
+  }
+  to {
+    transform: scale(1.07);
+    transform-origin: 1026px 512px;
+  }
+}
+.lantern-cap {
+  fill: var(--roof-cap);
+}
+.lantern-body {
+  fill: color-mix(in oklch, var(--amber) 68%, var(--paper));
+}
+.lantern-core {
+  fill: var(--lamp-core);
+  opacity: 0.9;
+}
+.lantern-ribs,
+.lantern-tassel {
+  fill: none;
+  stroke: color-mix(in oklch, var(--cinnabar) 56%, var(--wood));
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* Umbrella traveller walking deeper into the alley across title -> alley -> lamp */
+.walker-track {
+  transform: translate(656px, 824px) scale(0.96);
+  opacity: 0.96;
+  transition:
+    transform 3.4s cubic-bezier(0.22, 0.7, 0.28, 1),
+    opacity 2.4s ease;
+}
+.stage[data-state='alley'] .walker-track {
+  transform: translate(738px, 782px) scale(0.8);
+  opacity: 0.98;
+}
+.stage[data-state='lamp'] .walker-track {
+  transform: translate(786px, 706px) scale(0.54);
+  opacity: 0.62;
+}
+.stage:is([data-state='scroll'], [data-state='coda']) .walker-track {
+  transform: translate(800px, 672px) scale(0.42);
+  opacity: 0;
+}
+.walker-step {
+  animation: walker-bob 2.8s ease-in-out infinite;
+}
+@keyframes walker-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.walker-shadow {
+  fill: var(--black);
+  opacity: 0.42;
+}
+.walker-reflection {
+  fill: var(--walker-fill);
+  opacity: 0.22;
+}
+.walker-robe,
+.walker-sleeve,
+.walker-head {
+  fill: var(--walker-fill);
+}
+.walker-robe-fold {
+  fill: none;
+  stroke: var(--walker-rim);
+  stroke-width: 1.3;
+  opacity: 0.25;
+}
+.walker-collar {
+  fill: none;
+  stroke: var(--walker-rim);
+  stroke-width: 1.8;
+  opacity: 0.4;
+}
+.umb-handle,
+.umb-finial {
+  fill: none;
+  stroke: var(--wood);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.umb-underside {
+  fill: color-mix(in oklch, var(--ochre) 34%, var(--black));
+}
+.umb-canopy {
+  fill: url(#umbrella-grad);
+  stroke: color-mix(in oklch, var(--warm-gold) 48%, var(--wood));
+  stroke-width: 1.6;
+}
+.umb-ribs {
+  fill: none;
+  stroke: color-mix(in oklch, var(--wood) 68%, var(--ochre));
+  stroke-width: 1.4;
+  opacity: 0.72;
+}
+
+/* Foreground eaves */
+.fg-eave {
+  fill: color-mix(in oklch, var(--black) 88%, var(--indigo));
+}
+.fg-eave-rim {
+  fill: none;
+  stroke: color-mix(in srgb, var(--paper) 14%, transparent);
+  stroke-width: 2;
+}
+
+/* Layer 5: Unfurling aged book scroll, vermilion brush & incense wisp */
+.layer-scroll {
+  opacity: var(--scroll-opacity);
+  transform: translateY(var(--scroll-y)) scale(var(--scroll-scale));
+  transition:
+    opacity 1.9s ease,
+    transform 2.2s cubic-bezier(0.2, 0.72, 0.24, 1);
+}
+.desk-fill {
+  fill: var(--desk-bg);
+  transition: fill var(--fade) ease;
+}
+.desk-candle {
+  fill: url(#candle-wash);
+}
+.sheet-shadow {
+  fill: color-mix(in srgb, var(--black) 38%, transparent);
+  filter: blur(18px);
+}
+.sheet-body {
+  fill: url(#scroll-paper);
+}
+.paper-stain {
+  fill: var(--paper-stain);
+  opacity: 0.34;
+}
+.sheet-frame-outer {
+  fill: none;
+  stroke: var(--rule-line);
+  stroke-width: 2.2;
+}
+.sheet-frame-inner {
+  fill: none;
+  stroke: var(--rule-line);
+  stroke-width: 1;
+}
+.sheet-columns {
+  fill: none;
+  stroke: var(--rule-line);
+  stroke-width: 0.9;
+  opacity: 0.52;
+}
+.sheet-fishtail {
+  fill: var(--rule-line);
+  opacity: 0.24;
+}
+.binding-stitch path {
+  fill: none;
+  stroke: color-mix(in oklch, var(--ink-soft) 52%, var(--ochre));
+  stroke-width: 1.6;
+}
+.binding-stitch circle {
+  fill: color-mix(in oklch, var(--ink) 56%, var(--paper-deep));
+}
+.pressed-lilac {
+  opacity: 0.54;
+}
+.pressed-stem {
+  fill: none;
+  stroke: var(--pressed-lilac-color);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.pressed-leaf {
+  fill: color-mix(in oklch, var(--bamboo) 36%, var(--paper-deep));
+}
+.pressed-petals circle {
+  fill: var(--pressed-lilac-color);
+}
+.window-shadow path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--black) 10%, transparent);
+  stroke-width: 16;
+  filter: blur(6px);
+}
+.vermilion-brush {
+  opacity: var(--brush-opacity);
+  transition: opacity 1.8s ease;
+}
+.brush-rest {
+  fill: color-mix(in oklch, var(--ink) 74%, var(--black));
+}
+.brush-shadow {
+  stroke: color-mix(in srgb, var(--black) 24%, transparent);
+  stroke-width: 12;
+  stroke-linecap: round;
+  filter: blur(5px);
+}
+.brush-shaft {
+  fill: color-mix(in oklch, var(--black) 72%, var(--cinnabar));
+}
+.brush-ferrule {
+  fill: color-mix(in oklch, var(--ochre) 66%, var(--paper));
+}
+.brush-tip {
+  fill: color-mix(in oklch, var(--cinnabar) 86%, var(--black));
+}
+.brush-tip-glow {
+  fill: var(--cinnabar);
+  opacity: 0.24;
+  animation: lamp-breathe 5.2s ease-in-out infinite alternate;
+}
+.incense-smoke {
+  opacity: var(--smoke-opacity);
+  transition: opacity 2.2s ease;
+}
+.smoke-strand {
+  fill: none;
+  stroke: color-mix(in oklch, var(--ink-soft) 54%, var(--paper-deep));
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: blur(2.2px);
+  stroke-dasharray: 190 55;
+  animation: smoke-rise 9s ease-in-out infinite;
+}
+.smoke-b {
+  stroke-width: 1.6;
+  opacity: 0.6;
+  animation-duration: 12s;
+  animation-delay: -4s;
+}
+@keyframes smoke-rise {
+  0% {
+    stroke-dashoffset: 0;
+    transform: translate(0, 8px);
+    opacity: 0.15;
+  }
+  45% {
+    opacity: 0.58;
+  }
+  100% {
+    stroke-dashoffset: -240;
+    transform: translate(12px, -24px);
+    opacity: 0.08;
+  }
+}
+
+/* Poem & Inscriptions */
+.poem {
   position: relative;
-  padding: 64px clamp(24px, 8vw, 128px) 96px;
-  width: 100%;
+  z-index: 2;
 }
-.issue-eyebrow {
+.plate-title {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  color: var(--ink-on);
+}
+.title-group,
+.title-meta,
+.inscription {
+  color: var(--ink-on);
+  text-shadow:
+    0 2px 16px var(--glow),
+    0 0 3px var(--glow);
+  transition:
+    color 1.4s ease,
+    text-shadow 1.4s ease;
+}
+.title-group {
+  position: absolute;
+  top: 10svh;
+  right: clamp(56px, 21vw, 310px);
   display: flex;
-  gap: 28px;
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  color: var(--paper-deep);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  writing-mode: vertical-rl;
+  font-family: var(--serif-kai);
 }
-.english-title {
-  margin: 46px 0 20px;
-  font-family: var(--serif-en);
-  letter-spacing: 0.18em;
-  line-height: 1.65;
-  font-size: 12px;
-  opacity: 0.7;
+.title-group > * {
+  margin: 0;
 }
 h1 {
   font-weight: 400;
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.25;
+  letter-spacing: 0.16em;
 }
 h1 span {
   display: block;
-  font-size: clamp(26px, 3.5vw, 48px);
-  letter-spacing: 0.16em;
+  font-size: clamp(22px, 3.2svh, 34px);
+  opacity: 0.88;
+  padding-top: 0.4em;
 }
 h1 strong {
   display: block;
   font-weight: 400;
-  font-size: clamp(96px, 14vw, 180px);
-  letter-spacing: 0.12em;
-  margin-top: 8px;
+  font-size: clamp(56px, 9.6svh, 108px);
+  padding-top: 0.45em;
 }
-.opening-note {
-  font-size: 15px;
-  letter-spacing: 0.12em;
-  margin-top: 28px;
+.title-meta {
+  position: absolute;
+  top: clamp(28px, 6svh, 76px);
+  left: clamp(20px, 4.5vw, 68px);
+  max-width: 260px;
+}
+.title-meta p {
+  margin: 0;
+}
+.title-note {
+  margin-bottom: 14px !important;
+  font-family: var(--serif-kai);
+  font-size: clamp(16px, 2.2svh, 19px);
+  letter-spacing: 0.14em;
+}
+.issue-eyebrow {
+  font-family: var(--serif-en);
+  font-variant-numeric: lining-nums;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--accent-on);
 }
 .byline {
-  font-size: 12px;
-  line-height: 2;
-  margin-top: 32px;
+  margin-top: 8px !important;
+  font-size: 13px;
+  letter-spacing: 0.1em;
 }
 .byline span {
-  display: block;
-  color: var(--line);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  display: inline-block;
 }
-.enter {
-  display: inline-flex;
-  gap: 32px;
-  min-height: 44px;
-  align-items: center;
-  margin-top: 32px;
-  font-size: 12px;
-  text-decoration: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--paper) 45%, transparent);
+.title-meta .title-en {
+  margin-top: 10px !important;
+  font-family: var(--serif-en);
+  font-style: italic;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  opacity: 0.86;
 }
-.scene-caption {
-  position: absolute;
-  right: 32px;
-  bottom: 45px;
+
+/* Vermilion seal (朱印) */
+.seal {
+  margin: 0;
+  padding: 0.52em 0.32em;
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--cinnabar) 78%, var(--black));
+  color: color-mix(in oklch, var(--white) 95%, var(--paper));
+  font-family: var(--serif-kai);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0.12em;
+  text-shadow: none;
   writing-mode: vertical-rl;
-  font-size: 11px;
-  letter-spacing: 0.24em;
-  color: var(--line);
 }
-.poem {
-  max-width: 980px;
-  margin: auto;
-  padding: 0 48px 120px;
-}
-.poem-preface {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 72px 0 64px;
-  font-size: 13px;
-  line-height: 2;
-  color: var(--ink-soft);
-}
-.small-seal {
+.title-seal {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: -2px;
   display: grid;
   place-items: center;
   width: 38px;
-  height: 44px;
-  flex-shrink: 0;
-  border: 1px solid var(--cinnabar);
-  color: var(--cinnabar-text);
-  font-family: var(--serif-kai);
-  font-size: 23px;
-  transform: rotate(-4deg);
+  height: 38px;
+  padding: 0;
+  font-size: 22px;
+  writing-mode: horizontal-tb;
 }
-.stanza {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: 1fr 2.4fr;
-  padding: 36px 0 60px;
+
+/* No-JS paper reading fallback */
+.stanza,
+.coda {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 56px 24px;
 }
-.stanza-aside {
-  padding-top: 12px;
-}
-.stanza-aside > span {
-  color: var(--ochre);
-  font-family: var(--serif-en);
-  font-size: 34px;
-  font-style: italic;
-  font-variant-numeric: lining-nums;
-}
-.stanza-aside h2 {
-  font-weight: 400;
-  font-size: 15px;
-  letter-spacing: 0.3em;
-  margin: 16px 0 12px;
-}
-.stanza-aside p {
-  color: var(--ink-faint);
-  font-size: 9px;
-  letter-spacing: 0.15em;
+.stanza .seal,
+.coda .seal {
+  display: inline-block;
 }
 .verse {
-  margin: 0;
-  font-size: clamp(19px, 2.6vw, 26px);
-  line-height: 2.7;
-  letter-spacing: 0.06em;
+  margin: 18px 0 0;
+  font-size: clamp(19px, 2.2vw, 24px);
+  line-height: 2.35;
+  letter-spacing: 0.08em;
 }
-.watermark {
+.coda-line {
+  font-size: clamp(24px, 3.2vw, 34px);
+  letter-spacing: 0.18em;
+}
+
+/* JS-pinned poetic stage */
+.js .poem {
   position: absolute;
-  top: 50px;
-  right: 0;
-  z-index: -1;
-  font-family: var(--serif-kai);
-  font-size: clamp(160px, 30vw, 330px);
-  opacity: 0.035;
+  inset: 0;
 }
-.interlude {
+.js .plate {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+}
+.js .plate.is-active {
+  pointer-events: auto;
+}
+.js .plate-title > * {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.js .plate-title.is-active > * {
+  opacity: 1;
+}
+.js .inscription {
+  position: absolute;
+  top: 14svh;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 18px;
-  width: 120px;
-  margin: 10px 0 50px 30%;
+  writing-mode: vertical-rl;
 }
-.interlude span {
-  height: 1px;
-  background: var(--line);
-  width: 40px;
+.js #stanza-alley .inscription {
+  right: 9vw;
 }
-.interlude i {
-  width: 4px;
-  height: 4px;
-  background: var(--ochre);
-  border-radius: 100%;
+.js #stanza-lamp .inscription {
+  left: 9vw;
 }
-.colophon {
-  border-top: 1px solid var(--line);
-  padding-top: 44px;
-  margin-top: 20px;
-  text-align: center;
+.js #stanza-scroll .inscription {
+  top: 17svh;
+  right: clamp(26px, 19vw, 300px);
 }
-.colophon > p {
-  font-size: 20px;
-  letter-spacing: 0.15em;
+.js #stanza-coda .inscription {
+  top: 17svh;
+  right: clamp(28px, 24vw, 390px);
+  gap: 24px;
 }
-.colophon > span {
-  font-size: 11px;
-  color: var(--ink-faint);
+.js .inscription .seal {
+  opacity: 0;
+  transition: opacity 0.65s ease;
 }
-.colophon div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px 32px;
-  margin-top: 30px;
+.js .is-active .inscription .seal {
+  opacity: 1;
+  transition-delay: 0.25s;
 }
-.colophon a {
-  font-size: 12px;
-  color: var(--ochre);
-  min-height: 44px;
+.js .verse {
+  margin: 0;
+  font-family: var(--serif-kai);
+  font-size: clamp(21px, 3.2svh, 31px);
+  line-height: 2.15;
+  letter-spacing: 0.16em;
+}
+.js .coda-line {
+  font-size: clamp(28px, 4.4svh, 44px);
+  line-height: 1.55;
+  letter-spacing: 0.22em;
+  color: var(--accent-on);
+}
+
+/* 雨润晕墨: characters gently bloom from rain-mist / faded pigment into clear ink */
+.glyphs .line {
+  display: block;
+}
+.glyph {
+  display: inline-block;
+  opacity: 0;
+  color: var(--glyph-birth);
+  filter: blur(5px);
+  transform: translate(var(--dx), var(--dy)) scale(0.92);
+}
+.is-active .glyph {
+  opacity: 1;
+  color: inherit;
+  filter: blur(0);
+  transform: none;
+  transition:
+    opacity 0.8s ease,
+    filter 1.05s ease,
+    transform 1.2s cubic-bezier(0.2, 0.76, 0.24, 1),
+    color 1.5s ease;
+  transition-delay: calc(0.14s + var(--i) * 32ms);
+}
+.is-leaving .glyph {
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(var(--bx), var(--by)) scale(0.94);
+  transition:
+    opacity 0.9s ease,
+    filter 1s ease,
+    transform 1.15s cubic-bezier(0.45, 0, 0.8, 0.5);
+  transition-delay: calc(var(--i) * 12ms);
+}
+
+/* Opening scroll cue */
+.cue {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: min(calc(100svh - var(--nav, 64px) - 106px), 81svh);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  translate: -50% 0;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s;
+}
+.js .stage:not([data-state='title']) .cue {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s 0.6s;
+}
+.enter {
   display: inline-flex;
   align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid color-mix(in srgb, var(--paper) 34%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--ink) 76%, var(--black));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--black) 28%, transparent);
+  color: var(--paper);
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  white-space: nowrap;
 }
+.enter span {
+  animation: nudge 2.6s ease-in-out infinite;
+}
+@keyframes nudge {
+  50% {
+    transform: translateY(4px);
+  }
+}
+.hint {
+  display: none;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: var(--ink-on);
+  text-shadow:
+    0 1px 10px var(--glow),
+    0 0 2px var(--glow);
+}
+.js .hint {
+  display: block;
+}
+
+/* Record-player glass capsule (top-right, preserving Issue 001 accessible controls) */
 .reading-controls {
   position: fixed;
   z-index: 15;
   top: max(16px, calc(var(--player-nav-bottom, 68px) + 16px));
-  right: max(24px, env(safe-area-inset-right));
+  right: max(20px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 4px 10px;
-  border: 1px solid color-mix(in srgb, var(--paper) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper) 22%, transparent);
   border-radius: 28px;
-  background: color-mix(in srgb, var(--black) 68%, transparent);
+  background: color-mix(in srgb, var(--black) 70%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--black) 20%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--black) 24%, transparent);
   color: var(--paper);
 }
 .reading-controls[hidden],
@@ -432,7 +1264,7 @@ h1 strong {
 .control-button:hover,
 .control-button[aria-expanded='true'] {
   color: var(--white);
-  background: color-mix(in srgb, var(--paper) 8%, transparent);
+  background: color-mix(in srgb, var(--paper) 10%, transparent);
 }
 .control-button:disabled {
   opacity: 0.6;
@@ -446,64 +1278,41 @@ h1 strong {
   height: 32px;
   display: grid;
   place-items: center;
-  border: 2px dashed color-mix(in srgb, var(--paper) 50%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--paper) 54%, transparent);
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--paper-deep);
-  animation: record-turn 5s linear infinite;
-  animation-play-state: paused;
-  transition:
-    color 0.25s,
-    border-color 0.25s;
+  transition: border-color 0.25s ease;
 }
 .record-disc svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
+}
+.vinyl-button[aria-pressed='true'] {
+  color: var(--white);
 }
 .vinyl-button[aria-pressed='true'] .record-disc {
-  animation-play-state: running;
-  border-style: solid;
-  border-color: var(--bamboo);
-  color: var(--bamboo);
+  border-color: var(--ochre);
+  animation: spin 8s linear infinite;
 }
-.vinyl-button:hover .record-disc {
-  border-color: var(--paper);
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .volume-control {
-  width: 76px;
-  padding-right: 6px;
-  animation: volume-reveal 0.2s ease-out;
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 4px;
 }
 .volume {
   display: flex;
   align-items: center;
 }
 .volume input {
-  width: 100%;
-  min-width: 0;
+  width: 82px;
   height: 44px;
   margin: 0;
-  accent-color: var(--paper);
+  accent-color: var(--ochre);
   cursor: pointer;
-}
-.reading-controls :focus-visible {
-  outline-color: var(--paper);
-  outline-offset: 2px;
-}
-@keyframes record-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes volume-reveal {
-  from {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 .sound-status {
   position: absolute;
@@ -511,115 +1320,150 @@ h1 strong {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+  white-space: nowrap;
 }
-.motion-paused .rain,
-.motion-paused .lamp-halo {
-  animation-play-state: paused;
+
+/* Colophon on paper after the journey */
+.colophon {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 80px 24px 104px;
 }
-@keyframes rainfall {
-  from {
-    translate: 0 -96px;
-  }
-  to {
-    translate: -12px 96px;
-  }
+.colophon > p {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.14em;
 }
-@keyframes glow {
-  from {
-    opacity: 0.65;
-  }
-  to {
-    opacity: 1;
-  }
+.colophon > p span {
+  display: inline-block;
 }
-@media (max-width: 680px) {
-  .opening {
-    min-height: 760px;
-    min-height: max(720px, 90svh);
-    align-items: flex-start;
+.colophon > span {
+  display: block;
+  margin-top: 10px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+.colophon-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  margin-top: 28px;
+}
+.colophon-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  text-decoration: none;
+  color: var(--ochre);
+}
+.colophon-links a:hover {
+  text-decoration: underline;
+}
+
+/* Motion pause state */
+.motion-paused .stage *,
+.motion-paused .stage *::before {
+  animation-play-state: paused !important;
+}
+
+/* Mobile adaptation (down to 320px with zero horizontal overflow) */
+@media (max-width: 760px) {
+  .reading-controls {
+    right: max(12px, env(safe-area-inset-right));
+    padding: 2px 6px;
   }
-  .opening-copy {
-    padding: 108px 24px 80px;
+  .volume input {
+    width: 64px;
   }
-  .opening::after {
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--ink) 70%, transparent),
-      transparent 60%,
-      color-mix(in srgb, var(--ink) 30%, transparent)
-    );
-  }
-  .scene {
-    inset: 15% -40% -3% -33%;
-    opacity: 0.8;
-  }
-  .english-title {
-    margin-top: 28px;
-    font-size: 10px;
+  .title-group {
+    top: max(18svh, 148px);
+    right: 7vw;
+    gap: 10px;
   }
   h1 span {
-    font-size: 26px;
+    font-size: clamp(18px, 2.7svh, 24px);
   }
   h1 strong {
-    font-size: 104px;
+    font-size: clamp(46px, 7.6svh, 68px);
   }
-  .opening-note {
-    font-size: 12px;
-    margin-top: 20px;
+  .title-meta {
+    top: max(14svh, 88px);
+    left: 18px;
+    max-width: 195px;
   }
-  .byline {
-    margin-top: 20px;
+  .title-meta .issue-eyebrow {
+    white-space: nowrap;
   }
-  .enter {
-    margin-top: 20px;
+  .title-meta .title-en,
+  .title-note {
+    display: none;
   }
-  .scene-caption {
-    right: 20px;
-    bottom: 40px;
-    font-size: 9px;
+  .js #stanza-alley .inscription,
+  .js #stanza-lamp .inscription,
+  .js #stanza-scroll .inscription,
+  .js #stanza-coda .inscription {
+    top: max(15svh, 96px);
+    right: 8vw;
+    left: auto;
   }
-  .poem {
-    padding: 0 24px 130px;
+  .js .verse {
+    font-size: clamp(17px, 2.55svh, 22px);
+    line-height: 1.95;
   }
-  .poem-preface {
-    padding-block: 48px;
+  .js .coda-line {
+    font-size: clamp(22px, 3.6svh, 30px);
   }
-  .stanza {
-    grid-template-columns: 1fr;
-    padding: 12px 0 36px;
+  .hint {
+    font-size: 11px;
+    letter-spacing: 0.08em;
   }
-  .stanza-aside {
-    display: flex;
-    align-items: baseline;
-    gap: 14px;
-    margin-bottom: 25px;
-  }
-  .stanza-aside h2 {
-    margin: 0;
-  }
-  .verse {
-    font-size: 20px;
-    line-height: 2.6;
-  }
-  .interlude {
-    margin: 0 auto 35px;
-  }
-  .watermark {
-    top: 60px;
-  }
-  .reading-controls {
-    right: max(16px, env(safe-area-inset-right));
+  .colophon {
+    padding: 56px 20px 80px;
   }
 }
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .scene::after {
+    opacity: 0.14;
+  }
+}
+:root.dark .scene::after {
+  opacity: 0.14;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .rain,
+  .cloud-drift,
+  .reflect-glow,
+  .reflect-bars rect,
+  .wall-lilac,
+  .lantern-sway,
   .lamp-halo,
-  .record-disc,
-  .volume-control {
-    animation: none;
-    transition: none;
+  .walker-step,
+  .brush-tip-glow,
+  .smoke-strand,
+  .enter span,
+  .vinyl-button[aria-pressed='true'] .record-disc {
+    animation: none !important;
+  }
+  .js .scene > .layer:not(.layer-rain):not(.layer-scroll) {
+    scale: none;
+    will-change: auto;
+  }
+  .js .layer-rain,
+  .js .hint {
+    display: none;
+  }
+  .glyph {
+    transform: none !important;
+    filter: none !important;
+  }
+  .is-active .glyph,
+  .is-leaving .glyph {
+    transition: opacity 0.6s ease !important;
   }
 }

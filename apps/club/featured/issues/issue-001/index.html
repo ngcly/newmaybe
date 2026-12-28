@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" class="light">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,137 +11,588 @@
     <a class="skip" href="/featured/issue-001#poem">跳到诗文</a>
     <!-- club:nav -->
     <main>
-      <section class="opening" aria-labelledby="issue-title">
-        <div class="scene" aria-hidden="true">
-          <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
-            <defs>
-              <linearGradient id="mist" x2="0" y2="1">
-                <stop class="mist-start" />
-                <stop offset="1" class="mist-end" />
-              </linearGradient>
-              <radialGradient id="lamp">
-                <stop class="lamp-core" />
-                <stop offset="1" class="lamp-edge" />
-              </radialGradient>
-              <pattern id="bricks" width="80" height="40" patternUnits="userSpaceOnUse">
-                <path d="M0 0H80M0 40H80M40 0V20M0 20H80M0 20V40M80 20V40" />
-              </pattern>
-              <pattern id="tiles" width="55" height="26" patternUnits="userSpaceOnUse">
-                <path d="M0 26Q27-8 55 26" />
-              </pattern>
-            </defs>
-            <path
-              class="distant"
-              d="M0 280L210 215 260 290 440 370 610 330 780 250 1000 335V1000H0Z"
-            />
-            <path class="alley" d="M460 560H590L920 1000H70Z" />
-            <path class="wall left-wall" d="M0 240L370 375 460 560V1000H0Z" />
-            <path class="wall right-wall" d="M1000 170L680 350 590 560V1000H1000Z" />
-            <path
-              class="brickwork"
-              d="M0 260L370 390 440 560V1000H0ZM1000 200L690 365 610 570V1000H1000Z"
-            />
-            <path
-              class="roof"
-              d="M-40 216L325 345 405 337 460 408 365 397-25 263ZM1040 150L705 310 640 305 590 379 700 356 1040 206Z"
-            />
-            <path
-              class="roof-tiles"
-              d="M-40 216L325 345 405 337 460 408 365 397-25 263ZM1040 150L705 310 640 305 590 379 700 356 1040 206Z"
-            />
-            <g class="architecture">
-              <path d="M110 335V1000M310 416V1000M750 390V1000M920 280V1000" />
-              <path d="M145 470L275 505V770L145 755ZM775 475L895 430V785L775 800Z" />
+      <div class="journey">
+        <div class="stage" data-state="title">
+          <div class="scene" aria-hidden="true">
+            <!-- Layer 1: Twilight rainy sky & drifting clouds -->
+            <svg
+              class="layer layer-sky"
+              viewBox="0 0 1600 1000"
+              preserveAspectRatio="xMidYMid slice"
+            >
+              <defs>
+                <linearGradient id="sky-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop class="sky-0" offset="0" />
+                  <stop class="sky-1" offset="0.52" />
+                  <stop class="sky-2" offset="1" />
+                </linearGradient>
+                <linearGradient id="mist-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop class="mist-2" offset="0" />
+                  <stop class="mist-0" offset="0.48" />
+                  <stop class="mist-1" offset="0.76" />
+                  <stop class="mist-2" offset="1" />
+                </linearGradient>
+                <radialGradient id="lamp-glow" cx="0.5" cy="0.5" r="0.5">
+                  <stop class="glow-core" offset="0" />
+                  <stop class="glow-mid" offset="0.42" />
+                  <stop class="glow-edge" offset="1" />
+                </radialGradient>
+                <radialGradient id="window-glow" cx="0.5" cy="0.5" r="0.5">
+                  <stop class="win-core" offset="0" />
+                  <stop class="win-edge" offset="1" />
+                </radialGradient>
+                <linearGradient id="puddle-reflect" x1="0" y1="0" x2="0" y2="1">
+                  <stop class="ref-0" offset="0" />
+                  <stop class="ref-1" offset="0.48" />
+                  <stop class="ref-2" offset="1" />
+                </linearGradient>
+                <linearGradient id="umbrella-grad" x1="0.2" y1="0" x2="0.85" y2="1">
+                  <stop class="umb-light" offset="0" />
+                  <stop class="umb-mid" offset="0.55" />
+                  <stop class="umb-shade" offset="1" />
+                </linearGradient>
+                <pattern id="brick-pat" width="72" height="36" patternUnits="userSpaceOnUse">
+                  <path d="M0 0H72M0 18H72M0 36H72M36 0V18M0 18V36M72 18V36" />
+                </pattern>
+                <pattern id="tile-pat" width="44" height="22" patternUnits="userSpaceOnUse">
+                  <path d="M0 22Q22 2 44 22" />
+                </pattern>
+                <linearGradient id="arch-mist-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop class="arch-top" offset="0" />
+                  <stop class="arch-mid" offset="0.58" />
+                  <stop class="arch-bot" offset="1" />
+                </linearGradient>
+                <linearGradient id="stone-fade" x1="0" y1="0" x2="0" y2="1">
+                  <stop class="sf-0" offset="0" />
+                  <stop class="sf-1" offset="0.55" />
+                  <stop class="sf-2" offset="1" />
+                </linearGradient>
+                <filter id="soft-blur" x="-25%" y="-25%" width="150%" height="150%">
+                  <feGaussianBlur stdDeviation="14" />
+                </filter>
+                <filter id="mist-blur" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="28" />
+                </filter>
+              </defs>
+              <rect class="sky-fill" x="-40" y="-40" width="1680" height="1080" />
+              <!-- Soft ink-wash rain clouds (blurred atmospheric bands, never flat ovals) -->
+              <g class="cloud-drift" filter="url(#mist-blur)">
+                <path
+                  class="cloud"
+                  d="M-80 120C140 86 320 154 560 118C760 88 940 144 1180 112C1360 88 1500 132 1680 110V215C1460 190 1260 228 1020 202C780 176 580 224 340 198C160 178 40 210 -80 194Z"
+                />
+                <path
+                  class="cloud cloud-low"
+                  d="M-60 250C200 224 410 280 680 248C920 220 1120 272 1380 242C1500 228 1600 252 1680 244V340H-60Z"
+                />
+              </g>
+            </svg>
+
+            <!-- Layer 2: Distant Jiangnan hills, stepped horse-head gable walls & alley arch -->
+            <svg
+              class="layer layer-far"
+              viewBox="0 0 1600 1000"
+              preserveAspectRatio="xMidYMid slice"
+            >
               <path
-                d="M165 492V750M190 498V753M215 505V755M240 512V757M800 480V778M830 469V774M860 457V770"
+                class="hill-far"
+                d="M-40 370C140 330 290 365 460 398C620 428 770 392 940 360C1120 326 1320 356 1640 388V1000H-40Z"
               />
-            </g>
-            <g class="pavement">
               <path
-                d="M465 600H605M435 650H640M392 718H690M335 807H755M260 920H840M505 580L440 1000M550 580L655 1000"
+                class="hill-mid"
+                d="M-40 432C180 410 350 448 520 462C690 476 860 446 1050 428C1240 410 1440 438 1640 456V1000H-40Z"
               />
-              <ellipse cx="538" cy="873" rx="95" ry="6" />
-              <ellipse cx="600" cy="955" rx="144" ry="8" />
-            </g>
-            <path class="door" d="M477 495Q523 462 570 495V625H477Z" />
-            <g class="lantern">
-              <circle class="lamp-halo" cx="692" cy="470" r="150" />
-              <path class="lamp-arm" d="M751 385L690 406V437" />
-              <rect class="lamp-box" x="677" y="437" width="28" height="55" rx="8" />
-              <path class="lamp-ribs" d="M691 437V492M679 448H703M679 479H703" />
-              <path class="lamp-tassel" d="M691 492V519" />
-            </g>
-            <path class="reflection" d="M684 690L694 692 732 1000H642Z" />
-            <g class="traveller">
-              <path d="M494 743L483 820M510 743L523 820" />
-              <path class="coat" d="M490 676Q503 668 516 676L528 759H478Z" />
-              <circle cx="502" cy="659" r="12" />
+              <!-- Far stepped Jiangnan roofs (马头墙) behind the alley -->
               <path
-                class="umbrella"
-                d="M437 652Q503 565 569 652Q552 641 536 654Q519 641 503 654Q486 641 470 654Q452 641 437 652Z"
+                class="far-roofs"
+                d="M420 510V408H470V382H530V418H575V442H625V392H690V364H748V404H795V452H850V410H915V380H978V414H1038V394H1110V448H1170V540H420Z"
               />
-              <path d="M503 611V704Q503 715 513 705M503 595V611" />
-            </g>
-            <rect class="fog" width="1000" height="1000" />
-          </svg>
-          <div class="rain rain-far"></div>
-          <div class="rain rain-near"></div>
+              <path
+                class="far-eaves"
+                d="M412 408Q445 398 478 408M462 382Q500 370 538 382M618 392Q656 380 698 392M682 364Q719 352 756 364M908 380Q946 368 986 380"
+              />
+              <!-- Mist veil separating far skyline from the alley -->
+              <rect
+                class="far-mist"
+                x="-40"
+                y="340"
+                width="1680"
+                height="340"
+                filter="url(#mist-blur)"
+              />
+              <!-- Distant alley archway & layered vanishing mist -->
+              <g class="archway">
+                <path class="arch-wall" d="M676 472H924V665H676Z" />
+                <path class="arch-opening" d="M744 665V562A56 56 0 0 1 856 562V665Z" />
+                <path class="arch-inner-rim" d="M752 665V564A48 48 0 0 1 848 564V665" />
+                <!-- Distant tiny warm pinprick lantern deep beyond the arch -->
+                <circle
+                  class="deep-lantern-halo"
+                  cx="816"
+                  cy="592"
+                  r="22"
+                  filter="url(#soft-blur)"
+                />
+                <circle class="deep-lantern" cx="816" cy="592" r="2.6" />
+                <path class="arch-roof" d="M656 476Q800 444 944 476L930 494Q800 472 670 494Z" />
+                <ellipse
+                  class="arch-ground-mist"
+                  cx="800"
+                  cy="656"
+                  rx="135"
+                  ry="28"
+                  filter="url(#mist-blur)"
+                />
+              </g>
+              <!-- Faint ephemeral lilac silhouette in the deep mist (foreshadowing "那丁香般的姑娘") -->
+              <g class="phantom-lilac">
+                <ellipse class="phantom-mist" cx="800" cy="624" rx="46" ry="18" />
+                <path class="phantom-robe" d="M792 652L797 608Q800 603 803 608L809 652Z" />
+                <path class="phantom-umb" d="M776 604Q800 582 824 604Q800 600 776 604Z" />
+              </g>
+            </svg>
+
+            <!-- Layer 3: Midground alley walls, wet bluestones, lantern, lilac sprig & umbrella traveller -->
+            <svg
+              class="layer layer-alley"
+              viewBox="0 0 1600 1000"
+              preserveAspectRatio="xMidYMid slice"
+            >
+              <!-- Wet bluestone alley floor (青石路) -->
+              <path class="pavement-base" d="M678 648H922L1390 1020H210Z" />
+              <g class="pavement-stones">
+                <!-- Perspective longitudinal & transverse flagstone joints -->
+                <path d="M735 648L510 1020M782 648L720 1020M818 648L880 1020M865 648L1090 1020" />
+                <path
+                  d="M666 668H934M642 694H958M610 726H990M568 764H1032M514 810H1086M446 868H1154M362 938H1238"
+                />
+                <!-- Subtle sheen on wet flagstones -->
+                <polygon class="stone-sheen" points="782,694 854,694 888,764 762,764" />
+                <polygon class="stone-sheen" points="688,764 762,764 740,868 620,868" />
+                <polygon class="stone-sheen" points="888,810 1018,810 1084,938 914,938" />
+              </g>
+
+              <!-- Warm lantern reflection shimmering on wet bluestones -->
+              <g class="lantern-reflection">
+                <ellipse
+                  class="reflect-glow"
+                  cx="1018"
+                  cy="830"
+                  rx="132"
+                  ry="168"
+                  filter="url(#soft-blur)"
+                />
+                <path class="reflect-streak" d="M998 696H1046L1090 1020H948Z" />
+                <g class="reflect-bars">
+                  <rect x="974" y="728" width="90" height="4" rx="2" />
+                  <rect x="962" y="762" width="116" height="5" rx="2.5" />
+                  <rect x="948" y="806" width="142" height="6" rx="3" />
+                  <rect x="936" y="858" width="164" height="7" rx="3.5" />
+                  <rect x="920" y="922" width="194" height="8" rx="4" />
+                </g>
+              </g>
+
+              <!-- Left Jiangnan Courtyard Wall (灰砖墙 · 左侧) -->
+              <g class="wall-left-group">
+                <path class="wall-left" d="M-40 160L472 346L596 426L680 510V652L210 1020H-40Z" />
+                <path
+                  class="wall-left-brick"
+                  d="M-40 205L462 372L588 446L674 522V650L210 1020H-40Z"
+                />
+                <!-- Wet dark stone foundation -->
+                <path class="wall-plinth" d="M-40 870L680 612V652L210 1020H-40Z" />
+                <!-- Stepped horse-head wall cap (马头墙飞檐) -->
+                <path
+                  class="roof-cap"
+                  d="M-40 132L490 326L468 352L-40 170ZM460 320L616 414L594 434L448 346ZM592 406L696 502L678 518L582 426Z"
+                />
+                <path class="roof-tile-overlay" d="M-40 132L490 326L468 352L-40 170Z" />
+                <!-- Wooden pilasters & carved lattice window (雕花木窗) -->
+                <path class="wood-frame" d="M158 260V1020M430 370V848M568 446V740" />
+                <g class="left-window">
+                  <polygon class="win-recess" points="204,420 392,468 392,698 204,678" />
+                  <polygon class="win-glow-pane" points="214,432 382,476 382,684 214,666" />
+                  <path
+                    class="win-lattice"
+                    d="M204 420L392 468V698L204 678ZM252 432V683M300 445V688M346 457V693M204 504L392 544M204 592L392 620"
+                  />
+                </g>
+              </g>
+
+              <!-- Right Jiangnan Courtyard Wall (灰砖墙 · 右侧 · 街角灯火所在) -->
+              <g class="wall-right-group">
+                <path
+                  class="wall-right"
+                  d="M1640 120L1136 334L1012 418L920 508V652L1390 1020H1640Z"
+                />
+                <path
+                  class="wall-right-brick"
+                  d="M1640 170L1142 364L1018 440L926 520V650L1390 1020H1640Z"
+                />
+                <!-- Warm amber light cast from corner lantern onto right brick wall -->
+                <ellipse
+                  class="wall-lamp-wash"
+                  cx="1062"
+                  cy="542"
+                  rx="230"
+                  ry="250"
+                  filter="url(#soft-blur)"
+                />
+                <path class="wall-plinth" d="M1640 870L920 612V652L1390 1020H1640Z" />
+                <path
+                  class="roof-cap"
+                  d="M1640 94L1120 314L1142 340L1640 132ZM1146 308L996 406L1016 426L1158 334ZM1014 398L906 500L922 516L1024 418Z"
+                />
+                <path class="roof-tile-overlay" d="M1640 94L1120 314L1142 340L1640 132Z" />
+                <path class="wood-frame" d="M1440 230V1020M1170 360V848M1032 442V740" />
+                <!-- Right wooden lattice window -->
+                <g class="right-window">
+                  <polygon class="win-recess" points="1208,454 1394,398 1394,658 1208,684" />
+                  <polygon class="win-glow-pane" points="1218,464 1384,412 1384,644 1218,670" />
+                  <path
+                    class="win-lattice"
+                    d="M1208 454L1394 398V658L1208 684ZM1254 440V678M1302 426V671M1348 412V665M1208 532L1394 486M1208 610L1394 574"
+                  />
+                </g>
+
+                <!-- Wet lilac branch leaning over the right wall (雨中丁香枝) -->
+                <g class="wall-lilac">
+                  <path
+                    class="lilac-stem"
+                    d="M1146 330C1098 350 1054 366 1004 374C984 377 964 384 948 396M1054 366C1030 388 1012 406 994 416"
+                  />
+                  <g class="lilac-leaves">
+                    <path d="M1086 346Q1072 330 1058 342Q1072 356 1086 346Z" />
+                    <path d="M1038 370Q1022 354 1008 366Q1022 380 1038 370Z" />
+                    <path d="M1018 394Q1002 388 994 402Q1010 408 1018 394Z" />
+                  </g>
+                  <g class="lilac-blooms">
+                    <circle cx="964" cy="390" r="5" />
+                    <circle cx="954" cy="398" r="4.2" />
+                    <circle cx="972" cy="399" r="4.5" />
+                    <circle cx="962" cy="408" r="3.8" />
+                    <circle cx="984" cy="384" r="4.2" />
+                    <circle cx="994" cy="416" r="4.5" />
+                    <circle cx="984" cy="422" r="3.6" />
+                    <circle cx="1002" cy="424" r="3.8" />
+                  </g>
+                </g>
+              </g>
+
+              <!-- Street-Corner Oiled-Paper Lantern (街角灯火昏黄) -->
+              <g class="lantern-rig">
+                <path class="lantern-bracket" d="M1120 420L1026 446V468M1088 429L1052 460" />
+                <g class="lantern-sway">
+                  <circle class="lamp-halo" cx="1026" cy="512" r="210" />
+                  <circle class="lamp-halo-inner" cx="1026" cy="512" r="88" />
+                  <rect class="lantern-cap" x="1010" y="468" width="32" height="8" rx="3" />
+                  <path
+                    class="lantern-body"
+                    d="M1008 476C996 492 996 530 1008 548H1044C1056 530 1056 492 1044 476Z"
+                  />
+                  <ellipse class="lantern-core" cx="1026" cy="512" rx="14" ry="22" />
+                  <path
+                    class="lantern-ribs"
+                    d="M1016 476C1011 498 1011 526 1016 548M1026 476V548M1036 476C1041 498 1041 526 1036 548M1002 500H1050M1002 524H1050"
+                  />
+                  <rect class="lantern-cap" x="1012" y="548" width="28" height="7" rx="2.5" />
+                  <path
+                    class="lantern-tassel"
+                    d="M1026 555V594M1022 572L1020 592M1030 572L1032 592"
+                  />
+                </g>
+              </g>
+
+              <!-- Refined Jiangnan Traveller under an Oiled-Paper Umbrella (撑着油纸伞) -->
+              <g class="walker-track">
+                <g class="walker-step">
+                  <!-- Mirrored shadow/reflection on wet bluestones -->
+                  <ellipse class="walker-shadow" cx="0" cy="6" rx="44" ry="10" />
+                  <path class="walker-reflection" d="M-22 10L-34 78H34L20 10Z" />
+                  <!-- Flowing long robe (长衫) -->
+                  <path
+                    class="walker-robe"
+                    d="M-12 -118C-18 -96 -22 -52 -28 2C-10 8 10 8 28 2C22 -52 17 -96 11 -118Z"
+                  />
+                  <path
+                    class="walker-robe-fold"
+                    d="M-4 -106C-6 -64 -9 -24 -11 4M6 -98C9 -58 12 -24 14 3"
+                  />
+                  <!-- Sleeved arm holding umbrella handle -->
+                  <path class="walker-sleeve" d="M8 -110C22 -96 26 -82 18 -68L4 -76Z" />
+                  <!-- Head & collar -->
+                  <circle class="walker-head" cx="-1" cy="-136" r="13.5" />
+                  <path class="walker-collar" d="M-13 -120Q0 -114 13 -120" />
+                  <!-- Bamboo handle -->
+                  <path class="umb-handle" d="M10 -158V-72Q10 -62 18 -66" />
+                  <!-- Oiled-paper umbrella (竹骨油纸伞) -->
+                  <g class="umb-canopy-group">
+                    <path class="umb-underside" d="M-68 -144Q6 -130 82 -144Q6 -156 -68 -144Z" />
+                    <path
+                      class="umb-canopy"
+                      d="M-72 -146C-44 -194 4 -204 8 -204C12 -204 58 -192 86 -146Q68 -155 52 -144Q32 -154 8 -144Q-16 -154 -36 -144Q-54 -155 -72 -146Z"
+                    />
+                    <!-- Radiating bamboo ribs -->
+                    <path
+                      class="umb-ribs"
+                      d="M8 -204C-16 -184 -42 -166 -54 -148M8 -204C-8 -182 -20 -164 -26 -146M8 -204V-144M8 -204C22 -182 34 -164 42 -146M8 -204C32 -184 56 -166 68 -148"
+                    />
+                    <!-- Top bamboo finial -->
+                    <path class="umb-finial" d="M8 -216V-202" />
+                  </g>
+                </g>
+              </g>
+            </svg>
+
+            <!-- Layer 4: Delicate foreground Jiangnan upturned tiled eaves (黛瓦飞檐) -->
+            <svg
+              class="layer layer-eaves"
+              viewBox="0 0 1600 1000"
+              preserveAspectRatio="xMidYMid slice"
+            >
+              <path
+                class="fg-eave"
+                d="M-60 -40H390C312 18 206 58 64 84L-60 102ZM1660 -40H1210C1288 18 1394 58 1536 84L1660 102Z"
+              />
+              <path
+                class="fg-eave-rim"
+                d="M390 -40C312 18 206 58 64 84L-60 102M1210 -40C1288 18 1394 58 1536 84L1660 102"
+              />
+            </svg>
+
+            <!-- Layer 5: Unfurling aged book scroll, lilac sprig, vermilion brush & incense wisp (Acts: scroll & coda) -->
+            <div class="layer layer-scroll">
+              <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                  <linearGradient id="scroll-paper" x1="0" y1="0" x2="1" y2="1">
+                    <stop class="paper-0" offset="0" />
+                    <stop class="paper-1" offset="0.52" />
+                    <stop class="paper-2" offset="1" />
+                  </linearGradient>
+                  <radialGradient id="candle-wash" cx="0.32" cy="0.38" r="0.68">
+                    <stop class="candle-0" offset="0" />
+                    <stop class="candle-1" offset="0.6" />
+                    <stop class="candle-2" offset="1" />
+                  </radialGradient>
+                </defs>
+                <!-- Warm candlelit desk backdrop -->
+                <rect class="desk-fill" x="-40" y="-40" width="1680" height="1080" />
+                <rect class="desk-candle" x="-40" y="-40" width="1680" height="1080" />
+
+                <!-- Unfurling thread-bound aged scroll (旧书卷) -->
+                <g class="book-sheet">
+                  <rect class="sheet-shadow" x="232" y="106" width="1148" height="804" rx="4" />
+                  <rect class="sheet-body" x="220" y="92" width="1148" height="804" rx="3" />
+                  <!-- Subtle water/age stains on yellowed paper -->
+                  <ellipse
+                    class="paper-stain"
+                    cx="440"
+                    cy="730"
+                    rx="185"
+                    ry="92"
+                    filter="url(#mist-blur)"
+                  />
+                  <ellipse
+                    class="paper-stain"
+                    cx="1180"
+                    cy="220"
+                    rx="140"
+                    ry="78"
+                    filter="url(#mist-blur)"
+                  />
+                  <!-- Traditional ruled frame (乌丝栏) & vertical page columns -->
+                  <rect class="sheet-frame-outer" x="268" y="138" width="1018" height="712" />
+                  <rect class="sheet-frame-inner" x="278" y="148" width="998" height="692" />
+                  <path
+                    class="sheet-columns"
+                    d="M362 148V840M446 148V840M530 148V840M614 148V840M698 148V840M782 148V840M866 148V840M950 148V840M1034 148V840M1118 148V840M1202 148V840"
+                  />
+                  <!-- Center fish-tail fold mark (鱼尾) -->
+                  <path class="sheet-fishtail" d="M768 182H796V208L782 196L768 208Z" />
+                  <!-- Thread-binding stitches along the right spine (线装装订线) -->
+                  <g class="binding-stitch">
+                    <path d="M1324 92V896" />
+                    <path d="M1324 226H1368M1324 394H1368M1324 584H1368M1324 756H1368" />
+                    <circle cx="1324" cy="226" r="3" />
+                    <circle cx="1324" cy="394" r="3" />
+                    <circle cx="1324" cy="584" r="3" />
+                    <circle cx="1324" cy="756" r="3" />
+                  </g>
+
+                  <!-- Pressed faded lilac sprig resting on the lower-left page (丁香书签影) -->
+                  <g class="pressed-lilac">
+                    <path
+                      class="pressed-stem"
+                      d="M320 796C364 748 408 712 470 676M376 742C398 738 424 734 446 724M398 720C400 698 408 678 422 664"
+                    />
+                    <path
+                      class="pressed-leaf"
+                      d="M354 760Q336 734 366 728Q376 748 354 760ZM386 746Q408 756 394 778Q374 768 386 746Z"
+                    />
+                    <g class="pressed-petals">
+                      <circle cx="470" cy="676" r="6" />
+                      <circle cx="458" cy="668" r="5" />
+                      <circle cx="480" cy="666" r="4.8" />
+                      <circle cx="468" cy="656" r="4.5" />
+                      <circle cx="446" cy="724" r="5.2" />
+                      <circle cx="456" cy="716" r="4.2" />
+                      <circle cx="422" cy="664" r="5" />
+                      <circle cx="432" cy="656" r="4" />
+                    </g>
+                  </g>
+                </g>
+
+                <!-- Diagonal rainy window-lattice shadow cast softly across the book -->
+                <g class="window-shadow">
+                  <path
+                    d="M-40 180L720 40M-40 420L1060 220M-40 660L1400 400M180 -40L480 1040M520 -40L820 1040"
+                  />
+                </g>
+
+                <!-- Vermilion calligraphy brush resting on a stone brush-rest (案上朱笔深藏) -->
+                <g class="vermilion-brush">
+                  <!-- Inkstone & brush rest silhouette -->
+                  <path
+                    class="brush-rest"
+                    d="M306 876Q328 840 348 866Q372 824 398 864Q418 842 442 876Z"
+                  />
+                  <!-- Brush shadow -->
+                  <line class="brush-shadow" x1="252" y1="868" x2="618" y2="796" />
+                  <!-- Lacquered wooden shaft -->
+                  <path
+                    class="brush-shaft"
+                    d="M258 846L534 786C540 785 544 794 538 796L262 858C256 859 253 847 258 846Z"
+                  />
+                  <!-- Brass/ivory ferrule -->
+                  <path class="brush-ferrule" d="M524 788L548 782L551 794L527 799Z" />
+                  <!-- Cinnabar-dipped brush tip (朱笔笔锋) -->
+                  <path
+                    class="brush-tip"
+                    d="M548 782C568 776 588 777 604 774C592 787 572 794 551 794Z"
+                  />
+                  <circle
+                    class="brush-tip-glow"
+                    cx="586"
+                    cy="780"
+                    r="34"
+                    filter="url(#soft-blur)"
+                  />
+                </g>
+
+                <!-- Fading incense wisp rising softly (再无红袖添新香) -->
+                <g class="incense-smoke">
+                  <path
+                    class="smoke-strand smoke-a"
+                    d="M352 742C332 674 388 614 358 536C328 458 394 388 362 296C344 244 374 196 364 148"
+                  />
+                  <path
+                    class="smoke-strand smoke-b"
+                    d="M360 738C386 672 340 604 374 522C402 454 342 384 376 306"
+                  />
+                </g>
+              </svg>
+            </div>
+
+            <!-- Layer 6: Interactive Canvas (multi-depth rain streaks, puddle ripples, lilac petals, candle dust) -->
+            <canvas class="layer layer-rain"></canvas>
+          </div>
+
+          <!-- Poem plates: verbatim original poem inscribed across the 5 acts -->
+          <article id="poem" class="poem" aria-label="记忆里的雨巷全文">
+            <header class="plate plate-title" data-scene="title">
+              <div class="title-group">
+                <h1 id="issue-title"><span>记忆里的</span><strong>雨巷</strong></h1>
+                <span class="seal title-seal" aria-hidden="true">雨</span>
+              </div>
+              <div class="title-meta">
+                <p class="title-note">有些路，只在记忆里下雨。</p>
+                <p class="issue-eyebrow">一期一文 · No. 001 · 诗歌</p>
+                <p class="byline">文 / newmaybe <span>· 原作于 2025.10.10</span></p>
+                <p class="title-en" aria-hidden="true">An Alley of Remembered Rain</p>
+              </div>
+            </header>
+
+            <section
+              id="stanza-alley"
+              class="plate stanza"
+              data-scene="alley"
+              aria-labelledby="label-alley"
+            >
+              <div class="inscription">
+                <h2 id="label-alley" class="seal">巷口</h2>
+                <p class="verse">我还撑着油纸伞，<br />走在没有你的雨巷，<br />独自忧伤，彷徨。</p>
+              </div>
+            </section>
+
+            <section
+              id="stanza-lamp"
+              class="plate stanza"
+              data-scene="lamp"
+              aria-labelledby="label-lamp"
+            >
+              <div class="inscription">
+                <h2 id="label-lamp" class="seal">灯火</h2>
+                <p class="verse">青石路，灰砖墙，<br />街角灯火昏黄，<br />凄风阵阵，雨微凉。</p>
+              </div>
+            </section>
+
+            <section
+              id="stanza-scroll"
+              class="plate stanza"
+              data-scene="scroll"
+              aria-labelledby="label-scroll"
+            >
+              <div class="inscription">
+                <h2 id="label-scroll" class="seal">书页</h2>
+                <p class="verse">
+                  翻开旧书卷，<br />斑驳字迹，<br />依稀记得过往，<br />那丁香般的姑娘，<br />未完成的篇章。
+                </p>
+              </div>
+            </section>
+
+            <section
+              id="stanza-coda"
+              class="plate coda"
+              data-scene="coda"
+              aria-labelledby="label-coda"
+            >
+              <div class="inscription">
+                <h2 id="label-coda" class="seal">余韵</h2>
+                <p class="verse">墨痕淡，纸泛黄，<br />案上朱笔深藏，</p>
+                <p class="verse coda-line">再无红袖添新香。</p>
+              </div>
+            </section>
+          </article>
+
+          <div class="cue">
+            <a class="enter" href="/featured/issue-001#stanza-alley"
+              >循着雨声，往里走 <span aria-hidden="true">↓</span></a
+            >
+            <p class="hint">轻触雨面起涟漪，拂过画面风微斜。</p>
+          </div>
         </div>
-        <div class="opening-copy">
-          <p class="issue-eyebrow"><span>一期一文</span><span>NO. 001 / 诗歌</span></p>
-          <p class="english-title" aria-hidden="true">AN ALLEY<br />OF REMEMBERED RAIN</p>
-          <h1 id="issue-title"><span>记忆里的</span><strong>雨巷</strong></h1>
-          <p class="opening-note">有些路，只在记忆里下雨。</p>
-          <p class="byline">文 / newmaybe <span>原作于 2025.10.10</span></p>
-          <a class="enter" href="/featured/issue-001#poem"
-            >循着雨声，往里走 <span aria-hidden="true">↓</span></a
-          >
+        <div class="track" aria-hidden="true"></div>
+      </div>
+
+      <footer class="colophon">
+        <p>雨会停，<span>文字会留下。</span></p>
+        <span>第一期 · 记忆里的雨巷</span>
+        <div class="colophon-links">
+          <a href="https://newmaybe.com/writing/rainy_alley_remembered/">读主站原文 ↗</a
+          ><a href="https://newmaybe.com/writing/mourning_in_the_qingming_rain/"
+            >延伸阅读《清明雨悼》 ↗</a
+          ><a href="/featured/issue-002">下一期 · 那年，那人，那条路</a
+          ><a href="/featured/archive">往期目录 →</a>
         </div>
-        <span class="scene-caption" aria-hidden="true">青石 · 灯火 · 未完成的篇章</span>
-      </section>
-      <article id="poem" class="poem" aria-label="记忆里的雨巷全文">
-        <header class="poem-preface">
-          <span class="small-seal" aria-hidden="true">雨</span>
-          <p>把世界的声音调轻一点，<br />把这一页，读慢一点。</p>
-        </header>
-        <section class="stanza" aria-labelledby="stanza-one">
-          <div class="stanza-aside">
-            <span>01</span>
-            <h2 id="stanza-one">巷口</h2>
-            <p>THE ALLEY</p>
-          </div>
-          <p class="verse">
-            我还撑着油纸伞，<br />走在没有你的雨巷，<br />独自忧伤，彷徨。<br />青石路，灰砖墙，<br />街角灯火昏黄，<br />凄风阵阵，雨微凉。
-          </p>
-          <span class="watermark" aria-hidden="true">巷</span>
-        </section>
-        <div class="interlude" aria-hidden="true"><span></span><i></i><span></span></div>
-        <section class="stanza" aria-labelledby="stanza-two">
-          <div class="stanza-aside">
-            <span>02</span>
-            <h2 id="stanza-two">书页</h2>
-            <p>THE MEMORY</p>
-          </div>
-          <p class="verse">
-            翻开旧书卷，<br />斑驳字迹，<br />依稀记得过往，<br />那丁香般的姑娘，<br />未完成的篇章。<br />墨痕淡，纸泛黄，<br />案上朱笔深藏，<br />再无红袖添新香。
-          </p>
-          <span class="watermark" aria-hidden="true">忆</span>
-        </section>
-        <footer class="colophon">
-          <p>雨会停，文字会留下。</p>
-          <span>第一期 · 记忆里的雨巷</span>
-          <div>
-            <a href="https://newmaybe.com/writing/rainy_alley_remembered/">读主站原文 ↗</a
-            ><a href="/featured/archive">收藏在往期里 →</a>
-          </div>
-        </footer>
-      </article>
+      </footer>
     </main>
+
+    <!-- Preserves the record-player capsule & accessible contracts -->
     <div class="reading-controls" role="region" aria-label="雨巷播放器" hidden>
       <div id="player-panel" class="volume-control" hidden>
         <label class="volume"
           ><span class="sound-status">音量</span
-          ><input id="volume" type="range" min="0" max="100" value="30"
+          ><input id="volume" type="range" min="0" max="100" value="40"
         /></label>
       </div>
       <button
