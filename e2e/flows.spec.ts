@@ -12,7 +12,7 @@ test('article navigation, theme persistence, real Pagefind search and mobile men
   const theme = await page
     .locator('html')
     .evaluate((el) => (el.classList.contains('dark') ? 'dark' : 'light'));
-  await page.locator('main a[href^="/writing/"]').first().click();
+  await page.locator('main a[href^="/writing/"]:not([href="/writing/"])').first().click();
   await expect(page).toHaveURL(/\/writing\/[^/]+\/?$/);
   await expect(page.locator('article').first()).toBeVisible();
   await page.reload();
