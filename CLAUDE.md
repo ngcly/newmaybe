@@ -17,6 +17,7 @@ Keep this file concise and factual (enforced by `npm run check:arch`). Put app-s
 | `apps/club` | `club.newmaybe.com` — React 19, Tailwind v4, Worker + D1 + Featured Editions | `apps/club/CLAUDE.md` |
 | `packages/` | `@newmaybe/content`, `@newmaybe/design-tokens`, `@newmaybe/shared-styles`, `@newmaybe/ai-client`, `@newmaybe/ui` | `packages/CLAUDE.md` |
 | `scripts/` | Dev runner, content CLI, token/font/featured builders, budget & arch guards | — |
+| `docs/` | Live system architecture blueprint (`docs/architecture.md`) & visual poster (`docs/architecture.html`) | `docs/architecture.md` |
 | `DEPLOY.md` | Cloudflare Workers, D1 migrations, secrets, and font-version deploy order | `DEPLOY.md` |
 | `.agents/notes/` | Causal decision notes (`implemented/`, `archived/`) — no `INDEX.md` | `.agents/notes/README.md` |
 
@@ -42,9 +43,9 @@ Run only the checks covering what you changed; leave full 7-app matrix & browser
 | Single app `apps/<name>` | `npm run typecheck -w apps/<name> && npm run build:<name> && npm run budget -- <name>` + targeted `vitest` / `playwright` |
 | Content in `packages/content` | `npm run audit && npm run build:main` |
 
-## Sub-app Quick Notes (`graph`, `ai`, `lab`, `studio`)
+## Sub-app Ports & Notes (`graph`, `ai`, `lab`, `studio`)
 
-- **`apps/graph`** (`:4322`): Astro 7 SSG reading shared collections at build time; View Transitions enabled.
-- **`apps/ai`** (`:4324`): Fetches `all-content.json` from `main` for keyword-ranked RAG; free tier uses Workers AI, BYO keys stay in `localStorage` and call providers directly.
-- **`apps/lab`** (`:4325`): Five standalone Astro Canvas/Web Audio experiments (`audio-zen`, `floating-verse`, `ink-flow`, `zen-writer`, index).
-- **`apps/studio`** (`:4326`): React 19 + Tailwind v4 creative workshop (poster canvas, fragment/excerpt card exporter, CJK/EN formatter, inspiration engine, asset gallery).
+- **`apps/graph`** (`:4322`): Astro 7 + D3 force graph; View Transitions enabled.
+- **`apps/ai`** (`:4324`): Fetches `all-content.json` for RAG; Workers AI free tier + direct BYO keys (`localStorage`).
+- **`apps/lab`** (`:4325`): Standalone Canvas/Web Audio experiments (`audio-zen`, `floating-verse`, `ink-flow`, `zen-writer`).
+- **`apps/studio`** (`:4326`): React 19 + Tailwind v4 workshop (posters, cards, CJK/EN formatter, prompts, assets).

@@ -38,7 +38,11 @@ export function readWorkspaces(): Workspace[] {
 export function affectedApps(files: string[], workspaces: Workspace[]): string[] {
   const apps = workspaces.filter((w) => w.dir.startsWith('apps/'));
   const global = files.some(
-    (file) => !file.startsWith('apps/') && !file.startsWith('packages/') && !file.endsWith('.md'),
+    (file) =>
+      !file.startsWith('apps/') &&
+      !file.startsWith('packages/') &&
+      !file.startsWith('docs/') &&
+      !file.endsWith('.md'),
   );
   if (global) return apps.map((w) => w.dir.slice(5)).sort();
   const changed = new Set(

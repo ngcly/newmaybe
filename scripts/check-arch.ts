@@ -66,6 +66,7 @@ const DOC_BUDGETS: Record<string, { maxLines: number; maxChars: number }> = {
   'apps/club/CLAUDE.md': { maxLines: 140, maxChars: 5500 },
   'apps/study/CLAUDE.md': { maxLines: 140, maxChars: 5500 },
   'packages/CLAUDE.md': { maxLines: 140, maxChars: 5500 },
+  'docs/architecture.md': { maxLines: 140, maxChars: 5500 },
 };
 
 // Existing patch-named E2E specs; all legacy specs have been consolidated into domain files.
@@ -428,7 +429,7 @@ export function checkDocsAndNotes(
     }
 
     // Verify backticked repo-relative paths exist on disk (skip patterns with placeholders/globs)
-    const pathRe = /`((?:apps|packages|scripts|e2e|\.agents)\/[A-Za-z0-9_./-]+)`/g;
+    const pathRe = /`((?:apps|packages|scripts|e2e|docs|\.agents)\/[A-Za-z0-9_./-]+)`/g;
     for (const match of content.matchAll(pathRe)) {
       const candidate = match[1].replace(/\/$/, '');
       if (/[*<>[\]:{}]/.test(candidate)) continue;
@@ -484,6 +485,28 @@ export function checkDocsAndNotes(
   }
 
   return { issues, notesCount, anchorsCount };
+}
+
+function checkArchitectureDocSync(
+  root: string,
+  workspaces: ReturnType<typeof readWorkspaces>,
+): ArchIssue[] {
+  const docPath = 'docs/architecture.md';
+  const absPath = join(root, docPath);
+  if (!existsSync(absPath)) return [];
+  const content = readFileSync(absPath, 'utf8');
+  const issues: ArchIssue[] = [];
+  for (const w of workspaces) {
+    const token = w.dir.startsWith('apps/') ? w.dir : w.name;
+    if (!content.includes(token)) {
+      issues.push({
+        rule: 'architecture-doc-sync',
+        file: docPath,
+        message: `Workspace "${token}" is missing from ${docPath}; update the architecture map to prevent drift.`,
+      });
+    }
+  }
+  return issues;
 }
 
 function checkEdgeHeaders(root: string, appDirs: string[]): ArchIssue[] {
@@ -574,6 +597,7 @@ function runArchCheck(root: string): ArchCheckResult {
   const style = checkStyleRatchet(root, appSrcFiles);
   const fileSizes = checkFileSizeBudgets(root, [...appSrcFiles, ...packageSrcFiles]);
   const docs = checkDocsAndNotes(root, [...appSrcFiles, ...packageSrcFiles, ...allScriptFiles]);
+  const archDocSync = checkArchitectureDocSync(root, workspaces);
   const headersIssues = checkEdgeHeaders(root, appDirs);
   const tests = checkTestHygiene(root);
 
@@ -583,6 +607,7 @@ function runArchCheck(root: string): ArchCheckResult {
       ...style.issues,
       ...fileSizes.issues,
       ...docs.issues,
+      ...archDocSync,
       ...headersIssues,
       ...tests.issues,
     ],

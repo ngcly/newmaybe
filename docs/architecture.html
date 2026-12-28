@@ -1,0 +1,2362 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>newmaybe 多子域系统架构图</title>
+    <style>
+      :root {
+        --bg-page: #f5f5f4;
+        --bg-poster: #ffffff;
+        --bg-subtle: #f8fafc;
+        --bg-panel: #f7f9fc;
+        --ink: #1e293b;
+        --ink-soft: #475569;
+        --ink-faint: #64748b;
+        --border: #d5dde7;
+        --border-soft: #e2e8f0;
+        --border-dash: #94a3b8;
+        --shadow: 0 12px 36px rgba(15, 23, 42, 0.06);
+
+        /* Domain pastel palettes matching the original architectural poster */
+        --blue: #2563eb;
+        --blue-bg: #eff6ff;
+        --blue-bd: #93c5fd;
+        --green: #16a34a;
+        --green-bg: #f0fdf4;
+        --green-bd: #86efac;
+        --purple: #7c3aed;
+        --purple-bg: #f5f3ff;
+        --purple-bd: #c4b5fd;
+        --orange: #d97706;
+        --orange-bg: #fffbeb;
+        --orange-bd: #fcd34d;
+        --rose: #c53d31;
+        --rose-bg: #fef2f2;
+        --rose-bd: #fca5a5;
+        --teal: #0d9488;
+        --teal-bg: #f0fdfa;
+        --teal-bd: #5eead4;
+        --sky: #0284c7;
+        --sky-bg: #f0f9ff;
+        --sky-bd: #7dd3fc;
+
+        --sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC',
+          sans-serif;
+        --mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, monospace;
+      }
+
+      :root.dark {
+        --bg-page: #111317;
+        --bg-poster: #181b20;
+        --bg-subtle: #1e2229;
+        --bg-panel: #1f242c;
+        --ink: #eef2f6;
+        --ink-soft: #b8c2cf;
+        --ink-faint: #8895a7;
+        --border: #323a46;
+        --border-soft: #2a313c;
+        --border-dash: #566376;
+        --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+
+        --blue: #60a5fa;
+        --blue-bg: rgba(59, 130, 246, 0.12);
+        --blue-bd: rgba(96, 165, 250, 0.4);
+        --green: #4ade80;
+        --green-bg: rgba(34, 197, 94, 0.12);
+        --green-bd: rgba(74, 222, 128, 0.4);
+        --purple: #a78bfa;
+        --purple-bg: rgba(139, 92, 246, 0.13);
+        --purple-bd: rgba(167, 139, 250, 0.4);
+        --orange: #fbbf24;
+        --orange-bg: rgba(245, 158, 11, 0.12);
+        --orange-bd: rgba(251, 191, 36, 0.4);
+        --rose: #f87171;
+        --rose-bg: rgba(239, 68, 68, 0.12);
+        --rose-bd: rgba(248, 113, 113, 0.4);
+        --teal: #2dd4bf;
+        --teal-bg: rgba(20, 184, 166, 0.12);
+        --teal-bd: rgba(45, 212, 191, 0.4);
+        --sky: #38bdf8;
+        --sky-bg: rgba(14, 165, 233, 0.12);
+        --sky-bd: rgba(56, 189, 248, 0.4);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: var(--bg-page);
+        color: var(--ink);
+        font-family: var(--sans);
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+        padding: 18px;
+      }
+
+      body.hide-future .is-future {
+        display: none !important;
+      }
+
+      /* Floating utility bar outside poster (hidden in print/export) */
+      .toolbar {
+        max-width: 1580px;
+        margin: 0 auto 12px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+
+      .toolbar-legend {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        margin-right: auto;
+        padding: 4px 10px;
+        background: var(--bg-poster);
+        border: 1px solid var(--border-soft);
+        border-radius: 6px;
+      }
+
+      .legend-dot {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .swatch {
+        width: 16px;
+        height: 9px;
+        border-radius: 2px;
+        display: inline-block;
+      }
+
+      .swatch-solid {
+        border: 1.5px solid var(--blue);
+        background: var(--blue-bg);
+      }
+
+      .swatch-dashed {
+        border: 1.5px dashed var(--border-dash);
+        background: transparent;
+      }
+
+      .btn {
+        font: inherit;
+        font-size: 12px;
+        padding: 5px 11px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg-poster);
+        color: var(--ink);
+        cursor: pointer;
+        transition:
+          border-color 0.15s ease,
+          background 0.15s ease;
+      }
+
+      .btn:hover {
+        border-color: var(--blue);
+        background: var(--bg-subtle);
+      }
+
+      .btn[aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--bg-poster);
+        border-color: var(--ink);
+      }
+
+      /* ── Poster Sheet (16:10 editorial architecture canvas) ── */
+      .poster {
+        max-width: 1580px;
+        margin: 0 auto;
+        background: var(--bg-poster);
+        border: 1px solid var(--border-soft);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 24px 28px 20px;
+      }
+
+      /* Top Title Row */
+      .poster-header {
+        display: grid;
+        grid-template-columns: 205px minmax(0, 1fr);
+        align-items: end;
+        gap: 20px;
+        margin-bottom: 10px;
+      }
+
+      .brand-title h1 {
+        font-size: 27px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        line-height: 1.15;
+        white-space: nowrap;
+      }
+
+      .brand-title p {
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-top: 4px;
+        letter-spacing: 0.03em;
+      }
+
+      .domain-banner-title {
+        text-align: center;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--ink);
+        letter-spacing: 0.02em;
+        padding-bottom: 2px;
+      }
+
+      /* ── Upper Half: Airy Left Principles + Right Domain/Content Stack ── */
+      .upper-layout {
+        display: grid;
+        grid-template-columns: 196px minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      /* Left Rail: Floating Design Principles (no heavy card border, matching original) */
+      .principles-rail {
+        padding: 18px 4px 8px;
+      }
+
+      .principles-rail h2 {
+        font-size: 15px;
+        font-weight: 700;
+        text-align: center;
+        margin-bottom: 18px;
+        color: var(--ink);
+      }
+
+      .principle-list {
+        display: flex;
+        flex-direction: column;
+        gap: 17px;
+      }
+
+      .principle {
+        display: grid;
+        grid-template-columns: 26px 1fr;
+        gap: 9px;
+        align-items: start;
+      }
+
+      .p-icon {
+        width: 24px;
+        height: 24px;
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 1px;
+      }
+
+      .p-icon svg {
+        width: 20px;
+        height: 20px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .principle h3 {
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+
+      .principle p {
+        font-size: 11px;
+        color: var(--ink-soft);
+        line-height: 1.45;
+      }
+
+      /* Right Architectural Stack */
+      .arch-stack {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      /* 1. Domain System Box (single horizontal row like original!) */
+      .domain-frame {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg-subtle);
+        padding: 12px;
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr)) 152px;
+        gap: 9px;
+      }
+
+      body.hide-future .domain-frame {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+
+      .domain-col {
+        background: var(--bg-poster);
+        border: 1.25px solid var(--c-bd, var(--border));
+        border-radius: 8px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .domain-col-head {
+        background: var(--c-bg, var(--bg-subtle));
+        padding: 8px 8px 7px;
+        text-align: center;
+        border-bottom: 1px solid var(--c-bd, var(--border-soft));
+      }
+
+      .domain-col-host {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: var(--c-ink, var(--ink));
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+
+      .domain-col-layer {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--ink);
+        margin-top: 2px;
+      }
+
+      .domain-col-sub {
+        font-size: 9.5px;
+        color: var(--ink-faint);
+        margin-top: 1px;
+      }
+
+      .domain-col-body {
+        padding: 8px 9px;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        gap: 8px;
+      }
+
+      .domain-bullets {
+        list-style: none;
+        font-size: 10.5px;
+        color: var(--ink-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .domain-bullets li::before {
+        content: '• ';
+        color: var(--c-ink, var(--ink-faint));
+        font-weight: 700;
+      }
+
+      .domain-pills {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        margin-top: auto;
+        padding-top: 4px;
+      }
+
+      .pill {
+        font-size: 9.5px;
+        padding: 1.5px 5.5px;
+        border-radius: 4px;
+        border: 1px solid var(--c-bd, var(--border));
+        background: var(--c-bg, var(--bg-subtle));
+        color: var(--c-ink, var(--ink-soft));
+        font-weight: 600;
+      }
+
+      /* Future extension dashed card on far right */
+      .domain-future {
+        border: 1.25px dashed var(--border-dash);
+        border-radius: 8px;
+        background: var(--bg-poster);
+        padding: 10px 9px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 8px;
+      }
+
+      .domain-future-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--ink-soft);
+        margin-top: 2px;
+      }
+
+      .domain-future ul {
+        list-style: none;
+        font-size: 10px;
+        font-family: var(--mono);
+        color: var(--ink-faint);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 6px;
+        width: 100%;
+      }
+
+      .domain-future li {
+        white-space: nowrap;
+      }
+
+      .domain-future li::before {
+        content: '• ';
+      }
+
+      .future-pill {
+        margin-top: auto;
+        font-size: 9.5px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        border: 1px dashed var(--border-dash);
+        color: var(--ink-faint);
+      }
+
+      /* Theme classes for the 7 domain columns */
+      .t-blue {
+        --c-ink: var(--blue);
+        --c-bg: var(--blue-bg);
+        --c-bd: var(--blue-bd);
+      }
+      .t-green {
+        --c-ink: var(--green);
+        --c-bg: var(--green-bg);
+        --c-bd: var(--green-bd);
+      }
+      .t-purple {
+        --c-ink: var(--purple);
+        --c-bg: var(--purple-bg);
+        --c-bd: var(--purple-bd);
+      }
+      .t-orange {
+        --c-ink: var(--orange);
+        --c-bg: var(--orange-bg);
+        --c-bd: var(--orange-bd);
+      }
+      .t-sky {
+        --c-ink: var(--sky);
+        --c-bg: var(--sky-bg);
+        --c-bd: var(--sky-bd);
+      }
+      .t-teal {
+        --c-ink: var(--teal);
+        --c-bg: var(--teal-bg);
+        --c-bd: var(--teal-bd);
+      }
+      .t-rose {
+        --c-ink: var(--rose);
+        --c-bg: var(--rose-bg);
+        --c-bd: var(--rose-bd);
+      }
+
+      /* Vertical Connector Band between Domains & Content Layer */
+      .vertical-connectors {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr)) 152px;
+        gap: 9px;
+        padding: 0 12px;
+        height: 26px;
+        align-items: center;
+      }
+
+      body.hide-future .vertical-connectors {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+
+      .v-arrow {
+        display: flex;
+        justify-content: center;
+        height: 26px;
+      }
+
+      .v-arrow svg {
+        width: 14px;
+        height: 26px;
+      }
+
+      /* 2. Middle Layer: Content Core + Shared Services */
+      .core-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 268px;
+        gap: 14px;
+        align-items: stretch;
+      }
+
+      .content-core {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg-panel);
+        padding: 13px 14px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .content-core-main {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr) 156px;
+        gap: 12px;
+        align-items: stretch;
+      }
+
+      .repo-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 4px 6px;
+        border-right: 1px solid var(--border-soft);
+      }
+
+      .repo-box svg {
+        width: 34px;
+        height: 34px;
+        stroke: var(--ink);
+        fill: none;
+        stroke-width: 1.5;
+        margin-bottom: 6px;
+      }
+
+      .repo-box h3 {
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+
+      .repo-box .repo-sub {
+        font-size: 10.5px;
+        color: var(--ink-faint);
+        margin-bottom: 8px;
+      }
+
+      .repo-box ul {
+        list-style: none;
+        text-align: left;
+        font-size: 10.5px;
+        color: var(--ink-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 2.5px;
+      }
+
+      .repo-box li::before {
+        content: '• ';
+        color: var(--ink-faint);
+      }
+
+      .types-area h3,
+      .meta-area h3 {
+        font-size: 12px;
+        font-weight: 700;
+        text-align: center;
+        color: var(--ink);
+        margin-bottom: 8px;
+      }
+
+      .types-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 7px;
+      }
+
+      .type-card {
+        background: var(--bg-poster);
+        border: 1.25px dashed var(--border-dash);
+        border-radius: 7px;
+        padding: 8px 6px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .type-card strong {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--ink);
+      }
+
+      .type-card .cn {
+        font-size: 11px;
+        color: var(--ink-soft);
+        padding-bottom: 5px;
+        margin-bottom: 3px;
+        border-bottom: 1px solid var(--border-soft);
+      }
+
+      .type-card p {
+        font-size: 10px;
+        color: var(--ink-faint);
+        line-height: 1.45;
+      }
+
+      .meta-area {
+        border-left: 1px solid var(--border-soft);
+        padding-left: 12px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .meta-area h3 {
+        text-align: left;
+      }
+
+      .meta-area ul {
+        list-style: none;
+        font-size: 10.5px;
+        color: var(--ink-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 3.5px;
+      }
+
+      .meta-area li::before {
+        content: '• ';
+        color: var(--ink-faint);
+      }
+
+      .packages-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border-soft);
+        font-size: 10.5px;
+      }
+
+      .packages-label {
+        font-weight: 700;
+        color: var(--ink);
+        margin-right: 4px;
+      }
+
+      .pkg-badge {
+        font-family: var(--mono);
+        font-size: 10px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: var(--bg-poster);
+        border: 1px solid var(--border);
+        color: var(--ink-soft);
+      }
+
+      .pkg-note {
+        margin-left: auto;
+        font-size: 10px;
+        color: var(--ink-faint);
+      }
+
+      /* Right Shared Services Card */
+      .services-panel {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg-panel);
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .services-panel h3 {
+        font-size: 12.5px;
+        font-weight: 700;
+        text-align: center;
+        margin-bottom: 10px;
+      }
+
+      .svc-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1;
+        justify-content: space-between;
+      }
+
+      .svc-item {
+        display: grid;
+        grid-template-columns: 22px 1fr auto;
+        gap: 8px;
+        align-items: center;
+        padding: 4px 6px;
+        border-radius: 6px;
+      }
+
+      .svc-item.is-future {
+        border: 1px dashed var(--border-dash);
+        background: var(--bg-poster);
+      }
+
+      .svc-item svg {
+        width: 18px;
+        height: 18px;
+        stroke: var(--ink-soft);
+        fill: none;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .svc-item strong {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+
+      .svc-item span {
+        display: block;
+        font-size: 10px;
+        color: var(--ink-faint);
+      }
+
+      .status-tag {
+        font-size: 9px;
+        padding: 1px 5px;
+        border-radius: 3px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .status-live {
+        background: var(--green-bg);
+        color: var(--green);
+        border: 1px solid var(--green-bd);
+      }
+
+      .status-future {
+        color: var(--ink-faint);
+        border: 1px dashed var(--border-dash);
+      }
+
+      /* ── 3. Content Flow Bar (full width with crisp arrows) ── */
+      .flow-section {
+        margin-top: 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg-poster);
+        padding: 12px 16px 14px;
+      }
+
+      .flow-title {
+        font-size: 13.5px;
+        font-weight: 700;
+        margin-bottom: 10px;
+        color: var(--ink);
+      }
+
+      .flow-track {
+        display: grid;
+        grid-template-columns: 1fr 18px 1fr 18px 1fr 18px 1fr 18px 1fr 18px 1fr 18px 1fr 18px 1fr;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .flow-step {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg-subtle);
+        padding: 9px 7px 8px;
+        text-align: center;
+        min-height: 92px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+      }
+
+      .flow-step h4 {
+        font-size: 11.5px;
+        font-weight: 700;
+        margin-bottom: 6px;
+        white-space: nowrap;
+      }
+
+      .flow-step svg {
+        width: 22px;
+        height: 22px;
+        stroke: var(--ink-soft);
+        fill: none;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        margin-bottom: 5px;
+      }
+
+      .flow-step p {
+        font-size: 10px;
+        color: var(--ink-faint);
+        line-height: 1.38;
+      }
+
+      .flow-arrow {
+        display: flex;
+        justify-content: center;
+        color: var(--ink-faint);
+      }
+
+      .flow-arrow svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      /* Dashed sync line between Flow and Bottom Row */
+      .sync-divider {
+        height: 18px;
+        display: grid;
+        grid-template-columns: 1.25fr 1.35fr 1fr 1.15fr;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .sync-tick {
+        display: flex;
+        justify-content: center;
+        color: var(--border-dash);
+      }
+
+      /* ── 4. Bottom 4 Balanced Panels ── */
+      .bottom-row {
+        display: grid;
+        grid-template-columns: 1.25fr 1.35fr 1fr 1.15fr;
+        gap: 14px;
+        align-items: stretch;
+      }
+
+      .bottom-card {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg-poster);
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .bottom-card h3 {
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 10px;
+        text-align: center;
+      }
+
+      .bottom-card.align-left h3 {
+        text-align: left;
+      }
+
+      /* Bottom Panel 1: Data Flow SVG */
+      .dataflow-wrap {
+        flex: 1;
+        display: flex;
+        align-items: center;
+      }
+
+      .dataflow-svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      /* Bottom Panel 2: 8 Content Flow Rules with crisp line icons */
+      .rules-2col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 11px 12px;
+        flex: 1;
+        align-content: center;
+      }
+
+      .rule-row {
+        display: grid;
+        grid-template-columns: 20px 1fr;
+        gap: 7px;
+        align-items: start;
+      }
+
+      .rule-row svg {
+        width: 17px;
+        height: 17px;
+        stroke: var(--ink-soft);
+        fill: none;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        margin-top: 2px;
+      }
+
+      .rule-row strong {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+
+      .rule-row span {
+        display: block;
+        font-size: 10px;
+        color: var(--ink-faint);
+        line-height: 1.35;
+      }
+
+      /* Bottom Panel 3: Tech Stack 2x3 */
+      .stack-2col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 12px;
+        flex: 1;
+        align-content: center;
+      }
+
+      .stack-block h4 {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--ink);
+        margin-bottom: 3px;
+      }
+
+      .stack-block p {
+        font-size: 10.5px;
+        color: var(--ink-soft);
+        line-height: 1.48;
+      }
+
+      .stack-future {
+        display: inline-block;
+        margin-top: 2px;
+        font-size: 9.5px;
+        color: var(--ink-faint);
+        border-bottom: 1px dashed var(--border-dash);
+      }
+
+      /* Bottom Panel 4: Mental Modes */
+      .modes-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 7px;
+        flex: 1;
+      }
+
+      .mode-box {
+        border-radius: 8px;
+        border: 1px solid var(--m-bd, var(--border));
+        background: var(--m-bg, var(--bg-subtle));
+        padding: 10px 5px 8px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+      }
+
+      .mode-box svg {
+        width: 24px;
+        height: 24px;
+        stroke: var(--m-ink, var(--ink));
+        fill: none;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .mode-box strong {
+        font-size: 11.5px;
+        color: var(--ink);
+      }
+
+      .mode-box .en {
+        font-size: 9.5px;
+        font-weight: 600;
+        color: var(--m-ink, var(--ink-soft));
+      }
+
+      .mode-box p {
+        font-size: 9.5px;
+        color: var(--ink-faint);
+        line-height: 1.35;
+      }
+
+      .modes-caption {
+        text-align: center;
+        font-size: 10.5px;
+        color: var(--ink-soft);
+        margin-top: 8px;
+      }
+
+      /* Footer motto */
+      .poster-footer {
+        text-align: center;
+        font-size: 12.5px;
+        color: var(--ink-soft);
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border-soft);
+        letter-spacing: 0.03em;
+      }
+
+      /* Responsive fallback for narrower screens */
+      @media (max-width: 1320px) {
+        .poster-header,
+        .upper-layout {
+          grid-template-columns: 1fr;
+        }
+        .domain-banner-title {
+          text-align: left;
+        }
+        .principles-rail {
+          padding: 4px 0 8px;
+        }
+        .principles-rail h2 {
+          text-align: left;
+          margin-bottom: 10px;
+        }
+        .principle-list {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 10px;
+        }
+        .domain-frame {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .vertical-connectors,
+        .sync-divider {
+          display: none;
+        }
+        .core-row {
+          margin-top: 12px;
+          grid-template-columns: 1fr;
+        }
+        .flow-track {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .flow-arrow {
+          display: none;
+        }
+        .bottom-row {
+          margin-top: 12px;
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      @media (max-width: 780px) {
+        .principle-list,
+        .domain-frame,
+        .content-core-main,
+        .types-grid,
+        .flow-track,
+        .bottom-row,
+        .modes-strip {
+          grid-template-columns: 1fr;
+        }
+        .repo-box,
+        .meta-area {
+          border: none;
+          padding: 0;
+        }
+      }
+
+      @media print {
+        @page {
+          size: landscape;
+          margin: 8mm;
+        }
+        body {
+          background: #ffffff;
+          padding: 0;
+        }
+        .toolbar {
+          display: none;
+        }
+        .poster {
+          box-shadow: none;
+          border: none;
+          padding: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <div class="toolbar-legend">
+        <span class="legend-dot"><i class="swatch swatch-solid"></i>实线：已上线现状</span>
+        <span class="legend-dot"><i class="swatch swatch-dashed"></i>虚线：未来方向</span>
+      </div>
+      <button type="button" class="btn" id="toggleFuture" aria-pressed="true">显示未来方向</button>
+      <button type="button" class="btn" id="toggleTheme" aria-pressed="false">暗色模式</button>
+      <button type="button" class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+
+    <main class="poster">
+      <!-- Header -->
+      <header class="poster-header">
+        <div class="brand-title">
+          <h1>newmaybe 多子域系统架构图</h1>
+          <p>系统架构 · 数据流 · 内容流转规则</p>
+        </div>
+        <div class="domain-banner-title">域名体系（Domain System）</div>
+      </header>
+
+      <!-- Upper Half: Left Principles + Right Domain/Core -->
+      <div class="upper-layout">
+        <!-- Left Airy Principles Rail -->
+        <aside class="principles-rail" aria-label="设计原则">
+          <h2>设计原则</h2>
+          <div class="principle-list">
+            <div class="principle">
+              <span class="p-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="7" cy="12" r="3" />
+                  <circle cx="17" cy="12" r="3" />
+                  <path d="M10 12h4" />
+                </svg>
+              </span>
+              <div>
+                <h3>分层解耦</h3>
+                <p>不同子域承担不同心智模式，彼此独立、禁止跨 app 直连。</p>
+              </div>
+            </div>
+
+            <div class="principle">
+              <span class="p-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <rect x="4" y="4" width="16" height="16" rx="2" />
+                  <path d="M8 9h8M8 13h8M8 17h5" />
+                </svg>
+              </span>
+              <div>
+                <h3>内容为核心</h3>
+                <p>所有静态内容在内容层统一管理，以 Markdown + Zod 流转。</p>
+              </div>
+            </div>
+
+            <div class="principle">
+              <span class="p-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="8" r="3.5" />
+                  <path d="M6 19c1.5-3 4-4.5 6-4.5s4.5 1.5 6 4.5" />
+                </svg>
+              </span>
+              <div>
+                <h3>留白与呼吸</h3>
+                <p>全站共用设计令牌与字体，克制留白，让表达与思考自然生长。</p>
+              </div>
+            </div>
+
+            <div class="principle">
+              <span class="p-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="8" />
+                  <path d="M12 8v8m0 0-3-3m3 3 3-3" />
+                </svg>
+              </span>
+              <div>
+                <h3>演化优先</h3>
+                <p>内容持续进化，不追求一次完美；升级走单向迁移，可追溯回溯。</p>
+              </div>
+            </div>
+
+            <div class="principle">
+              <span class="p-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 4v16M4 12h16" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </span>
+              <div>
+                <h3>用户心智模式分离</h3>
+                <p>浏览 / 使用 / 实验 / 共读四种模式清晰切换，互不干扰。</p>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Stack -->
+        <div class="arch-stack">
+          <!-- Row 1: Single-row 7 Live Domains + Future Extensions -->
+          <section class="domain-frame" aria-label="域名体系">
+            <article class="domain-col t-blue">
+              <div class="domain-col-head">
+                <div class="domain-col-host">newmaybe.com</div>
+                <div class="domain-col-layer">表达层 (Main)</div>
+                <div class="domain-col-sub">文字系统 / 字体与语料源</div>
+              </div>
+              <div class="domain-col-body">
+                <ul class="domain-bullets">
+                  <li>Writing / Notes / Memory</li>
+                  <li>Fragments / Excerpts</li>
+                  <li>诗歌竖排与单字水印</li>
+                  <li>Pagefind 全文搜索 / OG</li>
+                  <li>全站共享字体 /fonts/v1/</li>
+                </ul>
+                <div class="domain-pills">
+                  <span class="pill">慢阅读</span>
+                  <span class="pill">沉浸</span>
+                  <span class="pill">Astro 7</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="domain-col t-green">
+              <div class="domain-col-head">
+                <div class="domain-col-host">ai.newmaybe.com</div>
+                <div class="domain-col-layer">智能层 (AI)</div>
+                <div class="domain-col-sub">RAG / 推理 / 灵感捕获</div>
+              </div>
+              <div class="domain-col-body">
+                <ul class="domain-bullets">
+                  <li>花园知识库 RAG 问答</li>
+                  <li>灵感捕获 Markdown 化</li>
+                  <li>EgoMirror 自我对撞</li>
+                  <li>Workers AI 免费额度</li>
+                  <li>BYO Key 直连多模型</li>
+                </ul>
+                <div class="domain-pills">
+                  <span class="pill">交互</span>
+                  <span class="pill">推理</span>
+                  <span class="pill">React 19</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="domain-col t-purple">
+              <div class="domain-col-head">
+                <div class="domain-col-host">lab.newmaybe.com</div>
+                <div class="domain-col-layer">实验层 (Lab)</div>
+                <div class="domain-col-sub">创意交互 / 探索 / 玩具</div>
+              </div>
+              <div class="domain-col-body">
+                <ul class="domain-bullets">
+                  <li>Audio Zen 白噪音合成</li>
+                  <li>Floating Verse 浮诗粒子</li>
+                  <li>Ink Flow 墨迹流场</li>
+                  <li>Zen Writer 专注书写</li>
+                  <li>独立轻量实验页</li>
+                </ul>
+                <div class="domain-pills">
+                  <span class="pill">探索</span>
+                  <span class="pill">Canvas</span>
+                  <span class="pill">实验</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="domain-col t-orange">
+              <div class="domain-col-head">
+                <div class="domain-col-host">graph.newmaybe.com</div>
+                <div class="domain-col-layer">知识图谱层 (Graph)</div>
+                <div class="domain-col-sub">双链网络 / 可视化 / 沙盒</div>
+              </div>
+              <div class="domain-col-body">
+                <ul class="domain-bullets">
+                  <li>D3 力导向全域图谱</li>
+                  <li>跨集合 Connections 关联</li>
+                  <li>思维沙盒自由增删连线</li>
+                  <li>JSON / SVG 导出导入</li>
+                  <li>联动 Studio 制卡</li>
+                </ul>
+                <div class="domain-pills">
+                  <span class="pill">连接</span>
+                  <span class="pill">网络</span>
+                  <span class="pill">D3.js</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="domain-col t-sky">
+              <div class="domain-col-head">
+                <div class="domain-col-host">studio.newmaybe.com</div>
+                <div class="domain-col-layer">创作层 (Studio)</div>
+                <div class="domain-col-sub">创作工坊（原 tools 并入）</div>
+              </div>
+              <div class="domain-col-body">
+                <ul class="domain-bullets">
+                  <li>封面海报 Canvas 生成</li>
+                  <li>念头 / 拾遗卡片导出</li>
+                  <li>中英混排排版优化器</li>
+                  <li>写作灵感命题引擎</li>
+                  <li>共享设计素材资产库</li>
+                </ul>
+                <div class="domain-pills">
+                  <span class="pill">创作</span>
+                  <span class="pill">效率</span>
+                  <span class="pill">素材</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="domain-col t-teal">
+              <div class="domain-col-head">
+                <div class="domain-col-host">study.newmaybe.com</div>
+                <div class="domain-col-layer">书房层 (Study)</div>
+                <div class="domain-col-sub">林下书房 / 古典阅读</div>
+              </div>
+              <div class="domain-col-body">
+                <ul class="domain-bullets">
+                  <li>古典诗词文典藏书库</li>
+                  <li>横竖排与夹注阅读模式</li>
+                  <li>阅读进度追踪与练笔</li>
+                  <li>生僻字子集字体支持</li>
+                  <li>PWA 离线阅读缓存</li>
+                </ul>
+                <div class="domain-pills">
+                  <span class="pill">精读</span>
+                  <span class="pill">练笔</span>
+                  <span class="pill">PWA</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="domain-col t-rose">
+              <div class="domain-col-head">
+                <div class="domain-col-host">club.newmaybe.com</div>
+                <div class="domain-col-layer">雅集层 (Club)</div>
+                <div class="domain-col-sub">文友社区 / 一期一文</div>
+              </div>
+              <div class="domain-col-body">
+                <ul class="domain-bullets">
+                  <li>专题文集与沉浸阅读</li>
+                  <li>/me 邮箱登录草稿空间</li>
+                  <li>/admin 投稿审阅与撤回</li>
+                  <li>点赞、题跋评论与历史</li>
+                  <li>/featured 独立特刊</li>
+                </ul>
+                <div class="domain-pills">
+                  <span class="pill">共读</span>
+                  <span class="pill">Worker</span>
+                  <span class="pill">D1</span>
+                </div>
+              </div>
+            </article>
+
+            <aside class="domain-future is-future" aria-label="未来扩展子域">
+              <div class="domain-future-title">未来扩展</div>
+              <ul>
+                <li>play.newmaybe.com</li>
+                <li>doc.newmaybe.com</li>
+                <li>api.newmaybe.com</li>
+              </ul>
+              <span class="future-pill">未来方向</span>
+            </aside>
+          </section>
+
+          <!-- Vertical Double-Headed Arrows connecting Domains <-> Core -->
+          <div class="vertical-connectors" aria-hidden="true">
+            <div class="v-arrow" style="color: var(--blue)">
+              <svg viewBox="0 0 14 26">
+                <path
+                  d="M7 2v22M4 5l3-3 3 3M4 21l3 3 3-3"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div class="v-arrow" style="color: var(--green)">
+              <svg viewBox="0 0 14 26">
+                <path
+                  d="M7 2v22M4 5l3-3 3 3M4 21l3 3 3-3"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div class="v-arrow" style="color: var(--purple)">
+              <svg viewBox="0 0 14 26">
+                <path
+                  d="M7 2v22M4 5l3-3 3 3M4 21l3 3 3-3"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div class="v-arrow" style="color: var(--orange)">
+              <svg viewBox="0 0 14 26">
+                <path
+                  d="M7 2v22M4 5l3-3 3 3M4 21l3 3 3-3"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div class="v-arrow" style="color: var(--sky)">
+              <svg viewBox="0 0 14 26">
+                <path
+                  d="M7 2v22M4 5l3-3 3 3M4 21l3 3 3-3"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div class="v-arrow" style="color: var(--teal)">
+              <svg viewBox="0 0 14 26">
+                <path
+                  d="M7 2v22M4 5l3-3 3 3M4 21l3 3 3-3"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div class="v-arrow" style="color: var(--rose)">
+              <svg viewBox="0 0 14 26">
+                <path
+                  d="M7 2v22M4 5l3-3 3 3M4 21l3 3 3-3"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div class="v-arrow is-future" style="color: var(--border-dash)">
+              <svg viewBox="0 0 14 26">
+                <path
+                  d="M7 2v22"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-dasharray="3 3"
+                  fill="none"
+                />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Row 2: Content Core + Shared Services -->
+          <div class="core-row">
+            <section class="content-core" aria-label="内容与共享底座">
+              <div class="content-core-main">
+                <div class="repo-box">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <ellipse cx="12" cy="6" rx="7" ry="2.8" />
+                    <path d="M5 6v6c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8V6" />
+                    <path d="M5 12v6c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-6" />
+                  </svg>
+                  <h3>统一内容仓库</h3>
+                  <div class="repo-sub">(Git + Markdown / Zod)</div>
+                  <ul>
+                    <li>版本控制与可回滚</li>
+                    <li>Astro Content Layer</li>
+                    <li>npm run new / audit</li>
+                    <li>Club 动态稿件独立 D1</li>
+                  </ul>
+                </div>
+
+                <div class="types-area">
+                  <h3>内容类型（Content Types · 5 类静态集合）</h3>
+                  <div class="types-grid">
+                    <div class="type-card">
+                      <strong>Fragment</strong>
+                      <span class="cn">碎片</span>
+                      <p>最小表达单位<br />1–3 句话<br />瞬时心境 / 地点</p>
+                    </div>
+                    <div class="type-card">
+                      <strong>Note</strong>
+                      <span class="cn">笔记</span>
+                      <p>半结构化思考<br />sprout → evergreen<br />持续演化</p>
+                    </div>
+                    <div class="type-card">
+                      <strong>Writing</strong>
+                      <span class="cn">文章</span>
+                      <p>完整长文 / 诗歌<br />权重 / 水印 / 竖排<br />深度表达</p>
+                    </div>
+                    <div class="type-card">
+                      <strong>Excerpt</strong>
+                      <span class="cn">拾遗</span>
+                      <p>书籍与句段摘录<br />作者 / 出处 / 短评<br />跨域制卡</p>
+                    </div>
+                    <div class="type-card">
+                      <strong>Memory</strong>
+                      <span class="cn">记忆</span>
+                      <p>沉淀后的长期资产<br />稳定 / 可引用<br />带版本演进</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="meta-area">
+                  <h3>元数据（Metadata）</h3>
+                  <ul>
+                    <li>Title / Slug / Category</li>
+                    <li>pubDate / readingTime</li>
+                    <li>draft（草稿隔离）</li>
+                    <li>stage / tags / weight</li>
+                    <li>connections（跨集合）</li>
+                    <li>version / watermark</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="packages-strip">
+                <span class="packages-label">共享工程包 (packages/*)：</span>
+                <span class="pkg-badge">@newmaybe/content</span>
+                <span class="pkg-badge">@newmaybe/design-tokens</span>
+                <span class="pkg-badge">@newmaybe/shared-styles</span>
+                <span class="pkg-badge">@newmaybe/ai-client</span>
+                <span class="pkg-badge">@newmaybe/ui</span>
+                <span class="pkg-note">单向依赖 · 严禁 apps/* 互引</span>
+              </div>
+            </section>
+
+            <section class="services-panel" aria-label="公共服务层">
+              <h3>公共服务层（Shared Services）</h3>
+              <div class="svc-list">
+                <div class="svc-item">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="11" cy="11" r="6" />
+                    <path d="m20 20-4.2-4.2" />
+                  </svg>
+                  <div>
+                    <strong>搜索与语料服务</strong>
+                    <span>Pagefind 检索 · all-content.json</span>
+                  </div>
+                  <span class="status-tag status-live">已上线</span>
+                </div>
+
+                <div class="svc-item">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7V4h16v3M9 20h6M12 4v16" />
+                  </svg>
+                  <div>
+                    <strong>共享字体与主题同步</strong>
+                    <span>主站 /fonts/v1/ · 跨域主题同步</span>
+                  </div>
+                  <span class="status-tag status-live">已上线</span>
+                </div>
+
+                <div class="svc-item">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1.2-4.6A8 8 0 1 1 21 12Z" />
+                  </svg>
+                  <div>
+                    <strong>Club 认证与互动</strong>
+                    <span>Gmail OTP · D1 审核 / 评论</span>
+                  </div>
+                  <span class="status-tag status-live">Club 内</span>
+                </div>
+
+                <div class="svc-item is-future">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="8" r="3.5" />
+                    <path d="M5 20c1.4-3.2 4-5 7-5s5.6 1.8 7 5" />
+                  </svg>
+                  <div>
+                    <strong>全站统一身份（SSO）</strong>
+                    <span>跨子域单点登录 / 统一权限</span>
+                  </div>
+                  <span class="status-tag status-future">未来方向</span>
+                </div>
+
+                <div class="svc-item is-future">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 1 0-9 0v4.5L6 17Z" />
+                    <path d="M10 20a2 2 0 0 0 4 0" />
+                  </svg>
+                  <div>
+                    <strong>通知与跨站分析</strong>
+                    <span>互动提醒 · 跨站阅读洞察</span>
+                  </div>
+                  <span class="status-tag status-future">未来方向</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: 8-Step Content Flow -->
+      <section class="flow-section" aria-label="内容流转流程">
+        <div class="flow-title">内容流转流程（Content Flow）</div>
+        <div class="flow-track">
+          <div class="flow-step">
+            <h4>1. 捕获 (Capture)</h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+            <p>灵感 / 对话 / 摘录<br />从任何入口捕获</p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path
+                d="M2 8h11m0 0-3.5-3.5M13 8l-3.5 3.5"
+                stroke="currentColor"
+                stroke-width="1.3"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div class="flow-step">
+            <h4>2. 记录 (Record)</h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+              <path d="M14 2v6h6M8 13h8M8 17h5" />
+            </svg>
+            <p>存入内容仓库<br />Fragment / Note / Excerpt</p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path
+                d="M2 8h11m0 0-3.5-3.5M13 8l-3.5 3.5"
+                stroke="currentColor"
+                stroke-width="1.3"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div class="flow-step">
+            <h4>3. 演化 (Evolve)</h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="6" cy="18" r="2.5" />
+              <circle cx="18" cy="6" r="2.5" />
+              <circle cx="18" cy="18" r="2.5" />
+              <path d="M8.5 18h7M8 16.2 16 8" />
+            </svg>
+            <p>持续编辑与重组<br />建立 connections 双链</p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path
+                d="M2 8h11m0 0-3.5-3.5M13 8l-3.5 3.5"
+                stroke="currentColor"
+                stroke-width="1.3"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div class="flow-step">
+            <h4>4. 表达 (Express)</h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16v12H4zM8 20h8M12 17v3" />
+            </svg>
+            <p>在 newmaybe.com<br />深度排版呈现</p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path
+                d="M2 8h11m0 0-3.5-3.5M13 8l-3.5 3.5"
+                stroke="currentColor"
+                stroke-width="1.3"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div class="flow-step">
+            <h4>5. 增强 (Enhance)</h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" />
+            </svg>
+            <p>通过 ai.newmaybe.com<br />RAG 问答与自我对撞</p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path
+                d="M2 8h11m0 0-3.5-3.5M13 8l-3.5 3.5"
+                stroke="currentColor"
+                stroke-width="1.3"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div class="flow-step">
+            <h4>6. 沉淀 (Archive)</h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="4" rx="1" />
+              <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 13h4" />
+            </svg>
+            <p>沉淀为 Memory<br />与「一期一文」特刊</p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path
+                d="M2 8h11m0 0-3.5-3.5M13 8l-3.5 3.5"
+                stroke="currentColor"
+                stroke-width="1.3"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div class="flow-step">
+            <h4>7. 连接 (Connect)</h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="5" r="2.2" />
+              <circle cx="5" cy="18" r="2.2" />
+              <circle cx="19" cy="18" r="2.2" />
+              <path d="M11 7 6.3 16M13 7l4.7 9M7.2 18h9.6" />
+            </svg>
+            <p>在 graph.newmaybe.com<br />形成知识网络</p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path
+                d="M2 8h11m0 0-3.5-3.5M13 8l-3.5 3.5"
+                stroke="currentColor"
+                stroke-width="1.3"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div class="flow-step">
+            <h4>8. 扩展 (Extend)</h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+              />
+            </svg>
+            <p>通过 studio / study / club / lab<br />衍生新作品与共读</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Subtle dashed connector ticks -->
+      <div class="sync-divider" aria-hidden="true">
+        <div class="sync-tick">
+          <svg width="16" height="18" viewBox="0 0 16 18">
+            <path d="M8 1v16" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" />
+          </svg>
+        </div>
+        <div class="sync-tick">
+          <svg width="16" height="18" viewBox="0 0 16 18">
+            <path d="M8 1v16" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" />
+          </svg>
+        </div>
+        <div class="sync-tick">
+          <svg width="16" height="18" viewBox="0 0 16 18">
+            <path d="M8 1v16" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" />
+          </svg>
+        </div>
+        <div class="sync-tick">
+          <svg width="16" height="18" viewBox="0 0 16 18">
+            <path d="M8 1v16" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Row 4: Bottom 4 Columns -->
+      <div class="bottom-row">
+        <!-- 1. Data Flow -->
+        <section class="bottom-card align-left" aria-label="数据流">
+          <h3>数据流（Data Flow）</h3>
+          <div class="dataflow-wrap">
+            <svg
+              class="dataflow-svg"
+              viewBox="0 0 385 215"
+              role="img"
+              aria-label="用户、7 个子域与内容中枢和运行服务之间的数据读写与跨域同步路径"
+            >
+              <defs>
+                <marker
+                  id="df-arrow"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="5"
+                  markerHeight="5"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="currentColor" />
+                </marker>
+              </defs>
+
+              <!-- Compact Legend top-left (matching original diagram) -->
+              <g font-size="9" fill="var(--ink-soft)">
+                <line
+                  x1="2"
+                  y1="10"
+                  x2="20"
+                  y2="10"
+                  stroke="var(--blue)"
+                  stroke-width="1.3"
+                  marker-end="url(#df-arrow)"
+                  color="var(--blue)"
+                />
+                <text x="25" y="13">内容读取</text>
+                <line
+                  x1="2"
+                  y1="25"
+                  x2="20"
+                  y2="25"
+                  stroke="var(--rose)"
+                  stroke-width="1.3"
+                  marker-end="url(#df-arrow)"
+                  color="var(--rose)"
+                />
+                <text x="25" y="28">动态写入</text>
+                <line
+                  x1="2"
+                  y1="40"
+                  x2="20"
+                  y2="40"
+                  stroke="var(--green)"
+                  stroke-width="1.3"
+                  marker-end="url(#df-arrow)"
+                  color="var(--green)"
+                />
+                <text x="25" y="43">AI 调用</text>
+                <line
+                  x1="2"
+                  y1="55"
+                  x2="20"
+                  y2="55"
+                  stroke="var(--ink-faint)"
+                  stroke-width="1.3"
+                  stroke-dasharray="3 2.5"
+                  marker-end="url(#df-arrow)"
+                  color="var(--ink-faint)"
+                />
+                <text x="25" y="58">跨域同步</text>
+              </g>
+
+              <!-- User Box -->
+              <rect
+                x="6"
+                y="94"
+                width="54"
+                height="62"
+                rx="8"
+                fill="var(--bg-subtle)"
+                stroke="var(--border)"
+              />
+              <circle
+                cx="33"
+                cy="115"
+                r="7"
+                fill="none"
+                stroke="var(--ink-soft)"
+                stroke-width="1.4"
+              />
+              <path
+                d="M21 138c2-5 6-7.5 12-7.5s10 2.5 12 7.5"
+                fill="none"
+                stroke="var(--ink-soft)"
+                stroke-width="1.4"
+              />
+              <text
+                x="33"
+                y="150"
+                text-anchor="middle"
+                font-size="9.5"
+                font-weight="700"
+                fill="var(--ink)"
+              >
+                用户
+              </text>
+
+              <!-- 7 Stacked Subdomain Pills -->
+              <g font-size="9" font-weight="600" text-anchor="middle">
+                <rect
+                  x="104"
+                  y="6"
+                  width="126"
+                  height="23"
+                  rx="5"
+                  fill="var(--blue-bg)"
+                  stroke="var(--blue-bd)"
+                />
+                <text x="167" y="21" fill="var(--blue)">newmaybe.com (表达)</text>
+
+                <rect
+                  x="104"
+                  y="35"
+                  width="126"
+                  height="23"
+                  rx="5"
+                  fill="var(--green-bg)"
+                  stroke="var(--green-bd)"
+                />
+                <text x="167" y="50" fill="var(--green)">ai.newmaybe.com (智能)</text>
+
+                <rect
+                  x="104"
+                  y="64"
+                  width="126"
+                  height="23"
+                  rx="5"
+                  fill="var(--purple-bg)"
+                  stroke="var(--purple-bd)"
+                />
+                <text x="167" y="79" fill="var(--purple)">lab.newmaybe.com (实验)</text>
+
+                <rect
+                  x="104"
+                  y="93"
+                  width="126"
+                  height="23"
+                  rx="5"
+                  fill="var(--orange-bg)"
+                  stroke="var(--orange-bd)"
+                />
+                <text x="167" y="108" fill="var(--orange)">graph.newmaybe.com (图谱)</text>
+
+                <rect
+                  x="104"
+                  y="122"
+                  width="126"
+                  height="23"
+                  rx="5"
+                  fill="var(--sky-bg)"
+                  stroke="var(--sky-bd)"
+                />
+                <text x="167" y="137" fill="var(--sky)">studio.newmaybe.com (创作)</text>
+
+                <rect
+                  x="104"
+                  y="151"
+                  width="126"
+                  height="23"
+                  rx="5"
+                  fill="var(--teal-bg)"
+                  stroke="var(--teal-bd)"
+                />
+                <text x="167" y="166" fill="var(--teal)">study.newmaybe.com (书房)</text>
+
+                <rect
+                  x="104"
+                  y="180"
+                  width="126"
+                  height="23"
+                  rx="5"
+                  fill="var(--rose-bg)"
+                  stroke="var(--rose-bd)"
+                />
+                <text x="167" y="195" fill="var(--rose)">club.newmaybe.com (雅集)</text>
+              </g>
+
+              <!-- Right Content Hub + Runtime Data Stores -->
+              <rect
+                x="272"
+                y="14"
+                width="106"
+                height="74"
+                rx="8"
+                fill="var(--bg-subtle)"
+                stroke="var(--border)"
+              />
+              <ellipse
+                cx="325"
+                cy="32"
+                rx="13"
+                ry="4.5"
+                fill="none"
+                stroke="var(--ink-soft)"
+                stroke-width="1.3"
+              />
+              <path
+                d="M312 32v14c0 2.5 5.8 4.5 13 4.5s13-2 13-4.5V32"
+                fill="none"
+                stroke="var(--ink-soft)"
+                stroke-width="1.3"
+              />
+              <text
+                x="325"
+                y="66"
+                text-anchor="middle"
+                font-size="10.5"
+                font-weight="700"
+                fill="var(--ink)"
+              >
+                内容中枢
+              </text>
+              <text x="325" y="79" text-anchor="middle" font-size="8.5" fill="var(--ink-faint)">
+                Git Content + Fonts
+              </text>
+
+              <rect
+                x="272"
+                y="98"
+                width="106"
+                height="44"
+                rx="8"
+                fill="var(--green-bg)"
+                stroke="var(--green-bd)"
+              />
+              <text
+                x="325"
+                y="117"
+                text-anchor="middle"
+                font-size="10"
+                font-weight="700"
+                fill="var(--green)"
+              >
+                Workers AI
+              </text>
+              <text x="325" y="131" text-anchor="middle" font-size="8.5" fill="var(--ink-soft)">
+                / BYO LLM API
+              </text>
+
+              <rect
+                x="272"
+                y="152"
+                width="106"
+                height="48"
+                rx="8"
+                fill="var(--rose-bg)"
+                stroke="var(--rose-bd)"
+              />
+              <text
+                x="325"
+                y="173"
+                text-anchor="middle"
+                font-size="10"
+                font-weight="700"
+                fill="var(--rose)"
+              >
+                Cloudflare D1
+              </text>
+              <text x="325" y="187" text-anchor="middle" font-size="8.5" fill="var(--ink-soft)">
+                Club 稿件 / 审核 / 评论
+              </text>
+
+              <!-- Left User -> Apps Connectors -->
+              <g fill="none" stroke-width="1.2">
+                <path
+                  d="M60 124 H80 V18 H101"
+                  stroke="var(--blue)"
+                  color="var(--blue)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M80 46 H101"
+                  stroke="var(--green)"
+                  color="var(--green)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M80 75 H101"
+                  stroke="var(--purple)"
+                  color="var(--purple)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M80 104 H101"
+                  stroke="var(--orange)"
+                  color="var(--orange)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M80 124 V191 H101"
+                  stroke="var(--rose)"
+                  color="var(--rose)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M80 133 H101"
+                  stroke="var(--sky)"
+                  color="var(--sky)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M80 162 H101"
+                  stroke="var(--teal)"
+                  color="var(--teal)"
+                  marker-end="url(#df-arrow)"
+                />
+              </g>
+
+              <!-- Right Apps -> Hubs Connectors -->
+              <g fill="none" stroke-width="1.2">
+                <path
+                  d="M230 18 H250 V34 H269"
+                  stroke="var(--blue)"
+                  color="var(--blue)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M230 46 H258 V116 H269"
+                  stroke="var(--green)"
+                  color="var(--green)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M230 46 H244 V52 H269"
+                  stroke="var(--ink-faint)"
+                  stroke-dasharray="3 2.5"
+                  color="var(--ink-faint)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M230 104 H250 V66 H269"
+                  stroke="var(--orange)"
+                  color="var(--orange)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M230 133 H258 V126 H269"
+                  stroke="var(--ink-faint)"
+                  stroke-dasharray="3 2.5"
+                  color="var(--ink-faint)"
+                  marker-end="url(#df-arrow)"
+                />
+                <path
+                  d="M230 191 H250 V176 H269"
+                  stroke="var(--rose)"
+                  color="var(--rose)"
+                  marker-end="url(#df-arrow)"
+                />
+              </g>
+            </svg>
+          </div>
+        </section>
+
+        <!-- 2. Content Flow Rules (8 rules with crisp icons) -->
+        <section class="bottom-card" aria-label="内容流转规则">
+          <h3>内容流转规则（Content Flow Rules）</h3>
+          <div class="rules-2col">
+            <div class="rule-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              <div>
+                <strong>1. 先记录，后整理</strong>
+                <span>先捕获灵感，再考虑结构。</span>
+              </div>
+            </div>
+            <div class="rule-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="6" cy="6" r="2.5" />
+                <circle cx="6" cy="18" r="2.5" />
+                <circle cx="18" cy="12" r="2.5" />
+                <path d="M6 8.5v7M8.2 7.2 15.8 11" />
+              </svg>
+              <div>
+                <strong>5. 版本即历史</strong>
+                <span>每次修改与修订都是内容的一部分。</span>
+              </div>
+            </div>
+
+            <div class="rule-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3a9 9 0 1 0 9 9" />
+                <path d="M12 7v5" />
+              </svg>
+              <div>
+                <strong>2. 永远允许未完成</strong>
+                <span>任何内容都可保持草稿状态。</span>
+              </div>
+            </div>
+            <div class="rule-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4" />
+              </svg>
+              <div>
+                <strong>6. 沉淀需要时间</strong>
+                <span>进入 Memory 与特刊需自然演化。</span>
+              </div>
+            </div>
+
+            <div class="rule-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 0 0-7.1-7.1L11 5" />
+                <path d="M14 11a5 5 0 0 0-7.1 0L4.1 13.8a5 5 0 0 0 7.1 7.1L13 19" />
+              </svg>
+              <div>
+                <strong>3. 链接优于分类</strong>
+                <span>优先建立 connections，而非打标签。</span>
+              </div>
+            </div>
+            <div class="rule-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+              </svg>
+              <div>
+                <strong>7. 跨域不破坏语境</strong>
+                <span>内容可跨域，仍保持原有语境。</span>
+              </div>
+            </div>
+
+            <div class="rule-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v18M4 8l4-3v14l-4-3ZM20 8l-4-3v14l4-3Z" />
+              </svg>
+              <div>
+                <strong>4. 表达与工具分离</strong>
+                <span>主站表达层不耦合工具层能力。</span>
+              </div>
+            </div>
+            <div class="rule-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M5 20c1.4-3.2 4-5 7-5s5.6 1.8 7 5" />
+              </svg>
+              <div>
+                <strong>8. 用户心智模式优先</strong>
+                <span>每个子域只服务一种心智模式。</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Tech Stack -->
+        <section class="bottom-card" aria-label="技术栈">
+          <h3>技术栈（Tech Stack）</h3>
+          <div class="stack-2col">
+            <div class="stack-block">
+              <h4>前端 (Frontend)</h4>
+              <p>Astro 7 + Vanilla CSS<br />React 19 + Vite 8<br />Tailwind v4 · TS strict</p>
+            </div>
+            <div class="stack-block">
+              <h4>存储 (Storage)</h4>
+              <p>
+                Git (@newmaybe/content)<br />Cloudflare D1 (Club)<br /><span
+                  class="stack-future is-future"
+                  >KV / R2（未来方向）</span
+                >
+              </p>
+            </div>
+            <div class="stack-block">
+              <h4>内容 (Content)</h4>
+              <p>Markdown + Zod<br />Content Layer API<br />Pagefind · Satori OG</p>
+            </div>
+            <div class="stack-block">
+              <h4>部署 (Deploy)</h4>
+              <p>Cloudflare Workers<br />with Static Assets<br />统一安全 _headers</p>
+            </div>
+            <div class="stack-block">
+              <h4>后端与智能 (AI)</h4>
+              <p>Workers AI + 限流<br />BYO OpenAI / Gemini<br />Gmail OTP 认证</p>
+            </div>
+            <div class="stack-block">
+              <h4>防腐蚀门禁 (CI)</h4>
+              <p>check:arch · Knip<br />ESLint 0-warn · Budgets<br />Vitest + Playwright</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Mental Modes -->
+        <section class="bottom-card" aria-label="心智模式">
+          <h3>心智模式（Mental Modes）</h3>
+          <div class="modes-strip">
+            <div
+              class="mode-box"
+              style="--m-ink: var(--blue); --m-bg: var(--blue-bg); --m-bd: var(--blue-bd)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                <circle cx="12" cy="12" r="2.5" />
+              </svg>
+              <strong>浏览模式</strong>
+              <span class="en">(Explore)</span>
+              <p>慢阅读 · 灵感<br />main · graph</p>
+            </div>
+
+            <div
+              class="mode-box"
+              style="--m-ink: var(--green); --m-bg: var(--green-bg); --m-bd: var(--green-bd)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5 5a1.4 1.4 0 1 0 2 2l5-5a4 4 0 0 0 5.4-5.4l-2 2-2-2 2-2Z"
+                />
+              </svg>
+              <strong>使用模式</strong>
+              <span class="en">(Use)</span>
+              <p>目标 · 高效<br />studio · ai</p>
+            </div>
+
+            <div
+              class="mode-box"
+              style="--m-ink: var(--purple); --m-bg: var(--purple-bg); --m-bd: var(--purple-bd)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 3h6M10 3v5.5L4.5 18a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 8.5V3" />
+                <path d="M7.5 15h9" />
+              </svg>
+              <strong>实验模式</strong>
+              <span class="en">(Experiment)</span>
+              <p>探索 · 尝试<br />lab · study</p>
+            </div>
+
+            <div
+              class="mode-box"
+              style="--m-ink: var(--rose); --m-bg: var(--rose-bg); --m-bd: var(--rose-bd)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+              </svg>
+              <strong>共读模式</strong>
+              <span class="en">(Gather)</span>
+              <p>投稿 · 特刊<br />club</p>
+            </div>
+          </div>
+          <p class="modes-caption">模式切换自由，不打断思考</p>
+        </section>
+      </div>
+
+      <footer class="poster-footer">
+        newmaybe = 一个持续生长的数字花园，记录未完成的思考，构建开放的可能性。
+      </footer>
+    </main>
+
+    <script>
+      const futureBtn = document.getElementById('toggleFuture');
+      futureBtn?.addEventListener('click', () => {
+        const showing = futureBtn.getAttribute('aria-pressed') === 'true';
+        futureBtn.setAttribute('aria-pressed', String(!showing));
+        document.body.classList.toggle('hide-future', showing);
+      });
+
+      const themeBtn = document.getElementById('toggleTheme');
+      themeBtn?.addEventListener('click', () => {
+        const dark = document.documentElement.classList.toggle('dark');
+        themeBtn.setAttribute('aria-pressed', String(dark));
+        themeBtn.textContent = dark ? '日间模式' : '暗色模式';
+      });
+    </script>
+  </body>
+</html>

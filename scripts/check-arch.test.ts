@@ -133,6 +133,7 @@ y
     writeRel(root, 'apps/club/CLAUDE.md', '# club\n');
     writeRel(root, 'apps/study/CLAUDE.md', '# study\n');
     writeRel(root, 'packages/CLAUDE.md', '# packages\n');
+    writeRel(root, 'docs/architecture.md', '# arch\n');
     writeRel(root, '.agents/notes/INDEX.md', '# Forbidden\n');
     writeRel(root, 'apps/main/src/app.ts', '// Note: .agents/notes/implemented/missing.md\n');
 

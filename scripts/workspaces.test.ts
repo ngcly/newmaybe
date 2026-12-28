@@ -20,8 +20,9 @@ describe('CI change selection', () => {
   ])('rebuilds all for %s', (file) =>
     expect(affectedApps([file], workspaces)).toEqual(['ai', 'club', 'main']),
   );
-  it('skips root docs but includes content Markdown', () => {
+  it('skips root docs and docs/ directory but includes content Markdown', () => {
     expect(affectedApps(['README.md'], workspaces)).toEqual([]);
+    expect(affectedApps(['docs/architecture.html'], workspaces)).toEqual([]);
     expect(affectedApps(['apps/main/readme.md'], workspaces)).toEqual(['main']);
   });
   it('reads real workspaces with POSIX separators', () => {
