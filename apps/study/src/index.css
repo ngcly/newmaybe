@@ -2,6 +2,7 @@
 @import '@newmaybe/shared-styles/tokens.css';
 @import '@newmaybe/design-tokens/study.css';
 @import 'tailwindcss';
+@import './styles/classical.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -38,6 +39,7 @@
   --color-paper: var(--study-paper);
   --color-surface: var(--study-surface);
   --font-brush: 'Ma Shan Zheng', 'Noto Serif SC', 'Songti SC', serif;
+  --font-classical: 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif;
   /* font-serif 与正文同一套衬线，不落到 Georgia 与系统宋体 */
   --font-serif: var(--serif-cn);
   --radius-xs: calc(var(--radius) - 6px);

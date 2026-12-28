@@ -26,6 +26,7 @@
     "@fontsource/cormorant-garamond": "~5.2.11",
     "@fontsource/ma-shan-zheng": "~5.3.1",
     "@fontsource/noto-serif-sc": "~5.2.9",
+    "@fontsource/zcool-xiaowei": "~5.3.1",
     "pagefind": "^1.5.2"
   }
 }

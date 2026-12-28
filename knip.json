@@ -18,7 +18,8 @@
       "ignoreDependencies": [
         "@fontsource/cormorant-garamond",
         "@fontsource/ma-shan-zheng",
-        "@fontsource/noto-serif-sc"
+        "@fontsource/noto-serif-sc",
+        "@fontsource/zcool-xiaowei"
       ]
     }
   }

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { BOOKS, STAGES, type Tier, TIER_NAMES } from '@/data/catalog';
+import { BOOKS, type Tier } from '@/data/catalog';
 import { bookReadCount } from '@/lib/store';
-import { Search, Filter, BookOpen } from 'lucide-react';
+import { Search, Filter } from 'lucide-react';
+import { BookFolioCard } from '@/components/BookFolioCard';
 
 const TIER_FILTERS: { key: Tier | 'all'; label: string }[] = [
   { key: 'all', label: '全部类别' },
@@ -122,77 +122,9 @@ export default function Books() {
 
       {/* 书籍网格卡片 */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {list.map((b) => {
-          const read = bookReadCount(b.id);
-          const stageInfo = STAGES[b.stage - 1];
-          const percent = b.chapters ? Math.round((read / b.chapters) * 100) : 0;
-
-          return (
-            <Link
-              key={b.id}
-              to={`/book/${b.id}`}
-              className="book-spine-card p-6 bg-surface border rounded-xl hover:border-cinnabar/40 hover:shadow-md transition-all flex flex-col justify-between group"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="seal w-7 h-7 text-xs rounded-[3px] shrink-0 font-medium">
-                      {b.dynasty.slice(0, 1)}
-                    </span>
-                    <h3 className="text-lg font-bold text-foreground group-hover:text-cinnabar transition-colors truncate">
-                      {b.title}
-                    </h3>
-                  </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-dai/10 text-dai font-medium shrink-0">
-                    {stageInfo.name}
-                  </span>
-                </div>
-
-                <p className="text-xs text-muted-foreground mt-1">
-                  {b.dynasty} · {b.author} · {b.chapters} 章
-                </p>
-
-                <p className="mt-3 text-xs md:text-sm text-muted-foreground leading-6 line-clamp-2">
-                  {b.why}
-                </p>
-              </div>
-
-              <div className="mt-5 pt-3 border-t flex flex-col gap-2">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex flex-wrap gap-1">
-                    {b.tags.slice(0, 3).map((t) => (
-                      <span
-                        key={t}
-                        className="text-xs px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground"
-                      >
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-
-                  {read > 0 ? (
-                    <span className="text-xs font-medium text-cinnabar shrink-0 flex items-center gap-1">
-                      <BookOpen className="w-3 h-3" /> {read}/{b.chapters}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground shrink-0 group-hover:text-cinnabar transition-colors font-medium">
-                      {TIER_NAMES[b.tier]} →
-                    </span>
-                  )}
-                </div>
-
-                {read > 0 && (
-                  <div className="h-1 rounded-full bg-secondary overflow-hidden">
-                    <div
-                      className="h-full bg-cinnabar transition-all duration-300"
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-            </Link>
-          );
-        })}
+        {list.map((b) => (
+          <BookFolioCard key={b.id} book={b} readCount={bookReadCount(b.id)} />
+        ))}
       </div>
 
       {list.length === 0 && (

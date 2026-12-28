@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { BOOKS, STAGES, TIER_NAMES } from '@/data/catalog';
+import { BOOKS, STAGES } from '@/data/catalog';
 import quotes from '@/data/quotes.json';
 import { useMemo, useState } from 'react';
 import {
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { bookReadCount, localDateKey } from '@/lib/store';
 import { DRILLS } from '@/data/practice';
+import { BookFolioCard } from '@/components/BookFolioCard';
 
 interface Quote {
   text: string;
@@ -281,69 +282,9 @@ export default function Home() {
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {featured.map((b) => {
-            const read = bookReadCount(b.id);
-            const percent = b.chapters ? Math.round((read / b.chapters) * 100) : 0;
-
-            return (
-              <Link
-                key={b.id}
-                to={`/book/${b.id}`}
-                className="book-spine-card p-6 bg-surface border rounded-xl hover:border-cinnabar/40 hover:shadow-md transition-all flex flex-col justify-between group"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="seal w-7 h-7 text-xs rounded-[3px] shrink-0 font-medium">
-                        {b.dynasty.slice(0, 1)}
-                      </span>
-                      <h3 className="text-lg font-bold text-foreground group-hover:text-cinnabar transition-colors truncate">
-                        {b.title}
-                      </h3>
-                    </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-dai/10 text-dai font-medium shrink-0">
-                      {TIER_NAMES[b.tier]}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {b.dynasty} · {b.author} · {b.chapters} 章
-                  </p>
-
-                  <p className="mt-3 text-xs md:text-sm text-muted-foreground leading-6 line-clamp-2">
-                    {b.why}
-                  </p>
-                </div>
-
-                <div className="mt-5 pt-3 border-t">
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <div className="flex items-center gap-1.5">
-                      {b.tags.slice(0, 2).map((t) => (
-                        <span
-                          key={t}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                    <span className="text-[11px] text-muted-foreground group-hover:text-cinnabar transition-colors font-medium">
-                      {read > 0 ? `已读 ${read}/${b.chapters} 章 (${percent}%)` : '开始研读 →'}
-                    </span>
-                  </div>
-
-                  {read > 0 && (
-                    <div className="h-1 rounded-full bg-secondary overflow-hidden mt-1.5">
-                      <div
-                        className="h-full bg-cinnabar transition-all duration-300"
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-              </Link>
-            );
-          })}
+          {featured.map((b) => (
+            <BookFolioCard key={b.id} book={b} readCount={bookReadCount(b.id)} />
+          ))}
         </div>
       </section>
     </div>

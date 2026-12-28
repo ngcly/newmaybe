@@ -27,9 +27,12 @@ export const coreFontSources = [
   '@fontsource/cormorant-garamond/latin-600.css',
 ];
 
-// Study-only brush font; rare-glyph faces are also emitted into fonts-study.css so the other 6 sites
-// do not block first paint parsing Study-only @font-face rules.
-export const studyFontSources = ['@fontsource/ma-shan-zheng/400.css'];
+// Study-only artistic & calligraphy fonts; rare-glyph faces are also emitted into fonts-study.css
+// so the other 6 sites do not block first paint parsing Study-only @font-face rules.
+export const studyFontSources = [
+  '@fontsource/ma-shan-zheng/400.css',
+  '@fontsource/zcool-xiaowei/400.css',
+];
 
 export const fontSources = [...coreFontSources, ...studyFontSources];
 
@@ -65,6 +68,21 @@ function minifyFontCss(css: string): string {
     .replace(/\s*\n\s*/g, '')
     .replace(/\s*([{}:;,])\s*/g, '$1')
     .replace(/;}/g, '}');
+}
+
+// Group @font-face blocks that share an identical unicode-range so gzip/brotli back-references
+// deduplicate repeated CJK slice tables across weights and families without changing CSS semantics.
+function groupFacesByUnicodeRange(css: string): string {
+  const faces = css.match(/@font-face\{[^}]+\}/g);
+  if (!faces || faces.join('') !== css) return css;
+  const groups = new Map<string, string[]>();
+  for (const face of faces) {
+    const key = face.match(/unicode-range:([^;}]+)/)?.[1] ?? '';
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(face);
+    else groups.set(key, [face]);
+  }
+  return [...groups.values()].flat().join('');
 }
 
 // The rare faces join the Noto Serif SC family: unicode-range sends only their characters to them.
@@ -114,8 +132,10 @@ export function buildSharedFonts(
     if (!/^v\d+$/.test(previous) || previous === version)
       throw Error(`PREVIOUS_FONT_VERSIONS 应为当前版本以外的版本号（如 v1）：${previous}`);
   const files = new Map<string, Buffer>();
-  const coreCss = compileSources(coreFontSources, files);
-  const studyCss = compileSources(studyFontSources, files) + rareGlyphFaces(files);
+  const coreCss = groupFacesByUnicodeRange(compileSources(coreFontSources, files));
+  const studyCss = groupFacesByUnicodeRange(
+    compileSources(studyFontSources, files) + rareGlyphFaces(files),
+  );
 
   // Prune stale version directories left over after emptying PREVIOUS_FONT_VERSIONS.
   const parentDir = dirname(outDir);

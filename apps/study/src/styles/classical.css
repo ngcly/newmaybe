@@ -1,0 +1,139 @@
+/* ==========================================================================
+   林下书房 · 线装古籍书封卡片样式（BookFolioCard）
+   ========================================================================== */
+
+.font-classical {
+  font-family: 'ZCOOL XiaoWei', 'Noto Serif SC', 'Songti SC', serif;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-wrap: balance;
+}
+
+.font-en {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-brush {
+  font-weight: 400;
+}
+
+/* ---------- 古籍线装书封卡片 (Thread-Bound Book Folio) ---------- */
+.book-folio {
+  position: relative;
+  display: flex;
+  background: var(--study-surface);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--corner-sm);
+  overflow: hidden;
+  transition:
+    border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.book-folio:hover {
+  border-color: color-mix(in srgb, var(--study-cinnabar) 48%, hsl(var(--border)));
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--study-dai) 9%, transparent);
+}
+
+.dark .book-folio:hover {
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--black) 38%, transparent);
+}
+
+/* 左侧四眼线装书脊 */
+.book-folio-binding {
+  position: relative;
+  width: 18px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--study-paper) 72%, var(--study-dai) 6%);
+  border-right: 1px solid color-mix(in srgb, var(--study-dai) 22%, transparent);
+}
+
+.book-folio-binding::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--study-dai) 34%, transparent) 0,
+      color-mix(in srgb, var(--study-dai) 34%, transparent) 100%
+    ),
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--study-dai) 34%, transparent) 0,
+      color-mix(in srgb, var(--study-dai) 34%, transparent) 100%
+    ),
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--study-dai) 34%, transparent) 0,
+      color-mix(in srgb, var(--study-dai) 34%, transparent) 100%
+    ),
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--study-dai) 34%, transparent) 0,
+      color-mix(in srgb, var(--study-dai) 34%, transparent) 100%
+    );
+  background-size: 100% 1px;
+  background-position:
+    0 18%,
+    0 39%,
+    0 61%,
+    0 82%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.book-folio-binding::after {
+  content: '';
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  right: 4px;
+  width: 1px;
+  background: color-mix(in srgb, var(--study-dai) 20%, transparent);
+  pointer-events: none;
+}
+
+/* 竖排双边题签 (Vertical Calligraphy Title Slip) */
+.book-tiqian {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0.6rem 0.35rem;
+  min-height: 6.4rem;
+  background: var(--study-paper);
+  border: 1px solid color-mix(in srgb, var(--study-cinnabar) 34%, hsl(var(--border)));
+  box-shadow:
+    inset 0 0 0 2px var(--study-surface),
+    inset 0 0 0 3px color-mix(in srgb, var(--study-cinnabar) 20%, transparent);
+  border-radius: var(--corner-sm);
+  letter-spacing: 0.14em;
+  line-height: 1.15;
+  color: hsl(var(--foreground));
+  transition:
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.book-folio:hover .book-tiqian {
+  border-color: color-mix(in srgb, var(--study-cinnabar) 70%, transparent);
+  color: var(--study-cinnabar-text);
+}
+
+/* 细线印记标签 */
+.dynasty-stamp {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--study-dai) 30%, hsl(var(--border)));
+  border-radius: var(--corner-sm);
+  color: var(--study-dai-text);
+  background: color-mix(in srgb, var(--study-dai) 6%, transparent);
+  line-height: 1.4;
+}

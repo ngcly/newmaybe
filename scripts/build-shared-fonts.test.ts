@@ -52,8 +52,10 @@ it('publishes hashed woff2 files split cleanly across core and study stylesheets
   for (const family of ['Noto Serif SC', 'Cormorant Garamond'])
     expect(coreCss).toContain(`font-family:'${family}'`);
   expect(coreCss).not.toContain("font-family:'Ma Shan Zheng'");
+  expect(coreCss).not.toContain("font-family:'ZCOOL XiaoWei'");
   expect(coreCss).not.toContain('rare-');
   expect(studyCss).toContain("font-family:'Ma Shan Zheng'");
+  expect(studyCss).toContain("font-family:'ZCOOL XiaoWei'");
   for (const weight of [300, 400, 500, 600, 700])
     expect(coreCss).toContain(`font-weight:${weight}`);
   expect(fontSources.length).toBeGreaterThan(0);
