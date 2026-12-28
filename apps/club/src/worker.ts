@@ -1,3 +1,4 @@
+// Note: see .agents/notes/implemented/2026-12-28-club-worker-first-and-public-isolation.md
 import { articlePage } from './server/article-page';
 import { featuredPage } from './server/featured-page';
 import { mapArticle, mapComment, type RawArticleRow, type RawCommentRow } from './server/rows';

@@ -32,7 +32,7 @@ export interface Env extends SecurityEnv {
 
 const MAX_TOKENS = 2048;
 
-export const AI_MODE_MAX_TOKENS = {
+const AI_MODE_MAX_TOKENS = {
   garden_chat: 1536,
   ego_mirror: 1536,
   capture_md: 1024,
@@ -40,7 +40,7 @@ export const AI_MODE_MAX_TOKENS = {
   study_critique: 1024,
 } as const;
 
-export type AIMode = keyof typeof AI_MODE_MAX_TOKENS;
+type AIMode = keyof typeof AI_MODE_MAX_TOKENS;
 
 const MODE_SYSTEM_PROMPTS: Partial<Record<AIMode, string>> = {
   studio_prompt:

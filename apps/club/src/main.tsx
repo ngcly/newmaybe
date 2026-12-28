@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import AppRouter from './AppRouter';
-import ErrorBoundary from './components/ErrorBoundary';
+import ErrorBoundary from '@newmaybe/ui/ErrorBoundary';
 import './index.css';
 import { syncBrowserTheme } from '@newmaybe/design-tokens/browser-theme';
 

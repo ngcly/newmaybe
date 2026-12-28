@@ -1,6 +1,7 @@
 /* ──────────────────────────────────────────
    newmaybe · 全局样式
    文艺 editorial 风格：米纸底 / 墨色 / 赭石点缀
+   Note: see .agents/notes/implemented/2026-12-28-main-vanilla-css-and-shared-tokens.md
    ────────────────────────────────────────── */
 
 /* 字体由 Base.astro 引用 /fonts/v1/fonts.css（全站共用，见 scripts/build-shared-fonts.ts） */

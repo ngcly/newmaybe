@@ -87,7 +87,6 @@ export interface ReaderPreferences {
 }
 
 export type FeedFilter = 'featured' | 'latest' | 'series';
-export type ViewMode = 'plaza' | 'topics' | 'article';
 
 export type ArticleSummary = Omit<Article, 'content'>;
 export interface FeedStats {

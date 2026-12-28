@@ -4,7 +4,7 @@ import { InputError, readInput, sourceKey, field } from './input';
 import { json, rateLimit } from './http';
 import { requireMailConfiguration, sendLoginCode } from './gmail';
 
-export async function digest(value: string): Promise<string> {
+async function digest(value: string): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -44,13 +44,13 @@ function sessionToken(request: Request) {
       ?.slice(name.length + 1) || ''
   );
 }
-export function isAdmin(email: string, env: Env) {
+function isAdmin(email: string, env: Env) {
   return (env.CLUB_ADMIN_EMAILS || '')
     .split(',')
     .map((value) => value.trim().toLowerCase())
     .includes(email);
 }
-export async function account(request: Request, env: Env): Promise<AuthorAccount | null> {
+async function account(request: Request, env: Env): Promise<AuthorAccount | null> {
   const token = sessionToken(request);
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const row = await env.DB.prepare(

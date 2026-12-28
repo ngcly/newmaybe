@@ -1,15 +1,19 @@
 import { describe, it, expect } from 'vitest';
+import type { CollectionEntry } from 'astro:content';
 import { comparePostsForDisplay, sortPostsForDisplay } from '../posts';
 
-// Minimal mock matching CollectionEntry<'posts'> shape.
-// The single `as any` here intentionally bypasses the full CollectionEntry type —
-// downstream callers do not need to repeat the cast.
-function mockPost(id: string, weight: number, pubDate: Date, title: string) {
+// Minimal mock matching CollectionEntry<'posts'> shape for display sorting tests.
+function mockPost(
+  id: string,
+  weight: number,
+  pubDate: Date,
+  title: string,
+): CollectionEntry<'posts'> {
   return {
     id,
-    collection: 'posts' as const,
+    collection: 'posts',
     data: { weight, pubDate, title },
-  } as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  } as unknown as CollectionEntry<'posts'>;
 }
 
 describe('comparePostsForDisplay', () => {

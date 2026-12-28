@@ -1,3 +1,4 @@
+// Note: see .agents/notes/implemented/2026-12-28-main-vanilla-css-and-shared-tokens.md
 // Canonical values for CSS, Canvas and OG output. Regenerate CSS with npm run tokens:build.
 export const light = {
   paper: '#f7f3ec',

@@ -141,7 +141,7 @@
   }
   .chapter-nav::-webkit-scrollbar-thumb {
     background: var(--study-scrollbar);
-    border-radius: 2px;
+    border-radius: var(--corner-sm);
   }
 }
 
@@ -257,7 +257,7 @@
 }
 .reader-vertical-wrapper::-webkit-scrollbar-thumb {
   background: var(--study-scrollbar);
-  border-radius: 3px;
+  border-radius: var(--corner-sm);
 }
 .dark .reader-vertical-wrapper::-webkit-scrollbar-thumb {
   background: var(--study-scrollbar);
@@ -294,7 +294,7 @@
   padding: 0.25rem 0.75rem;
   background-color: var(--study-cinnabar);
   color: var(--study-on-accent);
-  border-radius: 4px;
+  border-radius: var(--corner-md);
   font-family: 'Ma Shan Zheng', 'Noto Serif SC', serif;
   box-shadow: 0 2px 6px color-mix(in srgb, var(--study-cinnabar) 35%, transparent);
   letter-spacing: 0.1em;

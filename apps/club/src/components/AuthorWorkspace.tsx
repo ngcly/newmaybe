@@ -3,8 +3,10 @@ import { ArrowLeft, ArrowUpRight, BookOpen, PenLine, Plus, RefreshCw } from 'luc
 import { AuthorAPI, AuthorAPIError, manuscriptBackupKey } from '../lib/author-api';
 import type { AuthorAccount, Manuscript, ManuscriptDraft, ManuscriptRevision } from '../types';
 import { TOPICS } from '../data/topics';
-import { featuredCatalog } from '../lib/featured';
 import AuthorLoginSection from './AuthorLoginSection';
+import AuthorAccountSection from './AuthorAccountSection';
+import ManuscriptCard from './ManuscriptCard';
+import { ManuscriptDetailPanel, ManuscriptRecoveryPanel } from './ManuscriptDetailPanel';
 import './author-workspace.css';
 
 const WriterModal = lazy(() => import('./WriterModal'));
@@ -293,60 +295,31 @@ export default function AuthorWorkspace() {
           </p>
         ) : (
           <>
-            <section className="author-account" aria-label="作者资料">
-              <div className="author-account-heading">
-                <span className="author-avatar" aria-hidden="true">
-                  {Array.from(user.penName || '文')[0]}
-                </span>
-                <div>
-                  <p className="author-account-label">落笔有名</p>
-                  <p className="author-account-caption">用你喜欢的名字，与文友相识。</p>
-                </div>
-              </div>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void perform(async () => {
-                    const result = await AuthorAPI.profile(penName);
-                    setUser(result.user);
-                    setNotice('笔名已更新；已发表文章保留当时署名，重新审核发布后更新。');
-                  });
-                }}
-              >
-                <label>
-                  公开笔名
-                  <input
-                    value={penName}
-                    maxLength={30}
-                    required
-                    disabled={busy}
-                    onChange={(event) => setPenName(event.target.value)}
-                  />
-                </label>
-                <button disabled={busy}>保存笔名</button>
-              </form>
-              <div className="author-account-session">
-                <p>{user.email}</p>
-                <button
-                  className="author-button-quiet"
-                  disabled={busy}
-                  onClick={() =>
-                    void perform(async () => {
-                      await AuthorAPI.logout();
-                      loadVersion.current++;
-                      setUser(null);
-                      setItems([]);
-                      setDetail(null);
-                      setRecovery(null);
-                      setRevisions([]);
-                      setNextOffset(null);
-                    })
-                  }
-                >
-                  退出登录
-                </button>
-              </div>
-            </section>
+            <AuthorAccountSection
+              user={user}
+              penName={penName}
+              busy={busy}
+              onPenNameChange={setPenName}
+              onSaveProfile={() =>
+                void perform(async () => {
+                  const result = await AuthorAPI.profile(penName);
+                  setUser(result.user);
+                  setNotice('笔名已更新；已发表文章保留当时署名，重新审核发布后更新。');
+                })
+              }
+              onLogout={() =>
+                void perform(async () => {
+                  await AuthorAPI.logout();
+                  loadVersion.current++;
+                  setUser(null);
+                  setItems([]);
+                  setDetail(null);
+                  setRecovery(null);
+                  setRevisions([]);
+                  setNextOffset(null);
+                })
+              }
+            />
             <div className="author-toolbar">
               <div className="author-section-heading">
                 <p className="author-kicker">
@@ -399,94 +372,24 @@ export default function AuthorWorkspace() {
               {items
                 .filter((item) => admin || filter === 'all' || item.status === filter)
                 .map((item) => (
-                  <article key={item.id} className="author-card">
-                    <div className="author-card-heading">
-                      <span className={`author-status author-status-${item.status}`}>
-                        <span aria-hidden="true" />
-                        {statusNames[item.status]}
-                      </span>
-                      {item.isPublic && item.status !== 'published' && (
-                        <span className="author-card-public">旧版本仍公开</span>
-                      )}
-                      <span className="author-card-topic">
-                        {TOPICS.find((topic) => topic.id === item.draft.topicId)?.name || '随笔'}
-                      </span>
-                    </div>
-                    <h3>{item.draft.title || '未题名文稿'}</h3>
-                    <p className="author-card-meta">
-                      {admin ? `${item.author} · ` : ''}更新于{' '}
-                      {new Date(item.updatedAt * 1000).toLocaleString('zh-CN')}
-                    </p>
-                    {item.publishedRevision !== null && (
-                      <p className="author-card-meta">最近发布定稿：v{item.publishedRevision}</p>
-                    )}
-                    {item.reviewNote && (
-                      <p className="author-review-note">
-                        <span>修改意见</span>
-                        {item.reviewNote}
-                      </p>
-                    )}
-                    {featuredCatalog.issues
-                      .filter((issue) => issue.articleId === item.id)
-                      .map((issue) => (
-                        <p key={issue.slug} className="author-featured-note">
-                          入选第 {issue.number} 期 · 定稿 {issue.articleRevision}
-                        </p>
-                      ))}
-                    <div className="author-actions">
-                      {!admin && item.status !== 'pending' && (
-                        <button
-                          className="author-button-edit"
-                          disabled={busy}
-                          onClick={() => void perform(() => open(item.id))}
-                        >
-                          <PenLine size={14} aria-hidden="true" />
-                          继续编辑
-                        </button>
-                      )}
-                      <button disabled={busy} onClick={() => void perform(() => inspect(item.id))}>
-                        {admin ? '审阅全文' : '版本与预览'}
-                      </button>
-                      {!admin && item.status === 'pending' && (
-                        <button
-                          disabled={busy}
-                          onClick={() => void perform(() => change(item, 'cancel'))}
-                        >
-                          撤回审核
-                        </button>
-                      )}
-                      {item.isPublic && (
-                        <>
-                          <a href={`/articles/${item.id}`}>
-                            查看公开版本 <ArrowUpRight size={13} aria-hidden="true" />
-                          </a>
-                          <button
-                            className="author-button-danger"
-                            disabled={busy}
-                            onClick={() => void perform(() => change(item, 'withdraw'))}
-                          >
-                            撤回公开文章
-                          </button>
-                        </>
-                      )}
-                      {!admin && item.publishedRevision === null && item.status !== 'pending' && (
-                        <button
-                          className="author-button-danger"
-                          disabled={busy}
-                          onClick={() => {
-                            if (window.confirm('确认删除这篇尚未发布的文稿？此操作不可恢复。'))
-                              void perform(async () => {
-                                await AuthorAPI.remove(item.id, item.version);
-                                localStorage.removeItem(manuscriptBackupKey(user.id, item.id));
-                                await refresh();
-                              });
-                          }}
-                        >
-                          删除草稿
-                        </button>
-                      )}
-                    </div>
-                  </article>
+                  <ManuscriptCard
+                    key={item.id}
+                    item={item}
+                    admin={admin}
+                    busy={busy}
+                    onEdit={(id) => void perform(() => open(id))}
+                    onInspect={(id) => void perform(() => inspect(id))}
+                    onCancel={(target) => void perform(() => change(target, 'cancel'))}
+                    onWithdraw={(target) => void perform(() => change(target, 'withdraw'))}
+                    onRemove={(target) => {
+                      if (window.confirm('确认删除这篇尚未发布的文稿？此操作不可恢复。'))
+                        void perform(async () => {
+                          await AuthorAPI.remove(target.id, target.version);
+                          localStorage.removeItem(manuscriptBackupKey(user.id, target.id));
+                          await refresh();
+                        });
+                    }}
+                  />
                 ))}
               {items.filter((item) => admin || filter === 'all' || item.status === filter)
                 .length === 0 && (
@@ -527,112 +430,34 @@ export default function AuthorWorkspace() {
           </button>
         )}
         {recovery && user && (
-          <section className="author-panel" aria-label="恢复本地备份">
-            <p className="author-kicker">文字不散 · 继续未完成的篇章</p>
-            <h2>发现尚未同步的本地文字</h2>
-            <p>本地备份与云端版本不同。请展开核对后选择要继续编辑的版本。</p>
-            <details>
-              <summary>查看本地备份</summary>
-              <h3>{recovery.draft.title}</h3>
-              <pre>{recovery.draft.content}</pre>
-            </details>
-            <details>
-              <summary>查看云端版本</summary>
-              <h3>{recovery.manuscript.draft.title}</h3>
-              <pre>{recovery.manuscript.draft.content}</pre>
-            </details>
-            <div className="author-actions">
-              <button
-                className="author-button-primary"
-                onClick={() => {
-                  setEditor({ manuscript: recovery.manuscript, initial: recovery.draft });
-                  setRecovery(null);
-                }}
-              >
-                继续本地文字
-              </button>
-              <button
-                onClick={() => {
-                  setEditor({
-                    manuscript: recovery.manuscript,
-                    initial: recovery.manuscript.draft,
-                  });
-                  setRecovery(null);
-                }}
-              >
-                使用云端版本
-              </button>
-              <button onClick={() => setRecovery(null)}>暂不处理</button>
-            </div>
-          </section>
+          <ManuscriptRecoveryPanel
+            recovery={recovery}
+            onUseLocal={() => {
+              setEditor({ manuscript: recovery.manuscript, initial: recovery.draft });
+              setRecovery(null);
+            }}
+            onUseCloud={() => {
+              setEditor({
+                manuscript: recovery.manuscript,
+                initial: recovery.manuscript.draft,
+              });
+              setRecovery(null);
+            }}
+            onDismiss={() => setRecovery(null)}
+          />
         )}
         {detail && (
-          <section className="author-panel" aria-label="文稿审阅">
-            <p className="author-kicker">{admin ? '审阅来稿' : '文稿档案'} / 版本与文字</p>
-            <div className="author-toolbar">
-              <h2>{detail.draft.title || '未题名文稿'}</h2>
-              <button onClick={() => setDetail(null)}>关闭预览</button>
-            </div>
-            <p className="author-panel-meta">
-              {detail.author} · 版本 {detail.version}
-            </p>
-            <pre className="author-manuscript-body">{detail.draft.content}</pre>
-            {admin && detail.status === 'pending' && (
-              <form
-                className="author-review-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void perform(() => change(detail, 'approve'));
-                }}
-              >
-                <label>
-                  审核意见
-                  <textarea
-                    maxLength={1000}
-                    rows={4}
-                    placeholder="写下具体、温和的修改建议，让反馈成为下一稿的起点。"
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                  />
-                </label>
-                <div className="author-actions">
-                  <button className="author-button-primary" disabled={busy}>
-                    审核通过并发布
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || !note.trim()}
-                    onClick={() => void perform(() => change(detail, 'reject'))}
-                  >
-                    退回修改
-                  </button>
-                </div>
-              </form>
-            )}
-            <h3 className="author-revision-heading">最近 30 次投稿记录</h3>
-            {revisions.length === 0 ? (
-              <p>尚未提交过审核。</p>
-            ) : (
-              revisions.map((revision) => (
-                <details key={revision.version}>
-                  <summary>
-                    版本 {revision.version} ·{' '}
-                    {
-                      {
-                        pending: '待审核',
-                        approved: '已通过',
-                        rejected: '已退回',
-                        cancelled: '已撤回',
-                      }[revision.state]
-                    }
-                  </summary>
-                  <p>{revision.note}</p>
-                  <h4>{revision.draft.title}</h4>
-                  <pre>{revision.draft.content}</pre>
-                </details>
-              ))
-            )}
-          </section>
+          <ManuscriptDetailPanel
+            detail={detail}
+            revisions={revisions}
+            admin={admin}
+            busy={busy}
+            note={note}
+            onNoteChange={setNote}
+            onApprove={() => void perform(() => change(detail, 'approve'))}
+            onReject={() => void perform(() => change(detail, 'reject'))}
+            onClose={() => setDetail(null)}
+          />
         )}
       </main>
       <footer className="author-footer">

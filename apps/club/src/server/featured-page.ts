@@ -6,7 +6,7 @@ import {
 } from '../lib/featured';
 import type { D1Database, Env } from '../worker';
 
-export const FEATURED_CSP =
+const FEATURED_CSP =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' https://newmaybe.com; connect-src 'none'; form-action 'none'; base-uri 'self'; frame-ancestors 'none'";
 
 function unavailable(request: Request, status: 404 | 503): Response {

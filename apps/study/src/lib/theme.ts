@@ -1,21 +1,9 @@
 // 夜读（玄青暗黑）模式：主题读写与切换
-import {
-  getPreferredTheme,
-  setSiteTheme,
-  toggleSiteTheme,
-} from '@newmaybe/design-tokens/browser-theme';
+import { toggleSiteTheme } from '@newmaybe/design-tokens/browser-theme';
 export { getCurrentTheme, subscribeTheme } from '@newmaybe/design-tokens/browser-theme';
 
 export type Theme = 'light' | 'dark';
 const KEY = 'linxia:theme';
-
-export function getTheme(): Theme {
-  return getPreferredTheme();
-}
-
-export function applyTheme(t: Theme) {
-  setSiteTheme(t, KEY);
-}
 
 export function toggleTheme(): Theme {
   return toggleSiteTheme(KEY);

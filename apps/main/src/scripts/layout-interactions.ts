@@ -9,7 +9,7 @@ function cleanupPage() {
   document.body.style.overflow = '';
 }
 
-export function setupPage() {
+function setupPage() {
   cleanupPage();
   pageController = new AbortController();
   const { signal } = pageController;

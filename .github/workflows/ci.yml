@@ -40,6 +40,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run check:arch
+      - run: npm run knip
       - run: npm run tokens:check
       - run: npm run typecheck:scripts
       - run: npm run typecheck:packages

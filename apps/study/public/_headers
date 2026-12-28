@@ -1,0 +1,13 @@
+# 基础安全响应头
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+
+# 构建期哈希静态资源
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Service Worker 始终回源校验更新
+/sw.js
+  Cache-Control: no-cache

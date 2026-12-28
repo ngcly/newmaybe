@@ -5,7 +5,7 @@ export function notify() {
 }
 
 // 谱式行（平仄谱、符号谱）识别：谱式符号占绝对多数的行
-export function isPatternLine(s: string): boolean {
+function isPatternLine(s: string): boolean {
   if (s === '‖') return true;
   const pz = (s.match(/[○平仄＋－｜＝＄‖]/g) || []).length;
   if (pz < 4) return false;

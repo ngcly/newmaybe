@@ -1,10 +1,7 @@
 import { InputError } from './input';
 import type { D1Database } from '../worker';
 
-export function securityHeaders(options?: {
-  csp?: string;
-  frameDeny?: boolean;
-}): Record<string, string> {
+function securityHeaders(options?: { csp?: string; frameDeny?: boolean }): Record<string, string> {
   const headers: Record<string, string> = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',

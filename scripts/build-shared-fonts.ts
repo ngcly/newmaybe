@@ -1,3 +1,4 @@
+// Note: see .agents/notes/implemented/2026-12-28-shared-fonts-on-main.md
 // Builds the font bundle every newmaybe site links to (https://newmaybe.com/fonts/<version>/fonts.css)
 // into apps/main/public, so the main site publishes it. Runs before the main site's dev and build.
 // Chinese faces use Fontsource's per-character slices: a page downloads only the slices it renders.

@@ -1,3 +1,4 @@
+// Note: see .agents/notes/implemented/2026-12-28-club-featured-editions-outside-react.md
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';

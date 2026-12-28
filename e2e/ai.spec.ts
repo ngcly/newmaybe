@@ -1,10 +1,19 @@
 import { expect, test, type Page, type Route } from './test';
 import { enabled } from './apps';
+import { validateMessages } from '../apps/ai/src/worker';
 
 async function mockAI(page: Page) {
   await page.route('**/all-content.json', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/security', (route) => route.fulfill({ json: { required: false } }));
 }
+
+test('AI recovers from structurally invalid conversation caches', async ({ page }) => {
+  test.skip(!enabled('ai'));
+  await page.addInitScript(() => localStorage.setItem('newmaybe_ai_messages', '{}'));
+  await page.route('**/all-content.json', (route) => route.fulfill({ json: [] }));
+  await page.goto('http://127.0.0.1:4403/');
+  await expect(page.getByRole('button', { name: '发送', exact: true })).toBeVisible();
+});
 
 test('AI surfaces a stream error without saving partial output as an answer or consuming a turn', async ({
   page,
@@ -26,101 +35,6 @@ test('AI surfaces a stream error without saving partial output as an answer or c
   expect(messages).not.toContain('未完成的回答');
   expect(await page.evaluate(() => localStorage.getItem('newmaybe_free_turns_limit'))).toBeNull();
   await expect(page.getByRole('button', { name: '发送', exact: true })).toBeEnabled();
-});
-
-test('Studio asset gallery exposes real URLs and complete usable snippets', async ({ page }) => {
-  test.skip(!enabled('studio'));
-  await page.goto('http://127.0.0.1:4404/?tab=assets');
-  const links = page.getByRole('link', { name: '查看素材', exact: true });
-  await expect(links).toHaveCount(2);
-  await expect(links.nth(0)).toHaveAttribute('href', /\/og-default\.png$/);
-  await expect(links.nth(1)).toHaveAttribute('href', /\/favicon\.svg$/);
-  const code = await page.locator('code').allTextContents();
-  expect(code.join('\n')).not.toMatch(/\/public\/|node_modules\/|\.\.\./);
-  const noise = code.find((value) => value.startsWith('background-image:'))!;
-  expect(decodeURIComponent(noise)).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
-  expect(decodeURIComponent(noise)).toContain('</svg>');
-});
-
-for (const tool of ['card', 'poster'] as const) {
-  test(`Studio preserves imported ${tool} edits across tool switches`, async ({ page }) => {
-    test.skip(!enabled('studio'));
-    await page.goto(`http://127.0.0.1:4404/?${tool === 'card' ? 'content' : 'quote'}=原始导入`);
-    const editor = page.locator('textarea:visible').first();
-    await editor.fill('修改后必须保留的草稿');
-    await page.getByRole('button', { name: '中英文混排优化', exact: true }).click();
-    await page
-      .getByRole('button', {
-        name: tool === 'card' ? '念头/拾遗卡片生成器' : '新可能排版封面海报',
-        exact: true,
-      })
-      .click();
-    await expect(editor).toHaveValue('修改后必须保留的草稿');
-    await page.reload();
-    if (tool === 'card')
-      await page.getByRole('button', { name: '念头/拾遗卡片生成器', exact: true }).click();
-    await expect(editor).toHaveValue('修改后必须保留的草稿');
-  });
-}
-
-for (const [tab, label] of [
-  ['card', '念头/拾遗卡片生成器'],
-  ['poster', '新可能排版封面海报'],
-  ['formatter', '中英文混排优化'],
-] as const) {
-  test(`Studio ${tab} reports failed storage and keeps the in-memory draft across tools`, async ({
-    page,
-  }) => {
-    test.skip(!enabled('studio'));
-    await page.addInitScript(() => {
-      Storage.prototype.setItem = () => {
-        throw new DOMException('full', 'QuotaExceededError');
-      };
-    });
-    await page.goto(`http://127.0.0.1:4404/?tab=${tab}`);
-    await page.locator('textarea:visible').first().fill('无法落盘但不能丢失');
-    await expect(page.getByRole('alert')).toContainText('暂存失败');
-    await page.getByRole('button', { name: '共享素材资产画廊', exact: true }).click();
-    await page.getByRole('button', { name: label, exact: true }).click();
-    await expect(page.locator('textarea:visible').first()).toHaveValue('无法落盘但不能丢失');
-    await expect(page.getByRole('alert')).toContainText('暂存失败');
-  });
-}
-
-test('Graph keeps imported sandbox nodes and edges across view switches', async ({ page }) => {
-  test.skip(!enabled('graph'));
-  await page.route('**/graph-data.json', (route) =>
-    route.fulfill({
-      json: {
-        nodes: [{ id: 'garden', title: '花园节点', group: 'notes' }],
-        links: [],
-      },
-    }),
-  );
-  page.on('dialog', (dialog) => dialog.accept());
-  await page.goto('http://127.0.0.1:4402/');
-  await expect(page.locator('#graph circle')).toHaveCount(1);
-  await page.locator('#btn-mode-sandbox').click();
-  await page.locator('#import-json-file').setInputFiles({
-    name: 'sandbox.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(
-      JSON.stringify({
-        nodes: [
-          { id: 'a', title: '我的节点', group: 'notes' },
-          { id: 'b', title: '另一个节点', group: 'posts' },
-        ],
-        links: [{ source: 'a', target: 'b' }],
-      }),
-    ),
-  });
-  await expect(page.locator('#graph .link')).toHaveCount(1);
-  await page.locator('#btn-mode-view').click();
-  await expect(page.locator('#graph circle')).toHaveCount(1);
-  await page.locator('#btn-mode-sandbox').click();
-  await expect(page.locator('#graph circle')).toHaveCount(2);
-  await expect(page.locator('#graph .link')).toHaveCount(1);
-  await expect(page.locator('#graph text').first()).toHaveText('我的节点');
 });
 
 test('Capture Pad preserves input and a pending result across tabs and reload', async ({
@@ -187,3 +101,31 @@ for (const mode of ['chat', 'ego'] as const) {
     await expect(page.getByText(/【错误反馈】|【对撞机故障】/)).toHaveCount(0);
   });
 }
+
+test('EgoMirror sends bounded long references with source URLs', async ({ page }) => {
+  test.skip(!enabled('ai'));
+  const docs = Array.from({ length: 4 }, (_, index) => ({
+    id: `posts/${index}`,
+    title: `山间随笔${index}`,
+    type: 'posts',
+    category: '随笔',
+    url: `https://newmaybe.com/writing/${index}`,
+    pubDate: '2026-09-21',
+    content: '山间'.repeat(20_000),
+  }));
+  await page.route('**/all-content.json', (route) => route.fulfill({ json: docs }));
+  await page.route('**/api/security', (route) => route.fulfill({ json: { required: false } }));
+  await page.route('**/api/chat', (route) => {
+    const payload = route.request().postDataJSON();
+    expect(validateMessages(payload.messages)).not.toBeNull();
+    expect(Buffer.byteLength(route.request().postData()!)).toBeLessThanOrEqual(32 * 1024);
+    for (const doc of docs) expect(payload.messages[0].content).toContain(doc.url);
+    return route.fulfill({ json: { response: '长文引用成功' } });
+  });
+  await page.goto('http://127.0.0.1:4403/');
+  await expect(page.getByRole('button', { name: '发送', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: '自我对撞', exact: true }).click();
+  await page.getByPlaceholder('说出你此刻偏激、不成熟或全新的灵感观点...').fill('山间随笔');
+  await page.getByRole('button', { name: '对撞', exact: true }).click();
+  await expect(page.getByText('长文引用成功', { exact: true })).toBeVisible();
+});

@@ -3,7 +3,7 @@ import type { ReaderPreferences } from '../types';
 
 const STORAGE_PREFS_KEY = 'newmaybe_club_reader_prefs';
 
-export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
+const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
   theme: 'paper',
   font: 'song',
   fontSize: 'md',

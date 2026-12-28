@@ -38,20 +38,3 @@ export async function loadChapter(
   chapterCache[key] = data;
   return data;
 }
-
-// 判断是否为诗词曲类（阅读器居中排版）
-export function isVerseBook(bookId: string): boolean {
-  return [
-    'tang300',
-    'songci300',
-    'shijing',
-    'chuci',
-    'huajianji',
-    'nalan',
-    'juemiaohao',
-    'yuefu',
-    'shenglvqimeng',
-    'liwengduiyun',
-    'baixiangcipu',
-  ].includes(bookId);
-}

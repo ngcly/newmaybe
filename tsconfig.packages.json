@@ -4,6 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "strict": true,
     "allowJs": true,
     "checkJs": true,
@@ -16,6 +17,7 @@
     "packages/content/src/**/*.ts",
     "packages/design-tokens/src/**/*.ts",
     "packages/shared-styles/fonts.js",
-    "packages/shared-styles/fonts.test.ts"
+    "packages/shared-styles/fonts.test.ts",
+    "packages/ui/src/**/*.tsx"
   ]
 }

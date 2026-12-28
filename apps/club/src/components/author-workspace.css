@@ -48,7 +48,7 @@
 }
 .author-top nav a {
   position: relative;
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .author-top a[aria-current='page']::after {
   position: absolute;
@@ -62,7 +62,7 @@
 .author-top .author-brand {
   gap: 12px;
   color: var(--ink);
-  font-size: 18px;
+  font-size: var(--fs-md);
   font-weight: 600;
   letter-spacing: 0.12em;
 }
@@ -77,7 +77,7 @@
   border: 1px solid var(--cinnabar);
   color: var(--cinnabar-text);
   font-family: var(--serif-kai);
-  font-size: 21px;
+  font-size: var(--fs-lg);
   line-height: 1;
   letter-spacing: 0;
 }
@@ -101,12 +101,12 @@
   letter-spacing: 0.08em;
 }
 .author-main h2 {
-  font-size: 22px;
+  font-size: var(--fs-lg);
   line-height: 1.6;
   font-weight: 500;
 }
 .author-main h3 {
-  font-size: 21px;
+  font-size: var(--fs-lg);
   line-height: 1.65;
   font-weight: 500;
   margin: 14px 0 8px;
@@ -123,7 +123,7 @@
 }
 .author-intro {
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: var(--fs-sm);
   line-height: 1.9;
 }
 .author-heading-note {
@@ -131,7 +131,7 @@
   border-right: 1px solid var(--line);
   color: var(--ink-faint);
   font-family: var(--serif-kai);
-  font-size: 16px;
+  font-size: var(--fs-base);
   letter-spacing: 0.18em;
   writing-mode: vertical-rl;
 }
@@ -143,10 +143,10 @@
   min-height: 44px;
   padding: 9px 16px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: var(--corner-sm);
   color: var(--ink-soft);
   background: transparent;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 1.6;
   cursor: pointer;
   transition:
@@ -201,7 +201,7 @@
   gap: 9px;
   margin: 16px 0;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .author-main input,
 .author-main textarea,
@@ -212,9 +212,9 @@
   padding: 11px 13px;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: var(--corner-sm);
   color: var(--ink);
-  font-size: 16px;
+  font-size: var(--fs-base);
   transition: border-color 180ms ease;
 }
 .author-main :is(input, textarea)::placeholder {
@@ -235,7 +235,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--corner-md);
   overflow: hidden;
   box-shadow: var(--shadow-paper);
 }
@@ -259,7 +259,7 @@
 }
 .author-login-description {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 2;
   overflow-wrap: anywhere;
 }
@@ -274,7 +274,7 @@
   display: flex;
   align-items: flex-start;
   gap: 15px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .author-login-features svg {
   flex: none;
@@ -286,7 +286,7 @@
   display: block;
   margin-top: 3px;
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .author-login-folio {
   margin-top: auto;
@@ -324,13 +324,13 @@
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .author-login-steps li > span {
   margin-right: 10px;
   font-family: var(--serif-en);
   font-variant-numeric: lining-nums tabular-nums;
-  font-size: 15px;
+  font-size: var(--fs-sm);
 }
 .author-login-steps .is-current {
   border-color: var(--ochre);
@@ -359,10 +359,10 @@
   background: var(--paper-deep);
   border: 1px solid var(--line);
   border-left: 3px solid var(--ochre);
-  border-radius: 2px;
+  border-radius: var(--corner-sm);
   margin: 20px 0;
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 .author-message-error {
@@ -380,7 +380,7 @@
   gap: 14px;
   min-height: 280px;
   color: var(--ink-faint);
-  font-size: 14px;
+  font-size: var(--fs-sm);
 }
 .author-account {
   display: flex;
@@ -389,7 +389,7 @@
   justify-content: space-between;
   gap: 26px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--corner-md);
   padding: 25px 28px;
   background: color-mix(in srgb, var(--paper-deep) 45%, transparent);
 }
@@ -408,11 +408,11 @@
   border-radius: 50%;
   color: var(--ochre);
   font-family: var(--serif-kai);
-  font-size: 24px;
+  font-size: var(--fs-xl);
   background: var(--paper);
 }
 .author-account-label {
-  font-size: 15px;
+  font-size: var(--fs-sm);
 }
 .author-account-caption {
   margin-top: 3px;
@@ -437,12 +437,12 @@
 }
 .author-account-session p {
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .author-account-session .author-button-quiet {
   padding: 8px 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .author-toolbar {
   gap: 12px;
@@ -465,13 +465,13 @@
   align-items: center;
   gap: 14px;
   margin: 0 0 18px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .author-filter select {
   width: 150px;
   min-height: 44px;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .author-list {
   border-top: 1px solid var(--line);
@@ -493,7 +493,7 @@
   gap: 7px;
   padding: 3px 9px;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: var(--corner-sm);
   color: var(--ink-soft);
   font-size: 11px;
   letter-spacing: 0.08em;
@@ -526,7 +526,7 @@
 .author-card-topic,
 .author-card-meta {
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .author-card-topic {
   margin-left: auto;
@@ -541,7 +541,7 @@
   border-left: 2px solid var(--ochre);
   color: var(--ink-soft);
   background: var(--paper-deep);
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .author-review-note > span {
   display: block;
@@ -551,7 +551,7 @@
 }
 .author-featured-note {
   color: var(--ochre);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   margin-top: 10px;
 }
 .author-card .author-actions {
@@ -561,7 +561,7 @@
 .author-card .author-actions a {
   padding: 8px 12px;
   color: var(--ochre);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .author-empty {
   display: flex;
@@ -572,11 +572,11 @@
   border-bottom: 1px solid var(--line);
   color: var(--ink-soft);
   text-align: center;
-  font-size: 15px;
+  font-size: var(--fs-sm);
 }
 .author-empty > span:last-child {
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .author-empty-icon {
   display: grid;
@@ -596,7 +596,7 @@
 .author-panel {
   border: 1px solid var(--line);
   border-top: 2px solid var(--ochre);
-  border-radius: 3px;
+  border-radius: var(--corner-sm);
   padding: 30px;
   margin-top: 36px;
   box-shadow: var(--shadow-paper);
@@ -608,7 +608,7 @@
 .author-panel > p:not(.author-kicker) {
   margin-top: 12px;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .author-panel .author-toolbar {
   margin: 12px 0;
@@ -641,7 +641,7 @@
 }
 .author-main .author-revision-heading {
   margin-top: 32px;
-  font-size: 17px;
+  font-size: var(--fs-base);
 }
 .author-panel details {
   padding: 12px 0;
@@ -652,7 +652,7 @@
   min-height: 44px;
   padding: 10px 0;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .author-panel summary::marker {
   color: var(--ochre);
@@ -662,7 +662,7 @@
 }
 .author-panel details > p {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .author-panel > .author-actions {
   margin-top: 24px;
@@ -697,7 +697,7 @@
     padding: 18px 20px 12px;
   }
   .author-top .author-brand {
-    font-size: 17px;
+    font-size: var(--fs-base);
   }
   .author-top nav {
     width: 100%;
@@ -718,7 +718,7 @@
   }
   .author-intro {
     max-width: 27em;
-    font-size: 13px;
+    font-size: var(--fs-xs);
   }
   .author-login {
     grid-template-columns: 1fr;
@@ -730,7 +730,7 @@
   }
   .author-login-title {
     margin: 14px 0 12px;
-    font-size: 25px;
+    font-size: var(--fs-xl);
     line-height: 1.65;
   }
   .author-login-features,
@@ -742,7 +742,7 @@
     padding: 28px 24px;
   }
   .author-login-form h2 {
-    font-size: 20px;
+    font-size: var(--fs-md);
   }
   .author-login-steps {
     margin: 22px 0;
@@ -790,7 +790,7 @@
     padding: 24px 0;
   }
   .author-card h3 {
-    font-size: 20px;
+    font-size: var(--fs-md);
   }
   .author-card-topic {
     font-size: 11px;
@@ -801,11 +801,11 @@
   .author-card .author-actions button,
   .author-card .author-actions a {
     padding-inline: 11px;
-    font-size: 12px;
+    font-size: var(--fs-xs);
   }
   .author-empty {
     padding-inline: 0;
-    font-size: 14px;
+    font-size: var(--fs-sm);
   }
   .author-panel {
     padding: 22px 18px;
@@ -816,7 +816,7 @@
   .author-panel .author-manuscript-body {
     padding: 20px 0;
     background: transparent;
-    font-size: 15px;
+    font-size: var(--fs-sm);
   }
   .author-review-form {
     padding: 16px;

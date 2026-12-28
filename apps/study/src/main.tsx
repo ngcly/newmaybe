@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import './index.css';
 import App from './App.tsx';
-import ErrorBoundary from './components/ErrorBoundary.tsx';
+import ErrorBoundary from '@newmaybe/ui/ErrorBoundary';
 import { syncBrowserTheme } from '@newmaybe/design-tokens/browser-theme';
 
 syncBrowserTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');

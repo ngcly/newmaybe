@@ -160,7 +160,7 @@ function tokenize(text: string): string[] {
   return tokens;
 }
 
-export const extractKeywords = (query: string): string[] => [...new Set(tokenize(query))];
+const extractKeywords = (query: string): string[] => [...new Set(tokenize(query))];
 
 /** Split a document into paragraph-aligned chunks and select the highest-scoring passages for the query. */
 function selectRelevantExcerpt(content: string, budget: number, keywords: string[]): string {
@@ -257,7 +257,7 @@ export function buildReferenceContext(
   return { context, sources };
 }
 
-export const getContentUrl = (): string =>
+const getContentUrl = (): string =>
   resolveSubdomainBrowser('https://newmaybe.com/all-content.json');
 
 // 获取所有文章数据

@@ -1,5 +1,3 @@
-export type { CardType, ExportFormat, CardTheme } from './features/creative/types';
-
 export type Tab = 'poster' | 'card' | 'formatter' | 'inspiration' | 'assets';
 
 export type ThemeType = 'paper' | 'dark' | 'ochre' | 'bamboo' | 'sunset' | 'cinnabar' | 'withered';

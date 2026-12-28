@@ -49,12 +49,59 @@ export default [
     },
   },
 
-  // TypeScript files — relaxed rules for an existing codebase
+  // Architectural import boundaries
+  {
+    files: ['apps/*/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@fontsource/*'],
+              message:
+                'Do not import @fontsource/* in apps; use shared fonts from @newmaybe/shared-styles.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'apps/club/src/{components,hooks,lib}/**/*.{ts,tsx}',
+      'apps/club/src/{App,AppRouter,main}.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@fontsource/*'],
+              message:
+                'Do not import @fontsource/* in apps; use shared fonts from @newmaybe/shared-styles.',
+            },
+            {
+              group: ['./server/*', '../server/*', '**/server/*'],
+              allowTypeImports: true,
+              message:
+                'Club browser code must not runtime-import Worker server modules (use `import type` if only types are needed).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // TypeScript files — strict no-any and no-unused-vars
   {
     files: ['**/*.{ts,tsx,mts,cts}'],
     rules: {
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-empty-object-type': 'off',
     },
   },
@@ -63,7 +110,7 @@ export default [
   {
     files: ['**/*.{js,jsx,mjs,cjs}'],
     rules: {
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
 

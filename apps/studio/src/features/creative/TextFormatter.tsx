@@ -1,23 +1,12 @@
 import { loadDraft, saveDraft, INITIAL_SAVE_STATUS } from '../../lib/draft-storage';
 import { useState } from 'react';
 import type { ExportFormat } from './types';
+import { formatCjkText, formatForExport, type FormatStats } from './text-formatter';
 
 const STORAGE_KEY_FORMATTER = 'newmaybe:studio:draft:formatter:v2';
 
 const SAMPLE_TEXT =
   '今天在读Roland Barthes的《恋人絮语》,觉得里面的句子很有触感,比如"语言是一次皮肤的接触",于是记录在Newmaybe数字花园上。项目使用React19与TailwindCSS构建,拥有100%的极简东方质感。';
-
-function convertToNotionJSON(text: string) {
-  const paragraphs = text.split(/\n+/).filter((p) => p.trim());
-  const blocks = paragraphs.map((p) => ({
-    object: 'block',
-    type: 'paragraph',
-    paragraph: {
-      rich_text: [{ type: 'text', text: { content: p } }],
-    },
-  }));
-  return JSON.stringify(blocks, null, 2);
-}
 
 export default function TextFormatter() {
   const [inputText, setInputText] = useState(() =>
@@ -25,12 +14,7 @@ export default function TextFormatter() {
   );
   const [outputText, setOutputText] = useState('');
   const [saveStatus, setSaveStatus] = useState(INITIAL_SAVE_STATUS);
-  const [formatStats, setFormatStats] = useState<{
-    originalChars: number;
-    formattedChars: number;
-    spaces: number;
-    symbols: number;
-  } | null>(null);
+  const [formatStats, setFormatStats] = useState<FormatStats | null>(null);
   const [copyMsg, setCopyMsg] = useState(false);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('text');
 
@@ -50,93 +34,26 @@ export default function TextFormatter() {
   };
 
   const handleFormat = () => {
-    const text = inputText;
-    let spacesCount = 0;
-    let symbolsCount = 0;
-
-    if (!text.trim()) {
-      setOutputText('');
-      setFormatStats(null);
-      return;
-    }
-
-    const cnRegex = /[一-龥]/;
-    const enRegex = /[A-Za-z0-9]/;
-
-    let formattedText = '';
-    for (let i = 0; i < text.length; i++) {
-      formattedText += text[i];
-      if (i < text.length - 1) {
-        const current = text[i];
-        const next = text[i + 1];
-        if (
-          (cnRegex.test(current) && enRegex.test(next)) ||
-          (enRegex.test(current) && cnRegex.test(next))
-        ) {
-          formattedText += ' ';
-          spacesCount++;
-        }
-      }
-    }
-
-    const punctuationMap: Record<string, string> = {
-      ',': '，',
-      '.': '。',
-      '?': '？',
-      '!': '！',
-      ':': '：',
-      ';': '；',
-    };
-
-    let finalProcessed = formattedText.replace(
-      /([一-龥])([,.?!:;])|([,.?!:;])([一-龥])/g,
-      (_match, p1?: string, p2?: string, p3?: string, p4?: string) => {
-        symbolsCount++;
-        if (p1 && p2) return p1 + (punctuationMap[p2] || p2);
-        if (p3 && p4) return (punctuationMap[p3] || p3) + p4;
-        return _match;
-      },
-    );
-
-    finalProcessed = finalProcessed.replace(/ {2,}/g, ' ');
-
-    setOutputText(finalProcessed);
-    setFormatStats({
-      originalChars: text.length,
-      formattedChars: finalProcessed.length,
-      spaces: spacesCount,
-      symbols: symbolsCount,
-    });
+    const { output, stats } = formatCjkText(inputText);
+    setOutputText(output);
+    setFormatStats(stats);
   };
 
   const handleCopy = () => {
-    let textToCopy = outputText;
-    if (exportFormat === 'markdown') {
-      textToCopy = outputText
-        .split('\n\n')
-        .map((p) => `> ${p}`)
-        .join('\n>\n');
-    } else if (exportFormat === 'notion') {
-      textToCopy = convertToNotionJSON(outputText);
-    }
+    const textToCopy = formatForExport(outputText, exportFormat);
     void navigator.clipboard.writeText(textToCopy);
     setCopyMsg(true);
     setTimeout(() => setCopyMsg(false), 2200);
   };
 
   const handleDownloadFile = () => {
-    let content = outputText;
-    let filename = 'formatted-text.txt';
-    if (exportFormat === 'markdown') {
-      content = outputText
-        .split('\n\n')
-        .map((p) => `> ${p}`)
-        .join('\n>\n');
-      filename = 'formatted-quote.md';
-    } else if (exportFormat === 'notion') {
-      content = convertToNotionJSON(outputText);
-      filename = 'notion-blocks.json';
-    }
+    const content = formatForExport(outputText, exportFormat);
+    const filename =
+      exportFormat === 'markdown'
+        ? 'formatted-quote.md'
+        : exportFormat === 'notion'
+          ? 'notion-blocks.json'
+          : 'formatted-text.txt';
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -146,17 +63,7 @@ export default function TextFormatter() {
     URL.revokeObjectURL(url);
   };
 
-  const displayText = (() => {
-    if (!outputText) return '';
-    if (exportFormat === 'notion') return convertToNotionJSON(outputText);
-    if (exportFormat === 'markdown') {
-      return outputText
-        .split('\n\n')
-        .map((p) => `> ${p}`)
-        .join('\n>\n');
-    }
-    return outputText;
-  })();
+  const displayText = outputText ? formatForExport(outputText, exportFormat) : '';
 
   const formatNames: Record<ExportFormat, string> = {
     text: '纯文本',

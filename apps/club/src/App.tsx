@@ -2,45 +2,23 @@ import { useClubFeed } from './hooks/useClubFeed';
 import { usePageMetadata } from './hooks/usePageMetadata';
 import { useArticleRoute } from './hooks/useArticleRoute';
 import { useReaderPreferences } from './hooks/useReaderPreferences';
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { resolveSubdomainBrowser as resolveSubdomain } from '@newmaybe/content/utils';
-import {
-  Sparkles,
-  Clock,
-  BookOpen,
-  ArrowUpRight,
-  ArrowRight,
-  Feather,
-  RefreshCw,
-  Search,
-  X,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { Article, ArticleSummary, Comment, FeedFilter } from './types';
 import { TOPICS } from './data/topics';
 import { ClubAPI, getCachedComments } from './lib/api';
 import { initialArticle } from './lib/initial-article';
 import Navbar from './components/Navbar';
 import ArticleCard from './components/ArticleCard';
-import TopicCard from './components/TopicCard';
-import ArticleReaderSkeleton from './components/ArticleReaderSkeleton';
-import FeaturedInvitation from './components/FeaturedInvitation';
+import ClubArticleView from './components/ClubArticleView';
+import ClubFeedToolbar from './components/ClubFeedToolbar';
+import ClubFeedEmpty from './components/ClubFeedEmpty';
+import ClubSidebar from './components/ClubSidebar';
+import ClubTopicsView from './components/ClubTopicsView';
+import { ClubFooter, ClubHero } from './components/ClubPlazaChrome';
+import { revealUnderNav } from './lib/reveal-under-nav';
 import './club.css';
-
-const ArticleReader = lazy(() => import('./components/ArticleReader'));
-
-const SIDEBAR_SERIES = 4;
-
-/** Scroll an element up to just below the sticky header, unless it already sits near the top. */
-function revealUnderNav(element: Element) {
-  const navBottom = document.querySelector('.club-nav')?.getBoundingClientRect().bottom ?? 0;
-  const top = element.getBoundingClientRect().top;
-  const visible = window.visualViewport?.height ?? window.innerHeight;
-  if (top >= navBottom && top <= navBottom + visible * 0.25) return;
-  window.scrollTo({
-    top: window.scrollY + top - navBottom - 16,
-    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-  });
-}
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'plaza' | 'topics'>('plaza');
@@ -378,254 +356,70 @@ export default function App() {
       />
 
       <main id="club-main" className="club-main" tabIndex={-1}>
-        {activeArticleId && selectedArticle?.id === activeArticleId ? (
-          <Suspense
-            fallback={
-              <ArticleReaderSkeleton
-                summary={selectedArticle}
-                theme={preferences.theme}
-                onBack={() => selectArticle(null)}
-              />
-            }
-          >
-            <ArticleReader
-              key={selectedArticle.id}
-              article={selectedArticle}
-              allArticles={articles}
-              comments={commentsMap[selectedArticle.id] ?? null}
-              commentsFailed={articleFailed && !commentsMap[selectedArticle.id]}
-              onRetryComments={() => setSyncVersion((version) => version + 1)}
-              preferences={preferences}
-              onPreferencesChange={setPreferences}
-              onResetPreferences={resetPreferences}
-              onBack={() => selectArticle(null)}
-              onSelectArticle={selectArticle}
-              onLikeArticle={handleLikeArticle}
-              onAddComment={handleAddComment}
-              onLikeComment={handleLikeComment}
-            />
-          </Suspense>
-        ) : activeArticleId && !invalidPath && articleLoading ? (
-          <ArticleReaderSkeleton
-            summary={articles.find((article) => article.id === activeArticleId) ?? null}
-            theme={preferences.theme}
+        {activeArticleId || invalidPath ? (
+          <ClubArticleView
+            activeArticleId={activeArticleId}
+            invalidPath={invalidPath}
+            articleLoading={articleLoading}
+            articleFailed={articleFailed}
+            selectedArticle={selectedArticle}
+            articles={articles}
+            comments={selectedArticle ? (commentsMap[selectedArticle.id] ?? null) : null}
+            preferences={preferences}
+            onPreferencesChange={setPreferences}
+            onResetPreferences={resetPreferences}
             onBack={() => selectArticle(null)}
+            onSelectArticle={selectArticle}
+            onRetry={() => setSyncVersion((version) => version + 1)}
+            onLikeArticle={handleLikeArticle}
+            onAddComment={handleAddComment}
+            onLikeComment={handleLikeComment}
           />
-        ) : activeArticleId || invalidPath ? (
-          <div className="club-empty club-page-state">
-            <BookOpen aria-hidden="true" />
-            <h1>{articleFailed ? '此篇暂时无法读取' : '此篇未能寻得'}</h1>
-            <p role="status">
-              {articleFailed ? '雅集暂时没有回音，请稍后再试。' : '篇章不存在，或已被作者收回。'}
-            </p>
-            <div className="club-empty-actions">
-              {articleFailed && (
-                <button
-                  className="club-outline-button"
-                  onClick={() => setSyncVersion((version) => version + 1)}
-                >
-                  <RefreshCw aria-hidden="true" />
-                  重新读取
-                </button>
-              )}
-              <button className="club-text-link" onClick={() => selectArticle(null)}>
-                返回雅集广场 <ArrowRight aria-hidden="true" />
-              </button>
-            </div>
-          </div>
         ) : currentTab === 'plaza' ? (
           <div className="club-container">
-            {searching ? (
-              <h1 className="sr-only">文友雅集</h1>
-            ) : (
-              <>
-                <section className="club-hero" aria-labelledby="club-title">
-                  <div>
-                    <p className="club-eyebrow">NEWMAYBE · A GATHERING OF WORDS</p>
-                    <h1 id="club-title">
-                      文友雅集
-                      <span className="club-title-seal" aria-hidden="true">
-                        文以会友
-                      </span>
-                    </h1>
-                    <p className="club-hero-motto">字里相逢，行间留白。</p>
-                  </div>
-                  <div className="club-hero-note">
-                    <span className="club-note-label">给愿意慢下来的人</span>
-                    <a href="/me" className="club-text-link">
-                      把故事写下来 <ArrowUpRight aria-hidden="true" />
-                    </a>
-                  </div>
-                </section>
-
-                <FeaturedInvitation />
-              </>
-            )}
+            {searching ? <h1 className="sr-only">文友雅集</h1> : <ClubHero />}
 
             <section className="club-feed-section" aria-labelledby="club-feed-title">
               <h2 id="club-feed-title" className="sr-only">
                 翻开新的一页
               </h2>
-              <div className="club-feed-toolbar" ref={feedToolbar}>
-                <div className="club-feed-tabs" role="group" aria-label="篇章排序">
-                  {(
-                    [
-                      { value: 'featured', label: '卷首精选', Icon: Sparkles },
-                      { value: 'latest', label: '最新录入', Icon: Clock },
-                      { value: 'series', label: '专栏连载', Icon: BookOpen },
-                    ] as const
-                  ).map(({ value, label, Icon }) => (
-                    <button
-                      key={value}
-                      aria-pressed={feedFilter === value}
-                      onClick={() => {
-                        setFeedFilter(value);
-                        setSelectedTopicId(null);
-                      }}
-                    >
-                      <Icon aria-hidden="true" />
-                      {label}
-                      {value === 'series' && seriesCount ? (
-                        <span className="club-tab-count">
-                          {seriesCount}
-                          <span className="sr-only"> 部</span>
-                        </span>
-                      ) : null}
-                    </button>
-                  ))}
-                </div>
-                {shownTotal !== null && (
-                  <span className="club-feed-total">共 {shownTotal} 篇文字</span>
-                )}
-              </div>
-              <div
-                className="club-topic-filters"
-                role="group"
-                aria-label="按专题筛选"
-                ref={topicChips}
-              >
-                <button
-                  onClick={() => setSelectedTopicId(null)}
-                  aria-pressed={selectedTopicId === null}
-                >
-                  全部专题
-                  {shownTotal !== null ? <span aria-hidden="true">({shownTotal})</span> : null}
-                </button>
-                {TOPICS.map((topic) => {
-                  const count = chipCount(topic.id);
-                  return (
-                    <button
-                      key={topic.id}
-                      onClick={() => setSelectedTopicId(topic.id)}
-                      onFocus={(event) =>
-                        event.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-                      }
-                      aria-pressed={selectedTopicId === topic.id}
-                      aria-label={
-                        count
-                          ? `${topic.name}，${count} 篇`
-                          : count === 0
-                            ? `${topic.name}，暂无文章`
-                            : topic.name
-                      }
-                    >
-                      <span className="club-topic-chip-icon" aria-hidden="true">
-                        {topic.icon}
-                      </span>
-                      {topic.name}
-                      {count !== null ? <span aria-hidden="true">({count})</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="sr-only" aria-live="polite">
-                {activeTopic && !searching && countsReady
-                  ? `${activeTopic.name}，${nextOffset === null ? displayedArticles.length : (chipCount(activeTopic.id) ?? displayedArticles.length)} 篇`
-                  : ''}
-              </p>
-              {searching && (
-                <div className="club-filter-summary" role="status" ref={filterSummary}>
-                  <Search aria-hidden="true" />
-                  <span>
-                    {activeTopic ? `${activeTopic.name} · ` : ''}
-                    {`包含“${trimmedQuery}”的篇章`}
-                    {!feedLoading && !feedOffline && nextOffset === null
-                      ? ` · 共 ${displayedArticles.length} 篇`
-                      : ''}
-                  </span>
-                  <button className="club-text-link" onClick={() => setSearchQuery('')}>
-                    清空搜索
-                    <X aria-hidden="true" />
-                  </button>
-                </div>
-              )}
+              <ClubFeedToolbar
+                feedToolbar={feedToolbar}
+                topicChips={topicChips}
+                filterSummary={filterSummary}
+                feedFilter={feedFilter}
+                seriesCount={seriesCount}
+                shownTotal={shownTotal}
+                selectedTopicId={selectedTopicId}
+                activeTopic={activeTopic}
+                searching={searching}
+                countsReady={countsReady}
+                nextOffset={nextOffset}
+                displayedCount={displayedArticles.length}
+                feedLoading={feedLoading}
+                feedOffline={feedOffline}
+                trimmedQuery={trimmedQuery}
+                chipCount={chipCount}
+                onSelectFilter={(value) => {
+                  setFeedFilter(value);
+                  setSelectedTopicId(null);
+                }}
+                onSelectTopic={setSelectedTopicId}
+                onClearSearch={() => setSearchQuery('')}
+              />
               <div className="club-reading-layout">
                 <div className="club-feed" aria-busy={feedLoading}>
-                  {feedLoading && displayedArticles.length === 0 ? (
-                    <div className="club-loading" role="status">
-                      <span className="club-loading-label">
-                        <BookOpen aria-hidden="true" />
-                        正在加载篇章…
-                      </span>
-                      {[0, 1, 2].map((item) => (
-                        <div key={item} className="club-skeleton" aria-hidden="true">
-                          <i />
-                          <i />
-                          <i />
-                        </div>
-                      ))}
-                    </div>
-                  ) : feedOffline && displayedArticles.length === 0 ? (
-                    <div className="club-empty" role="status">
-                      <BookOpen aria-hidden="true" />
-                      <h3>篇章暂时未能送达</h3>
-                      <p>
-                        暂时无法连接雅集，请稍后重试。
-                        <br />
-                        也可以先翻阅本期特刊，读一段慢时光。
-                      </p>
-                      <button
-                        className="club-outline-button"
-                        onClick={() => setSyncVersion((version) => version + 1)}
-                      >
-                        <RefreshCw aria-hidden="true" />
-                        重新加载
-                      </button>
-                    </div>
-                  ) : displayedArticles.length === 0 &&
-                    activeTopic &&
-                    !searching &&
-                    feedFilter !== 'series' ? (
-                    <div className="club-empty club-empty--invite">
-                      <Feather aria-hidden="true" />
-                      <h3>「{activeTopic.name}」还在等第一篇文字</h3>
-                      <p>{activeTopic.desc}</p>
-                      <div className="club-empty-actions">
-                        <a href="/me" className="club-text-link">
-                          写下第一篇 <ArrowUpRight aria-hidden="true" />
-                        </a>
-                      </div>
-                    </div>
-                  ) : displayedArticles.length === 0 ? (
-                    <div className="club-empty">
-                      <Feather aria-hidden="true" />
-                      <h3>{hasFilters ? '未找到相关文稿' : '新的一页，静候落笔'}</h3>
-                      <p>
-                        {hasFilters
-                          ? '换一个关键词或专题，或许会遇见另一段共鸣。'
-                          : '每一篇用心写下的文字，都值得被认真读到。'}
-                      </p>
-                      <div className="club-empty-actions">
-                        {hasFilters && (
-                          <button className="club-outline-button" onClick={resetFilters}>
-                            重置筛选
-                          </button>
-                        )}
-                        <a href="/me" className="club-text-link">
-                          即刻落笔投稿 <ArrowUpRight aria-hidden="true" />
-                        </a>
-                      </div>
-                    </div>
+                  {displayedArticles.length === 0 ? (
+                    <ClubFeedEmpty
+                      feedLoading={feedLoading}
+                      feedOffline={feedOffline}
+                      activeTopic={activeTopic}
+                      searching={searching}
+                      feedFilter={feedFilter}
+                      hasFilters={hasFilters}
+                      onRetry={() => setSyncVersion((version) => version + 1)}
+                      onResetFilters={resetFilters}
+                    />
                   ) : (
                     <>
                       {feedOffline && (
@@ -669,151 +463,41 @@ export default function App() {
                     )}
                 </div>
 
-                <aside className="club-sidebar" aria-label="雅集导览">
-                  <div
-                    className={`club-sidebar-inner${sidebarFits ? ' is-sticky' : ''}`}
-                    ref={sidebarInner}
-                  >
-                    {seriesList.length > 0 && (
-                      <section className="club-sidebar-section">
-                        <h3 className="club-sidebar-title">把日子，写成一卷</h3>
-                        {seriesList.slice(0, SIDEBAR_SERIES).map((series) => (
-                          <button
-                            className="club-series-item"
-                            key={series.title}
-                            onClick={() => {
-                              setSearchQuery(series.title);
-                              setFeedFilter('series');
-                              setSelectedTopicId(null);
-                            }}
-                          >
-                            <BookOpen aria-hidden="true" />
-                            <span>
-                              <strong>{series.title}</strong>
-                              <small>
-                                {series.author} · {series.count} 卷连载
-                              </small>
-                            </span>
-                            <ArrowUpRight aria-hidden="true" />
-                          </button>
-                        ))}
-                        {seriesList.length > SIDEBAR_SERIES && (
-                          <button
-                            className="club-text-link"
-                            onClick={() => {
-                              setRevealRequest((request) => request + 1);
-                              setSearchQuery('');
-                              setSelectedTopicId(null);
-                              setFeedFilter('series');
-                            }}
-                          >
-                            全部 {seriesList.length} 部连载 <ArrowRight aria-hidden="true" />
-                          </button>
-                        )}
-                      </section>
-                    )}
-                    <section className="club-sidebar-section club-sidebar-topics">
-                      <div className="club-sidebar-head">
-                        <h3 className="club-sidebar-title">推荐专题分类</h3>
-                        <button
-                          type="button"
-                          className="club-sidebar-more"
-                          onClick={() => setCurrentTab('topics')}
-                        >
-                          全部专题 →
-                        </button>
-                      </div>
-                      <div className="club-sidebar-topic-list">
-                        {TOPICS.map((topic) => {
-                          const count = chipCount(topic.id);
-                          return (
-                            <button
-                              type="button"
-                              key={topic.id}
-                              aria-pressed={selectedTopicId === topic.id}
-                              className="club-sidebar-topic-item"
-                              onClick={() => selectTopicFromElsewhere(topic.id)}
-                            >
-                              <span className="club-sidebar-topic-name">
-                                <span aria-hidden="true">{topic.icon}</span>
-                                <span>{topic.name}</span>
-                              </span>
-                              {count !== null && (
-                                <span className="club-sidebar-topic-count">{count} 篇</span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </section>
-                    <section className="club-editor-note">
-                      <Feather aria-hidden="true" />
-                      <h3>留白之约</h3>
-                      <p>
-                        不必追赶热闹，
-                        <br />
-                        只需诚实地记录与表达。
-                      </p>
-                      <ul>
-                        <li>以原创文字，安放真实体验。</li>
-                        <li>让每一次回应，都温和而有分寸。</li>
-                        <li>慢笔深思，见字如晤。</li>
-                      </ul>
-                      <a href="/me" className="club-text-link">
-                        我要投稿至雅集 <ArrowUpRight aria-hidden="true" />
-                      </a>
-                    </section>
-                  </div>
-                </aside>
+                <ClubSidebar
+                  sidebarFits={sidebarFits}
+                  sidebarInner={sidebarInner}
+                  seriesList={seriesList}
+                  selectedTopicId={selectedTopicId}
+                  chipCount={chipCount}
+                  onSelectSeries={(title) => {
+                    setSearchQuery(title);
+                    setFeedFilter('series');
+                    setSelectedTopicId(null);
+                  }}
+                  onShowAllSeries={() => {
+                    setRevealRequest((request) => request + 1);
+                    setSearchQuery('');
+                    setSelectedTopicId(null);
+                    setFeedFilter('series');
+                  }}
+                  onShowAllTopics={() => setCurrentTab('topics')}
+                  onSelectTopic={selectTopicFromElsewhere}
+                />
               </div>
             </section>
           </div>
         ) : (
-          <div className="club-container club-collections">
-            <div className="club-collection-intro">
-              <p className="club-collection-eyebrow" lang="en">
-                Featured Collections
-              </p>
-              <h1>
-                专题文集 <span>· 卷册分类</span>
-              </h1>
-              <p>按不同情境与意象收录的文友篇章，点击任意专题即可进入文集精选。</p>
-            </div>
-            <div className="club-topic-grid">
-              {TOPICS.map((topic) => (
-                <TopicCard
-                  key={topic.id}
-                  topic={{ ...topic, articleCount: topicCount(topic.id) }}
-                  isSelected={selectedTopicId === topic.id}
-                  onSelect={(topicId) => {
-                    selectTopicFromElsewhere(topicId);
-                    setCurrentTab('plaza');
-                  }}
-                />
-              ))}
-            </div>
-            <p className="club-collection-colophon">五个专题，无数种看见世界的方式。</p>
-          </div>
+          <ClubTopicsView
+            selectedTopicId={selectedTopicId}
+            topicCount={topicCount}
+            onSelectTopic={(topicId) => {
+              selectTopicFromElsewhere(topicId);
+              setCurrentTab('plaza');
+            }}
+          />
         )}
       </main>
-      <footer className="club-footer">
-        <div className="club-container">
-          <div>
-            <a href="/" className="club-footer-brand">
-              newmaybe<span>.club</span>
-            </a>
-            <p>字里相逢，行间留白。</p>
-          </div>
-          <nav aria-label="更多空间">
-            <a href="/featured">一期一文</a>
-            <a href={resolveSubdomain('https://studio.newmaybe.com')}>创作工坊</a>
-            <a href={resolveSubdomain('https://newmaybe.com')}>
-              返回主站 <ArrowUpRight aria-hidden="true" />
-            </a>
-          </nav>
-          <span className="club-footer-signature">以文会友 · 以字记时</span>
-        </div>
-      </footer>
+      <ClubFooter resolveSubdomain={resolveSubdomain} />
     </div>
   );
 }

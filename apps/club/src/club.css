@@ -72,16 +72,16 @@
   padding: 7px 5px;
   border: 1px solid var(--cinnabar);
   color: var(--cinnabar-text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-family: var(--serif-kai);
   letter-spacing: 0.15em;
   line-height: 1.25;
   writing-mode: vertical-rl;
-  border-radius: 2px;
+  border-radius: var(--corner-sm);
   transform: rotate(3deg);
 }
 .club-hero-motto {
-  font-size: 15px;
+  font-size: var(--fs-sm);
   letter-spacing: 0.2em;
   color: var(--ink-soft);
 }
@@ -101,7 +101,7 @@
 }
 .club-note-label {
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.1em;
 }
 .club-text-link {
@@ -110,7 +110,7 @@
   gap: 9px;
   min-height: 44px;
   color: var(--ochre);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   text-decoration: none;
   transition: color 0.2s;
 }
@@ -152,7 +152,7 @@
   color: var(--ochre);
 }
 .club-edition-caption {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   color: var(--ink-soft);
 }
@@ -178,7 +178,7 @@
   color: var(--ochre);
 }
 .club-featured-description {
-  font-size: 14px;
+  font-size: var(--fs-sm);
   color: var(--ink-soft);
   line-height: 1.9;
   /* 预告只留一行；全文在刊里。 */
@@ -194,7 +194,7 @@
   gap: 0 24px;
 }
 .club-featured-byline {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ink-faint);
 }
 .club-featured-archive {
@@ -205,7 +205,7 @@
   gap: 22px;
   border-left: 1px solid var(--line);
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   transition:
     background 0.2s,
     color 0.2s;
@@ -246,7 +246,7 @@
   min-height: 58px;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -303,7 +303,7 @@
   font-variant-numeric: tabular-nums;
 }
 .club-topic-filters button .club-topic-chip-icon {
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 1;
 }
 .club-topic-filters button[aria-pressed='true'] {
@@ -332,7 +332,7 @@
   background: var(--paper-deep);
   margin: 0 0 24px;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .club-filter-summary > svg {
@@ -367,7 +367,7 @@
   flex-wrap: wrap;
   gap: 4px 20px;
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .club-article-author {
   display: flex;
@@ -376,7 +376,7 @@
   gap: 8px;
 }
 .club-article-author > span:first-child {
-  font-size: 13px;
+  font-size: var(--fs-xs);
   color: var(--ink-soft);
 }
 .club-article-flag {
@@ -459,7 +459,7 @@
 .club-article-quote {
   max-width: 42em;
   font-family: var(--serif-kai);
-  font-size: 16px;
+  font-size: var(--fs-base);
   color: var(--ochre);
   border-left: 2px solid var(--line);
   padding-left: 14px;
@@ -471,7 +471,7 @@
 }
 .club-article-summary {
   max-width: 42em;
-  font-size: 15px;
+  font-size: var(--fs-sm);
   line-height: 1.95;
   color: var(--ink-soft);
   display: -webkit-box;
@@ -486,7 +486,7 @@
   flex-wrap: wrap;
   gap: 10px;
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   margin-top: 16px;
   font-variant-numeric: tabular-nums;
 }
@@ -528,7 +528,7 @@
   margin-bottom: 32px;
 }
 .club-sidebar-title {
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 .club-series-item {
@@ -552,13 +552,13 @@
 }
 .club-series-item strong {
   display: block;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 400;
   overflow-wrap: anywhere;
 }
 .club-series-item small {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ink-faint);
   margin-top: 4px;
 }
@@ -578,13 +578,13 @@
   margin-bottom: 20px;
 }
 .club-editor-note h3 {
-  font-size: 23px;
+  font-size: var(--fs-lg);
   letter-spacing: 0.1em;
   margin: 7px 0 14px;
   font-weight: 500;
 }
 .club-editor-note > p {
-  font-size: 13px;
+  font-size: var(--fs-xs);
   color: var(--ink-soft);
   line-height: 2;
 }
@@ -595,7 +595,7 @@
   border-top: 1px solid var(--line);
 }
 .club-editor-note li {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ink-faint);
   margin-bottom: 8px;
   line-height: 1.8;
@@ -609,7 +609,7 @@
   min-height: 44px;
   border: 1px solid var(--line);
   padding: 10px 20px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ochre);
   transition:
     background 0.2s,
@@ -660,13 +660,13 @@
 }
 .club-empty h1,
 .club-empty h3 {
-  font-size: 21px;
+  font-size: var(--fs-lg);
   font-weight: 500;
   letter-spacing: 0.05em;
 }
 .club-empty p {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 2;
   margin: 12px 0 20px;
 }
@@ -688,7 +688,7 @@
 .club-feed-notice {
   background: var(--paper-deep);
   padding: 8px 14px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ink-soft);
 }
 .club-feed-notice button {
@@ -699,7 +699,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .club-loading-label svg {
   width: 16px;
@@ -714,7 +714,7 @@
   height: 12px;
   background: var(--paper-deep);
   margin-bottom: 18px;
-  border-radius: 2px;
+  border-radius: var(--corner-sm);
   animation: club-breathe 1.8s ease-in-out infinite alternate;
 }
 .club-skeleton i:first-child {
@@ -801,7 +801,7 @@
   margin-bottom: 14px;
 }
 .club-topic-icon {
-  font-size: 24px;
+  font-size: var(--fs-xl);
   line-height: 1;
 }
 .club-topic-count {
@@ -917,7 +917,7 @@
 .club-collection-colophon {
   text-align: center;
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   margin-top: 40px;
 }
@@ -934,7 +934,7 @@
 }
 .club-footer-brand {
   font-family: var(--serif-en);
-  font-size: 22px;
+  font-size: var(--fs-lg);
   letter-spacing: -0.04em;
 }
 .club-footer-brand span {
@@ -958,7 +958,7 @@
   align-items: center;
   gap: 5px;
   min-height: 44px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ink-soft);
 }
 .club-footer nav a:hover {
@@ -1026,11 +1026,11 @@
   .club-hero h1 {
     margin-top: 8px;
     gap: 18px;
-    font-size: 36px;
+    font-size: var(--fs-2xl);
     letter-spacing: 0.08em;
   }
   .club-hero-motto {
-    font-size: 14px;
+    font-size: var(--fs-sm);
   }
 
   .club-featured {
@@ -1047,18 +1047,18 @@
     padding: 8px 0;
   }
   .club-edition-number {
-    font-size: 28px;
+    font-size: var(--fs-xl);
     line-height: 1.2;
     order: 1;
   }
   .club-edition-caption {
-    font-size: 12px;
+    font-size: var(--fs-xs);
   }
   .club-featured-story {
     padding: 14px 20px 4px;
   }
   .club-featured h2 {
-    font-size: 23px;
+    font-size: var(--fs-lg);
   }
   .club-featured-description,
   .club-featured-archive {
@@ -1077,7 +1077,7 @@
   }
   .club-feed-tabs button {
     gap: 5px;
-    font-size: 12px;
+    font-size: var(--fs-xs);
     min-height: 54px;
   }
   /* 一行横滑，贴着屏幕两侧出血，不再占两行网格。 */
@@ -1128,15 +1128,15 @@
     margin: 7px 0 12px;
   }
   .club-article-title-row h3 {
-    font-size: 22px;
+    font-size: var(--fs-lg);
     line-height: 1.6;
   }
   .club-article-quote {
-    font-size: 15px;
+    font-size: var(--fs-sm);
     padding-left: 12px;
   }
   .club-article-summary {
-    font-size: 14px;
+    font-size: var(--fs-sm);
     -webkit-line-clamp: 3;
   }
   .club-article-reactions {
@@ -1147,10 +1147,10 @@
   }
   .club-empty h1,
   .club-empty h3 {
-    font-size: 20px;
+    font-size: var(--fs-md);
   }
   .club-empty p {
-    font-size: 12px;
+    font-size: var(--fs-xs);
   }
   .club-page-state {
     margin: 32px 20px;
@@ -1159,10 +1159,10 @@
     padding: 34px 0 28px;
   }
   .club-collection-intro h1 {
-    font-size: 32px;
+    font-size: var(--fs-2xl);
   }
   .club-collection-intro > p:last-child {
-    font-size: 13px;
+    font-size: var(--fs-xs);
   }
   .club-topic-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1231,7 +1231,7 @@
   gap: 6px;
   min-height: 44px;
   position: relative;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -1271,7 +1271,7 @@
   width: 44px;
   height: 44px;
   color: var(--ink-soft);
-  border-radius: 2px;
+  border-radius: var(--corner-sm);
   transition:
     background 0.2s,
     color 0.2s;
@@ -1290,7 +1290,7 @@
   align-items: center;
   padding: 0 10px;
   min-height: 44px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ink-soft);
 }
 .club-my-drafts:hover {
@@ -1306,8 +1306,8 @@
   background: var(--ink);
   color: var(--paper);
   border: 1px solid var(--ink);
-  border-radius: 2px;
-  font-size: 12px;
+  border-radius: var(--corner-sm);
+  font-size: var(--fs-xs);
   transition:
     background 0.2s,
     border-color 0.2s;
@@ -1344,7 +1344,7 @@
   padding: 2px 4px 2px 14px;
   background: var(--paper-deep);
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: var(--corner-sm);
 }
 .club-nav-search:focus-within {
   border-color: var(--ochre);
@@ -1360,7 +1360,7 @@
   min-width: 0;
   width: 0;
   min-height: 44px;
-  font-size: 16px;
+  font-size: var(--fs-base);
   background: transparent;
   outline: none;
 }
@@ -1435,7 +1435,7 @@
   .club-primary-nav button,
   .club-primary-nav a {
     flex: 1;
-    font-size: 12px;
+    font-size: var(--fs-xs);
   }
   .club-primary-nav button[aria-pressed='true']::after {
     left: 22%;

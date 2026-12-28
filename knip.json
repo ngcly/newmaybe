@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "rules": {
+    "files": "error",
+    "dependencies": "error",
+    "devDependencies": "error",
+    "unlisted": "error",
+    "binaries": "error",
+    "exports": "error",
+    "types": "error"
+  },
+  "ignore": ["apps/club/featured/**", "apps/study/public/sw.js"],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/normalize-texts.ts", "scripts/serve-fonts.ts"]
+    },
+    "apps/main": {
+      "ignoreDependencies": [
+        "@fontsource/cormorant-garamond",
+        "@fontsource/ma-shan-zheng",
+        "@fontsource/noto-serif-sc"
+      ]
+    }
+  }
+}
