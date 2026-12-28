@@ -12,11 +12,11 @@ export const SITE = {
 };
 
 export const NAV = [
-  { label: '文字', href: '/writing' },
-  { label: '念头', href: '/fragments' },
-  { label: '花园', href: '/garden' },
-  { label: '拾遗', href: '/excerpts' },
-  { label: '关于', href: '/about' },
+  { label: '文字', href: '/writing/' },
+  { label: '念头', href: '/fragments/' },
+  { label: '花园', href: '/garden/' },
+  { label: '拾遗', href: '/excerpts/' },
+  { label: '关于', href: '/about/' },
 ];
 
 export function resolveSubdomain(url: string): string {

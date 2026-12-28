@@ -20,6 +20,8 @@ interface Props {
   publishDate?: Date;
   /** 可选的页尾题记跋文（金句） */
   epigraph?: string;
+  /** 仅用于 404 等非收录页：输出 noindex 并省略 canonical */
+  noindex?: boolean;
 }
 
 const {
@@ -29,6 +31,7 @@ const {
   article = false,
   publishDate,
   epigraph,
+  noindex = false,
 } = Astro.props;
 
 const pageTitle = title ? `${title} · ${SITE.title}` : `${SITE.title} — ${SITE.tagline}`;
@@ -60,7 +63,7 @@ const currentPath = Astro.url.pathname;
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
 
     <!-- Open Graph -->
     <meta property="og:title" content={pageTitle} />

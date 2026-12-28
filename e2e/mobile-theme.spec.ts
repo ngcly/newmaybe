@@ -44,7 +44,7 @@ test('Main keeps a manual light theme through repeated Astro navigation on a dar
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('http://127.0.0.1:4401/');
   await page.locator('#themeToggle').click();
-  for (const href of ['/writing', '/about', '/writing']) {
+  for (const href of ['/writing/', '/about/', '/writing/']) {
     await page.locator(`.nav-links a[href="${href}"]`).click();
     await expect(page).toHaveURL(new RegExp(`${href}/?$`));
     await expect(page.locator('html')).toHaveClass(/light/);

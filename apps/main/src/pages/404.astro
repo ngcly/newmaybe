@@ -1,0 +1,73 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="未寻得此页" description="你访问的页面可能已移动或尚未写就。" noindex={true}>
+  <section class="not-found" data-pagefind-ignore="all">
+    <p class="nf-code">404</p>
+    <h1>此页尚未落墨</h1>
+    <p class="nf-desc">你访问的地址可能已整理迁移，或早已随风散去。</p>
+    <div class="nf-actions">
+      <a href="/" class="nf-link">返回首页 →</a>
+      <a href="/writing/" class="nf-link nf-link-soft">翻阅文字</a>
+      <a href="/garden/" class="nf-link nf-link-soft">漫游花园</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .not-found {
+    min-height: 62vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4rem 1.5rem;
+    gap: 0.85rem;
+  }
+
+  .nf-code {
+    font-family: var(--serif-en);
+    font-size: var(--fs-2xl);
+    color: var(--ochre);
+    letter-spacing: 0.14em;
+  }
+
+  .not-found h1 {
+    font-size: var(--fs-xl);
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .nf-desc {
+    font-size: var(--fs-sm);
+    color: var(--ink-soft);
+    max-width: 28rem;
+  }
+
+  .nf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  .nf-link {
+    font-size: var(--fs-sm);
+    color: var(--ochre);
+    text-decoration: none;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 2px;
+  }
+
+  .nf-link-soft {
+    color: var(--ink-soft);
+  }
+
+  .nf-link:hover {
+    color: var(--ochre-deep);
+    border-bottom-color: var(--ochre);
+  }
+</style>

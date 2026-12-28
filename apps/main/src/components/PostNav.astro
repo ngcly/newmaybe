@@ -17,7 +17,7 @@ const { prev, next } = Astro.props;
     <nav class="post-nav reveal">
       <div class="nav-prev">
         {prev && (
-          <a href={`/writing/${prev.id}`}>
+          <a href={`/writing/${prev.id}/`}>
             <span class="nav-label">← 上一篇</span>
             <span class="nav-title">{prev.title}</span>
           </a>
@@ -25,7 +25,7 @@ const { prev, next } = Astro.props;
       </div>
       <div class="nav-next">
         {next && (
-          <a href={`/writing/${next.id}`}>
+          <a href={`/writing/${next.id}/`}>
             <span class="nav-label">下一篇 →</span>
             <span class="nav-title">{next.title}</span>
           </a>

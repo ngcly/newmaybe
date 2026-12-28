@@ -30,7 +30,7 @@ const fmt = (d: Date) => d.toLocaleDateString('zh-CN', { year: 'numeric', month:
             <span class="cn">{headingCn}</span>
           </h2>
           {showMore && (
-            <a href="/writing" class="more">
+            <a href="/writing/" class="more">
               全部文字 →
             </a>
           )}
@@ -41,7 +41,7 @@ const fmt = (d: Date) => d.toLocaleDateString('zh-CN', { year: 'numeric', month:
     {
       posts.map((post) => (
         <article class="post reveal" data-category={post.data.category}>
-          <a href={`/writing/${post.id}`}>
+          <a href={`/writing/${post.id}/`}>
             <span class="date" transition:name={`post-date-${post.id}`}>
               {fmt(post.data.pubDate)}
             </span>

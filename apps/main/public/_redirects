@@ -1,3 +1,7 @@
-# Cloudflare Pages 路由配置
-# 静态站点通常不需要额外规则，这里留一个 SPA 之外的兜底示例（已注释）。
-# /old-path  /new-path  301
+# Cloudflare Workers Static Assets 永久重定向（HTTP 301，避免生成静态 noindex 跳转页）
+/contact   /about/#contact  301
+/contact/  /about/#contact  301
+/notes     /garden/         301
+/notes/    /garden/         301
+/memory    /garden/         301
+/memory/   /garden/         301

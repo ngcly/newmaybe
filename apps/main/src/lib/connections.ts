@@ -21,15 +21,15 @@ export const COLL_LABEL: Record<ConnectionCollection, string> = {
 export function connUrl(conn: ResolvedConnection): string {
   switch (conn.collection) {
     case 'posts':
-      return `/writing/${conn.id}`;
+      return `/writing/${conn.id}/`;
     case 'notes':
-      return `/notes/${conn.id}`;
+      return `/notes/${conn.id}/`;
     case 'memories':
-      return `/memory/${conn.id}`;
+      return `/memory/${conn.id}/`;
     case 'fragments':
-      return `/fragments#${conn.id}`;
+      return `/fragments/#${conn.id}`;
     case 'excerpts':
-      return `/excerpts#${conn.id}`;
+      return `/excerpts/#${conn.id}`;
     default:
       return '';
   }

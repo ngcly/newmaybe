@@ -42,10 +42,6 @@ const { epigraph, year } = Astro.props;
             </>
           ))
         }
-        <a href="/#ecosystem" class="foot-link foot-eco">
-          数字生态 <span class="arrow">→</span>
-        </a>
-        <span class="foot-divider" aria-hidden="true">·</span>
         <a href="/rss.xml" class="foot-link">RSS</a>
         <span class="foot-divider" aria-hidden="true">·</span>
         <a href={`mailto:${SITE.email}`} class="foot-link">联络</a>
@@ -135,18 +131,6 @@ const { epigraph, year } = Astro.props;
     font-size: var(--fs-xs);
     opacity: 0.6;
     user-select: none;
-  }
-  .foot-eco {
-    color: var(--ochre);
-  }
-  .foot-eco .arrow {
-    font-family: var(--serif-en);
-    font-size: var(--fs-xs);
-    display: inline-block;
-    transition: transform 0.25s ease;
-  }
-  .foot-eco:hover .arrow {
-    transform: translateX(3px);
   }
   .foot-colophon-base {
     display: flex;

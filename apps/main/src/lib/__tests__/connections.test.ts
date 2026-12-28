@@ -31,27 +31,27 @@ describe('COLL_LABEL', () => {
 describe('connUrl', () => {
   it('returns /writing/:id for posts', () => {
     const conn = mockConn('posts', 'my-post');
-    expect(connUrl(conn)).toBe('/writing/my-post');
+    expect(connUrl(conn)).toBe('/writing/my-post/');
   });
 
   it('returns /notes/:id for notes', () => {
     const conn = mockConn('notes', 'my-note');
-    expect(connUrl(conn)).toBe('/notes/my-note');
+    expect(connUrl(conn)).toBe('/notes/my-note/');
   });
 
   it('returns /memory/:id for memories', () => {
     const conn = mockConn('memories', 'my-memory');
-    expect(connUrl(conn)).toBe('/memory/my-memory');
+    expect(connUrl(conn)).toBe('/memory/my-memory/');
   });
 
   it('returns /fragments#:id for fragments', () => {
     const conn = mockConn('fragments', 'my-fragment');
-    expect(connUrl(conn)).toBe('/fragments#my-fragment');
+    expect(connUrl(conn)).toBe('/fragments/#my-fragment');
   });
 
   it('returns /excerpts#:id for excerpts', () => {
     const conn = mockConn('excerpts', 'my-excerpt');
-    expect(connUrl(conn)).toBe('/excerpts#my-excerpt');
+    expect(connUrl(conn)).toBe('/excerpts/#my-excerpt');
   });
 });
 

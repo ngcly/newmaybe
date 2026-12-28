@@ -389,7 +389,7 @@ export const buildRagPrompt = (
 `;
 
   if (relevantDocs.length > 0) {
-    prompt += `以下是为你检索到的最相关的数字花园内容，请基于这些参考资料来回答用户的问题或提供共鸣对比。在回答中提及或引用这些内容时，请务必以 [文章/笔记标题](URL) 的格式添加 markdown 链接（例如：[慢阅读](https://newmaybe.com/memory/slow-reading)）：\n\n`;
+    prompt += `以下是为你检索到的最相关的数字花园内容，请基于这些参考资料来回答用户的问题或提供共鸣对比。在回答中提及或引用这些内容时，请务必以 [文章/笔记标题](URL) 的格式添加 markdown 链接（例如：[慢阅读](https://newmaybe.com/memory/slow-reading/)）：\n\n`;
 
     const requirements = `【要求】：
 1. 结合参考资料提供细致的分析、重写或共鸣对话。

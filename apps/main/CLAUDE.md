@@ -24,7 +24,7 @@ Astro 7 pure SSG editorial blog using **pure Vanilla CSS** (no Tailwind or CSS f
 - **Poetry layout** (`apps/main/src/pages/writing/[slug].astro`): `category: 诗歌` enables centered lines, optional single-character `watermark`, and horizontal / `vertical-rl` toggle persisted in `localStorage`.
 - **Shared fonts publisher**: `predev` and `prebuild` run `scripts/build-shared-fonts.ts` into gitignored `apps/main/public/fonts/v1/`. See `.agents/notes/implemented/2026-12-28-shared-fonts-on-main.md`.
 - **Search**: `npm run build:main` runs `astro build && pagefind --site dist`.
-- **SEO**: Pass `image` for per-post OG PNG and `article={true}` for `og:type=article` in `Base.astro`.
+- **SEO & URLs**: Pass `image` for per-post OG PNG and `article={true}` for `og:type=article` in `Base.astro`. `trailingSlash: 'always'` is enforced — all internal links must end with `/` (e.g. `/writing/`, `/about/`), and legacy URL redirects belong in `apps/main/public/_redirects` (HTTP 301), never SSG `Astro.redirect()`.
 
 ## Content Frontmatter Reference (Posts)
 

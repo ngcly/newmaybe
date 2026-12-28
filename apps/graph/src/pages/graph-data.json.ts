@@ -45,7 +45,7 @@ export const GET: APIRoute = async () => {
 
   // 1. 添加文章节点
   posts.forEach((post: CollectionEntry<'posts'>) => {
-    addNode(`posts/${post.id}`, post.data.title, 'posts', `${mainSiteUrl}/writing/${post.id}`);
+    addNode(`posts/${post.id}`, post.data.title, 'posts', `${mainSiteUrl}/writing/${post.id}/`);
     if (post.data.connections) {
       post.data.connections.forEach((conn: string) => {
         links.push({ source: `posts/${post.id}`, target: conn });
@@ -55,7 +55,7 @@ export const GET: APIRoute = async () => {
 
   // 2. 添加笔记节点
   notes.forEach((note: CollectionEntry<'notes'>) => {
-    addNode(`notes/${note.id}`, note.data.title, 'notes', `${mainSiteUrl}/notes/${note.id}`);
+    addNode(`notes/${note.id}`, note.data.title, 'notes', `${mainSiteUrl}/notes/${note.id}/`);
     if (note.data.connections) {
       note.data.connections.forEach((conn: string) => {
         links.push({ source: `notes/${note.id}`, target: conn });
@@ -65,7 +65,7 @@ export const GET: APIRoute = async () => {
 
   // 3. 添加记忆节点
   memories.forEach((mem: CollectionEntry<'memories'>) => {
-    addNode(`memories/${mem.id}`, mem.data.title, 'memories', `${mainSiteUrl}/memory/${mem.id}`);
+    addNode(`memories/${mem.id}`, mem.data.title, 'memories', `${mainSiteUrl}/memory/${mem.id}/`);
     if (mem.data.connections) {
       mem.data.connections.forEach((conn: string) => {
         links.push({ source: `memories/${mem.id}`, target: conn });
@@ -76,7 +76,7 @@ export const GET: APIRoute = async () => {
   // 4. 添加拾遗节点
   excerpts.forEach((exc: CollectionEntry<'excerpts'>) => {
     const title = `拾遗：${exc.data.author}${exc.data.source ? '《' + exc.data.source + '》' : ''}`;
-    addNode(`excerpts/${exc.id}`, title, 'excerpts', `${mainSiteUrl}/excerpts#${exc.id}`);
+    addNode(`excerpts/${exc.id}`, title, 'excerpts', `${mainSiteUrl}/excerpts/#${exc.id}`);
     if (exc.data.connections) {
       exc.data.connections.forEach((conn: string) => {
         links.push({ source: `excerpts/${exc.id}`, target: conn });
@@ -87,7 +87,7 @@ export const GET: APIRoute = async () => {
   // 5. 添加念头节点
   fragments.forEach((frag: CollectionEntry<'fragments'>) => {
     const title = `念头 (${fmtDate(frag.data.pubDate)})`;
-    addNode(`fragments/${frag.id}`, title, 'fragments', `${mainSiteUrl}/fragments#${frag.id}`);
+    addNode(`fragments/${frag.id}`, title, 'fragments', `${mainSiteUrl}/fragments/#${frag.id}`);
     if (frag.data.connections) {
       frag.data.connections.forEach((conn: string) => {
         links.push({ source: `fragments/${frag.id}`, target: conn });
