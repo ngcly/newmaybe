@@ -112,7 +112,7 @@ for (const status of [200, 429, 503]) {
       ),
     );
     await page.goto('http://127.0.0.1:4403/');
-    await page.getByPlaceholder('向您的个人知识 Agent 终端提问...').fill('你好');
+    await page.getByRole('textbox', { name: '消息', exact: true }).fill('你好');
     await page.getByRole('button', { name: '发送', exact: true }).click();
     await expect(
       page

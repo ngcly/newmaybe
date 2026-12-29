@@ -1,3 +1,4 @@
+import { aiDraftUrl } from '@newmaybe/content/utils';
 import type { RefObject } from 'react';
 import type { Topic } from '../types';
 
@@ -113,6 +114,16 @@ export default function WriterEditorPane({
           placeholder="在此落墨起笔... 输入时所有工具条将徐徐隐去，停止输入或晃动鼠标即可再次唤醒。两行回车即为分段。"
           className="w-full flex-1 min-h-[460px] bg-transparent border-none outline-none resize-none font-serif text-[var(--ink)] placeholder:text-[var(--ink-faint)]/40 text-justify tracking-wide transition-all"
         />
+        {content.trim() && (
+          <a
+            className="self-end text-xs text-[var(--ochre)] hover:underline"
+            target="_blank"
+            rel="noreferrer"
+            href={aiDraftUrl(content)}
+          >
+            带正文到 AI 园丁改稿 ↗
+          </a>
+        )}
       </div>
     </div>
   );

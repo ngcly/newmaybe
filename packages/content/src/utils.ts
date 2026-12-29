@@ -18,9 +18,9 @@ export const ECOSYSTEM_APPS: readonly EcosystemApp[] = [
   },
   {
     id: 'ai',
-    name: '思考终端',
+    name: 'AI 园丁',
     enName: 'ai',
-    description: '基于数字花园语料的 RAG 问答与对话',
+    description: '站内导览、作品共读、创作与日常问答',
     url: 'https://ai.newmaybe.com',
     devUrl: 'http://localhost:4324',
   },
@@ -85,4 +85,11 @@ export function resolveSubdomainBrowser(url: string): string {
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
   return resolveSubdomain(url, isDev);
+}
+
+/** Open an editable draft without putting the text in a request or sending it to a model. */
+export function aiDraftUrl(text: string): string {
+  return (
+    resolveSubdomainBrowser('https://ai.newmaybe.com/') + '#' + new URLSearchParams({ draft: text })
+  );
 }

@@ -1,4 +1,5 @@
-import { fitHeading } from '../features/creative/canvas-text';
+import { fitHeading, wrapLines, fitEllipsis } from '../features/creative/canvas-text';
+import ReviseLink from './ReviseLink';
 import { loadDraft, saveDraft, INITIAL_SAVE_STATUS } from '../lib/draft-storage';
 import { loadCanvasFonts, type CanvasText } from '../lib/canvas-fonts';
 import { light } from '@newmaybe/design-tokens';
@@ -50,35 +51,24 @@ const DEFAULT_POSTER: PosterDraft = {
 
 interface PosterGeneratorProps {
   initialQuote?: string;
+  initialTheme?: ThemeType;
 }
 
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const lines: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    let line = '';
-    for (const character of paragraph) {
-      const candidate = line + character;
-      if (line && ctx.measureText(candidate).width > maxWidth) {
-        lines.push(line);
-        line = character;
-      } else {
-        line = candidate;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
-
-function fitEllipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  let result = text;
-  while (result && ctx.measureText(`${result}…`).width > maxWidth) result = result.slice(0, -1);
-  return `${result}…`;
-}
-
-export default function PosterGenerator({ initialQuote }: PosterGeneratorProps) {
+const importedPoster = (quote: string, theme: ThemeType): PosterDraft => ({
+  ...DEFAULT_POSTER,
+  title: '',
+  subtitle: '',
+  author: '',
+  watermark: '',
+  ratio: '9:16',
+  align: 'center',
+  quote,
+  theme,
+});
+export default function PosterGenerator({ initialQuote, initialTheme }: PosterGeneratorProps) {
   const [draft, setDraft] = useState<PosterDraft>(() => {
     const saved = loadDraft<PosterDraft>(STORAGE_KEY_POSTER, DEFAULT_POSTER);
+    if (initialTheme && initialQuote) return importedPoster(initialQuote, initialTheme);
     if (initialQuote) {
       return { ...saved, quote: initialQuote };
     }
@@ -389,6 +379,7 @@ export default function PosterGenerator({ initialQuote }: PosterGeneratorProps) 
                 placeholder="引人深思的正文或摘录..."
                 className={`${inputClass} p-3 leading-relaxed h-28 resize-none`}
               />
+              <ReviseLink text={quote} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">

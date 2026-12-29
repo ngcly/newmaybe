@@ -1,3 +1,4 @@
+import IncomingDraft from './IncomingDraft';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, BookOpen, PenLine, Plus, RefreshCw } from 'lucide-react';
 import { AuthorAPI, AuthorAPIError, manuscriptBackupKey } from '../lib/author-api';
@@ -246,6 +247,21 @@ export default function AuthorWorkspace() {
             一字一句，皆有回响。
           </span>
         </div>
+        {!admin && (
+          <IncomingDraft
+            user={!!user}
+            busy={busy}
+            onImport={async (content) => {
+              let created = false;
+              await perform(async () => {
+                const { manuscript } = await AuthorAPI.create();
+                setEditor({ manuscript, initial: { ...manuscript.draft, content } });
+                created = true;
+              });
+              return created;
+            }}
+          />
+        )}
         {error && (
           <p role="alert" className="author-message author-message-error">
             {error}

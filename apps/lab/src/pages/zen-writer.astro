@@ -236,6 +236,7 @@ const isDev = import.meta.env.DEV;
       style="border-left: 1px solid var(--line); padding-left: 1rem; gap: 0.5rem;"
     >
       <span style="font-size: var(--fs-xs); color: var(--ink-faint);">导出:</span>
+      <button class="audio-btn" id="sendToAIBtn" title="把草稿带给 AI 园丁">园丁</button>
       <button class="audio-btn" id="sendToCardBtn" title="发送至卡片加工厂">卡片</button>
       <button class="audio-btn" id="sendToStudioBtn" title="发送至海报工作室">海报</button>
       <button class="audio-btn" id="sendToGraphBtn" title="发送至思维沙盒">沙盒</button>
@@ -321,7 +322,8 @@ const isDev = import.meta.env.DEV;
 
     // 恢复草稿或读取 URL 传参
     const params = new URLSearchParams(window.location.search);
-    const draftParam = params.get('draft');
+    const draftParam =
+      new URLSearchParams(location.hash.slice(1)).get('draft') || params.get('draft');
     let savedDraft = null;
     try {
       savedDraft = localStorage.getItem('newmaybe_zen_draft');
@@ -500,31 +502,22 @@ const isDev = import.meta.env.DEV;
       return url;
     };
 
-    document.getElementById('sendToCardBtn').addEventListener('click', () => {
-      const text = editor.value.trim();
-      if (!text) return alert('请先写点什么再进行卡片转换吧...');
-      window.open(
-        `${resolveSubdomain('https://studio.newmaybe.com')}?content=${encodeURIComponent(text)}`,
-        '_blank',
-      );
-    });
-
-    document.getElementById('sendToStudioBtn').addEventListener('click', () => {
-      const text = editor.value.trim();
-      if (!text) return alert('请先写点什么再进行海报排版吧...');
-      window.open(
-        `${resolveSubdomain('https://studio.newmaybe.com')}?quote=${encodeURIComponent(text)}`,
-        '_blank',
-      );
-    });
-
-    document.getElementById('sendToGraphBtn').addEventListener('click', () => {
-      const text = editor.value.trim();
-      if (!text) return alert('请先写点什么再进行思维沙盒连结吧...');
-      window.open(
-        `${resolveSubdomain('https://graph.newmaybe.com')}?add_node=${encodeURIComponent(text)}`,
-        '_blank',
-      );
-    });
+    const destinations = {
+      sendToAIBtn: 'https://ai.newmaybe.com/',
+      sendToCardBtn: 'https://studio.newmaybe.com/?tab=card',
+      sendToStudioBtn: 'https://studio.newmaybe.com/?tab=poster',
+      sendToGraphBtn: 'https://graph.newmaybe.com/',
+    };
+    for (const [button, url] of Object.entries(destinations)) {
+      document.getElementById(button).addEventListener('click', () => {
+        const text = editor.value.trim();
+        if (!text) return alert('请先写点什么。');
+        window.open(
+          resolveSubdomain(url) + '#draft=' + encodeURIComponent(text),
+          '_blank',
+          'noopener,noreferrer',
+        );
+      });
+    }
   </script>
 </LabLayout>

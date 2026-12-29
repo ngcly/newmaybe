@@ -1,3 +1,4 @@
+import ReviseLink from '../../components/ReviseLink';
 import { loadDraft, saveDraft, INITIAL_SAVE_STATUS } from '../../lib/draft-storage';
 import { useState } from 'react';
 import type { ExportFormat } from './types';
@@ -8,9 +9,9 @@ const STORAGE_KEY_FORMATTER = 'newmaybe:studio:draft:formatter:v2';
 const SAMPLE_TEXT =
   '今天在读Roland Barthes的《恋人絮语》,觉得里面的句子很有触感,比如"语言是一次皮肤的接触",于是记录在Newmaybe数字花园上。项目使用React19与TailwindCSS构建,拥有100%的极简东方质感。';
 
-export default function TextFormatter() {
-  const [inputText, setInputText] = useState(() =>
-    loadDraft(STORAGE_KEY_FORMATTER, '', (value) => value),
+export default function TextFormatter({ initialText }: { initialText?: string }) {
+  const [inputText, setInputText] = useState(
+    () => initialText ?? loadDraft(STORAGE_KEY_FORMATTER, '', (value) => value),
   );
   const [outputText, setOutputText] = useState('');
   const [saveStatus, setSaveStatus] = useState(INITIAL_SAVE_STATUS);
@@ -204,6 +205,7 @@ export default function TextFormatter() {
                 placeholder="点击左侧「一键洗练排版」后，规整优美的排版文本将呈现在此..."
                 className="w-full h-64 p-4 border border-[var(--line)] bg-[var(--paper)] rounded text-[var(--ink)] font-serif text-sm leading-relaxed outline-none resize-none"
               />
+              <ReviseLink text={outputText} />
             </div>
 
             {/* Metrics */}

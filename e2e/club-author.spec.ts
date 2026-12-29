@@ -149,3 +149,36 @@ for (const width of [320, 375, 390]) {
     await expect(page.getByRole('button', { name: '撤回审核' })).toBeVisible();
   });
 }
+
+test('Club waits for confirmation before importing a garden draft and never auto-submits', async ({
+  page,
+}) => {
+  test.skip(!enabled('club'));
+  let created = 0;
+  const submissions: string[] = [];
+  await page.route('**/api/auth/me', (r) => r.fulfill({ json: { user } }));
+  await page.route('**/api/manuscripts**', (r) => {
+    if (r.request().method() === 'GET')
+      return r.fulfill({ json: { manuscripts: [], nextOffset: null } });
+    if (r.request().url().endsWith('/api/manuscripts') && r.request().method() === 'POST')
+      created++;
+    if (r.request().url().includes('submit')) submissions.push(r.request().url());
+    return r.fulfill({ json: { manuscript } });
+  });
+  await page.goto('http://127.0.0.1:4406/me#draft=' + encodeURIComponent('远行前夜的一首诗'));
+  const button = page.getByRole('button', { name: '导入为新文稿' });
+  await expect(button).toBeVisible();
+  expect(created).toBe(0);
+  expect(new URL(page.url()).hash).toBe('');
+  await button.click();
+  await expect(page.getByRole('textbox', { name: '文章正文', exact: true })).toHaveValue(
+    '远行前夜的一首诗',
+  );
+  const back = new URL(
+    (await page.getByRole('link', { name: '带正文到 AI 园丁改稿' }).getAttribute('href'))!,
+  );
+  expect(back.search).toBe('');
+  expect(new URLSearchParams(back.hash.slice(1)).get('draft')).toBe('远行前夜的一首诗');
+  expect(created).toBe(1);
+  expect(submissions).toEqual([]);
+});

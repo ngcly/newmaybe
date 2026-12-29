@@ -1,294 +1,369 @@
-import { useState, useEffect, useRef, lazy, Suspense, useSyncExternalStore } from 'react';
-import { resolveSubdomainBrowser as resolveSubdomain } from '@newmaybe/content/utils';
+import { threadLabel } from './lib/conversation-storage';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   getCurrentTheme,
   subscribeTheme,
   toggleSiteTheme,
 } from '@newmaybe/design-tokens/browser-theme';
+import { resolveSubdomainBrowser as resolve } from '@newmaybe/content/utils';
+import {
+  ArrowUp,
+  ArrowUpRight,
+  ArrowRight,
+  SquarePen,
+  Moon,
+  Sun,
+  Settings2,
+  BookOpen,
+  History,
+  Compass,
+  PenLine,
+  MessageCircle,
+  Image,
+  Leaf,
+  NotebookPen,
+  X,
+  Square,
+  Sprout,
+  Shuffle,
+} from 'lucide-react';
 import { useChat } from './hooks/useChat';
-import Sidebar from './components/Sidebar';
 import ChatMessage from './components/ChatMessage';
-import TypingIndicator from './components/TypingIndicator';
-import { AI_STORAGE_KEYS } from '@newmaybe/ai-client';
+import { Panel, HistoryPanel, SettingsPanel, Directory, Picker } from './components/Panels';
+import MarkdownText from './components/MarkdownText';
+import { destinations, tools, transfer } from './lib/tools';
 
-const Gardener = lazy(() => import('./components/Gardener'));
 const CapturePad = lazy(() => import('./components/CapturePad'));
-const EgoMirror = lazy(() => import('./components/EgoMirror'));
-
+const panels = {
+  history: '历史对话',
+  settings: '设置',
+  works: '选择共读作品',
+  directory: '全站工具',
+  draft: '灵感笔记',
+  transfer: '带着文字继续',
+};
+const prompts = [
+  { icon: Leaf, label: '了解 Lin', text: '我想了解 Lin，推荐几篇能读懂他的作品。' },
+  { icon: Compass, label: '探索网站', text: '第一次来 newmaybe，带我逛逛。' },
+  { icon: BookOpen, label: '阅读学习', text: '帮我制定一个七天的古文研习计划。' },
+  { icon: PenLine, label: '写点什么', text: '请帮我润色下面这段文字，保留我的语气。\n' },
+  { icon: Image, label: '制作卡片', text: '做一张送给远行朋友的卡片，含蓄一点。' },
+  { icon: MessageCircle, label: '随便聊聊', text: '今天我们来聊聊' },
+];
+const examples = [
+  '我只记得一句“风却不是你”，出自哪首诗？',
+  '带我读《庄子》的《逍遥游》',
+  '想找个安静的地方写点东西，去哪儿？',
+  '给我做一张竹青色的卡片，写“山水有相逢”',
+  '文友雅集怎么投稿？',
+  '帮我安排七天的古诗阅读计划',
+  '对比《记忆里的雨巷》和《那年，那人，那条路》的结尾',
+  '在图谱里看看《北漂散记》的关联',
+  '想练习仿写，从哪里开始？',
+];
 export default function App() {
   const chat = useChat();
+  const { thread, output } = chat;
+  const working = output !== null;
+  const home = !thread.messages.length;
   const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme, () => 'light');
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'chat' | 'gardener' | 'capture' | 'ego'>('chat');
-  const [visitedCapture, setVisitedCapture] = useState(false);
-  const selectTab = (tab: 'chat' | 'gardener' | 'capture' | 'ego') => {
-    if (tab === 'capture') setVisitedCapture(true);
-    setActiveTab(tab);
+  const [panel, show] = useState<keyof typeof panels | null>(null);
+  const [seenPad, setSeenPad] = useState(false);
+  const [page, cycle] = useState(0);
+  const close = () => show(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const activeBook = chat.library.find((b) => b.id === thread.chapter?.id);
+  const chapter = thread.chapter;
+  function focus() {
+    requestAnimationFrame(() => area.current?.focus());
+  }
+  function prefill(text: string) {
+    if (thread.draft.trim() && thread.draft !== text && !confirm('用这段文字替换输入框里的草稿？'))
+      return;
+    chat.change({ draft: text });
+    focus();
+  }
+  useEffect(() => {
+    const el = area.current;
+    if (el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight + 3, 180) + 'px';
+    }
+  }, [thread.draft, home]);
+  useEffect(() => {
+    follow.current = true;
+  }, [thread.id, thread.messages.length]);
+  useEffect(() => {
+    const el = log.current;
+    if (!el || !follow.current) return;
+    const latest = el.querySelector('.transcript > :last-child');
+    if (latest && !working) {
+      const top =
+        latest.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+      el.scrollTop = Math.max(0, top - 26);
+    } else el.scrollTop = el.scrollHeight;
+  }, [thread.messages.length, thread.id, output, working]);
+  const open = (key: keyof typeof panels) => {
+    if (key === 'draft') setSeenPad(true);
+    show(key);
   };
-  const chatEndRef = useRef<HTMLDivElement>(null);
-
-  // Only cross-app ?q= links auto-send. Normal typing must wait for submission.
-  const [initialQuery] = useState(() => new URLSearchParams(window.location.search).get('q'));
-  const initialQuerySent = useRef(false);
-  const { contentLoading, contentError, handleSend } = chat;
-  useEffect(() => {
-    if (!contentLoading && !contentError && initialQuery && !initialQuerySent.current) {
-      initialQuerySent.current = true;
-      const url = new URL(window.location.href);
-      url.searchParams.delete('q');
-      window.history.replaceState({}, '', url.toString());
-      void handleSend(initialQuery);
-    }
-  }, [contentLoading, contentError, initialQuery, handleSend]);
-
-  // Scroll to bottom on new messages
-  useEffect(() => {
-    if (activeTab === 'chat') {
-      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [chat.messages, chat.isTyping, activeTab]);
-
-  const sidebarContent = (
-    <Sidebar
-      stats={chat.stats}
-      contentLoading={chat.contentLoading}
-      contentError={chat.contentError}
-      provider={chat.provider}
-      model={chat.model}
-      apiKey={chat.apiKey}
-      customBaseUrl={chat.customBaseUrl}
-      freeTurnsLeft={chat.freeTurnsLeft}
-      showConfig={chat.showConfig}
-      messageCount={chat.messages.length}
-      onProviderChange={chat.setProvider}
-      onModelChange={chat.setModel}
-      onApiKeyChange={chat.setApiKey}
-      onCustomBaseUrlChange={chat.setCustomBaseUrl}
-      onToggleConfig={chat.setShowConfig}
-      onSaveConfig={chat.saveConfig}
-      onClearConfig={chat.clearConfig}
-      onCancelConfig={() => {
-        const savedProvider =
-          (localStorage.getItem(AI_STORAGE_KEYS.provider) as typeof chat.provider | null) || 'free';
-        const savedModel = localStorage.getItem(AI_STORAGE_KEYS.model) || 'workers-ai';
-        const savedKey = (localStorage.getItem(AI_STORAGE_KEYS.apiKey) || '').trim();
-        const savedBaseUrl = (localStorage.getItem(AI_STORAGE_KEYS.customBaseUrl) || '').trim();
-        chat.setProvider(savedProvider);
-        chat.setModel(savedModel);
-        chat.setApiKey(savedKey);
-        chat.setCustomBaseUrl(savedBaseUrl);
-        chat.setShowConfig(false);
-      }}
-      onClearMessages={chat.clearMessages}
-      onSetInputText={chat.setInputText}
-      onCloseMobile={() => setIsMobileSidebarOpen(false)}
-    />
+  const recent = chat.threads.filter((t) => t.id !== thread.id).slice(0, 3);
+  const composer = (
+    <div className="compose-area">
+      {chat.storageError && <p role="alert">暂存失败，请复制重要文字后再离开。</p>}
+      <form
+        className="composer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!working) void chat.send();
+        }}
+      >
+        {(thread.pins.length > 0 || chapter) && (
+          <div className="row pins">
+            {chapter && (
+              <button type="button" onClick={() => chat.change({ chapter: undefined })}>
+                {activeBook
+                  ? activeBook.title + ' · ' + (activeBook.chapters[chapter.index] ?? '章节未收录')
+                  : '书房共读'}
+                <X />
+              </button>
+            )}
+            {thread.pins.map((id) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() => chat.change({ pins: thread.pins.filter((p) => p !== id) })}
+              >
+                {chat.corpus.find((d) => d.id === id)?.title ?? '主站作品'}
+                <X />
+              </button>
+            ))}
+          </div>
+        )}
+        <textarea
+          ref={area}
+          rows={home ? 2 : 1}
+          aria-label="消息"
+          placeholder={chapter || thread.pins.length ? '想从哪一句开始读？' : '告诉我你的想法…'}
+          value={thread.draft}
+          onChange={(e) => chat.change({ draft: e.target.value })}
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Enter' &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing &&
+              window.matchMedia('(pointer:fine)').matches
+            ) {
+              e.preventDefault();
+              if (!working) void chat.send();
+            }
+          }}
+        />
+        <div className="compose-actions">
+          <button type="button" onClick={() => open('works')}>
+            <BookOpen />
+            共读作品
+          </button>
+          <button type="button" onClick={() => open('directory')}>
+            <Compass />
+            全站工具
+          </button>
+          <button
+            type="button"
+            aria-label="灵感笔记"
+            title="灵感笔记"
+            onClick={() => open('draft')}
+          >
+            <NotebookPen />
+            <span>灵感笔记</span>
+          </button>
+          {thread.draft.trim() && (
+            <button
+              type="button"
+              aria-label="带着文字继续"
+              title="带着文字继续"
+              onClick={() => open('transfer')}
+            >
+              <ArrowUpRight />
+            </button>
+          )}
+          {working ? (
+            <button type="button" className="send" aria-label="停止回答" onClick={chat.stop}>
+              <Square />
+            </button>
+          ) : (
+            <button className="send" type="submit" aria-label="发送" title="发送">
+              <ArrowUp />
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
   );
 
   return (
-    <div className="h-dvh flex flex-col md:flex-row overflow-hidden bg-[var(--paper)]">
-      {/* Mobile sidebar drawer */}
-      {isMobileSidebarOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setIsMobileSidebarOpen(false)}
-          />
-          <aside className="relative w-80 max-w-[80vw] h-full bg-[var(--paper)] border-r border-[var(--line)] flex flex-col p-6 overflow-y-auto transition-colors duration-500 z-10 shadow-xl">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
-
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex md:w-80 bg-[color-mix(in_srgb,var(--paper-deep)_80%,transparent)] backdrop-blur-md border-r border-[var(--line)] flex-col p-6 shrink-0 transition-colors duration-500 overflow-y-auto">
-        {sidebarContent}
-      </aside>
-
-      {/* Main Content area */}
-      <section className="flex-grow flex flex-col h-full overflow-hidden">
-        <header className="h-16 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--paper)_80%,transparent)] backdrop-blur-md flex items-center justify-between px-4 md:px-6 shrink-0 transition-colors duration-500">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsMobileSidebarOpen(true)}
-              className="flex md:hidden items-center justify-center p-2 rounded border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ochre)] hover:border-[var(--ochre)] bg-transparent cursor-pointer transition-colors"
-              title="打开设置与状态"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            </button>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[var(--bamboo)]" />
-              <span className="text-sm font-semibold text-[var(--ink)]">思考 Agent 终端</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => toggleSiteTheme()}
-              aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-              className="px-2.5 py-1 text-xs rounded border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ochre)] hover:border-[var(--ochre)] bg-transparent cursor-pointer transition-colors"
-            >
-              {theme === 'dark' ? '日间' : '夜读'}
-            </button>
-            <a
-              href={resolveSubdomain('https://newmaybe.com')}
-              className="text-xs text-[var(--ink-faint)] hover:text-[var(--ochre)] transition-colors no-underline"
-            >
-              ← <span className="hidden md:inline">返回主站 </span>newmaybe.com
-            </a>
-          </div>
-        </header>
-
-        {/* Tab navigation */}
-        <nav className="flex border-b border-[var(--line)] bg-[var(--paper-deep)] px-6 shrink-0 gap-4 transition-colors duration-500">
+    <div className="assistant">
+      <header className="mast">
+        <a
+          className="nm-brand"
+          href={resolve('https://newmaybe.com/')}
+          aria-label="返回主站 newmaybe"
+        >
+          <span className="nm-brand-seal" aria-hidden="true">
+            园
+          </span>
+          <span className="nm-brand-text">
+            <span className="nm-brand-word">
+              newmaybe<span className="nm-brand-dot">.</span>
+              <span className="nm-brand-sub">ai</span>
+            </span>
+            <span className="nm-brand-name">AI 园丁</span>
+          </span>
+        </a>
+        <nav aria-label="对话操作">
           <button
-            onClick={() => selectTab('chat')}
-            className={`py-3.5 text-xs font-semibold tracking-wider border-b-2 transition-all cursor-pointer ${
-              activeTab === 'chat'
-                ? 'border-[var(--ochre)] text-[var(--ochre)] font-bold'
-                : 'border-transparent text-[var(--ink-soft)] hover:text-[var(--ink)]'
-            }`}
+            aria-label="新对话"
+            title="新对话"
+            onClick={() => {
+              chat.switchTo();
+              focus();
+            }}
           >
-            问答终端
+            <SquarePen />
+            <span>新对话</span>
+          </button>
+          <button aria-label="历史对话" title="历史对话" onClick={() => open('history')}>
+            <History />
+            <span>历史</span>
           </button>
           <button
-            onClick={() => selectTab('gardener')}
-            className={`py-3.5 text-xs font-semibold tracking-wider border-b-2 transition-all cursor-pointer ${
-              activeTab === 'gardener'
-                ? 'border-[var(--ochre)] text-[var(--ochre)] font-bold'
-                : 'border-transparent text-[var(--ink-soft)] hover:text-[var(--ink)]'
-            }`}
+            aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+            title="切换主题"
+            onClick={() => toggleSiteTheme()}
           >
-            花园园丁
+            {theme === 'dark' ? <Sun /> : <Moon />}
           </button>
-          <button
-            onClick={() => selectTab('capture')}
-            className={`py-3.5 text-xs font-semibold tracking-wider border-b-2 transition-all cursor-pointer ${
-              activeTab === 'capture'
-                ? 'border-[var(--ochre)] text-[var(--ochre)] font-bold'
-                : 'border-transparent text-[var(--ink-soft)] hover:text-[var(--ink)]'
-            }`}
-          >
-            灵感捕获
-          </button>
-          <button
-            onClick={() => selectTab('ego')}
-            className={`py-3.5 text-xs font-semibold tracking-wider border-b-2 transition-all cursor-pointer ${
-              activeTab === 'ego'
-                ? 'border-[var(--ochre)] text-[var(--ochre)] font-bold'
-                : 'border-transparent text-[var(--ink-soft)] hover:text-[var(--ink)]'
-            }`}
-          >
-            自我对撞
+          <button aria-label="设置" title="设置" onClick={() => open('settings')}>
+            <Settings2 />
           </button>
         </nav>
-
-        <p className="px-4 md:px-6 py-2 text-xs text-[var(--ink-soft)] border-b border-[var(--line)]">
-          {
-            {
-              chat: '搜索花园里的文字，获取带出处的回答。',
-              gardener: '发现孤立笔记，寻找值得建立的内容关联。',
-              capture: '记录灵感并整理成可继续创作的草稿。',
-              ego: '用过去的文字审视和拓展此刻的新想法。',
-            }[activeTab]
-          }
-        </p>
-        {/* Tab Content Panels */}
-        <div className="flex-grow overflow-hidden relative">
-          {activeTab === 'chat' && (
-            <div className="h-full flex flex-col justify-between">
-              {/* Messages */}
-              <div className="flex-grow overflow-y-auto p-6 md:p-8 space-y-6">
-                {chat.messages.map((msg) => (
-                  <ChatMessage key={msg.id} msg={msg} resolveSubdomain={resolveSubdomain} />
-                ))}
-                {chat.isTyping && <TypingIndicator />}
-                <div ref={chatEndRef} />
-              </div>
-
-              {/* Input */}
-              <div className="p-4 md:p-6 border-t border-[var(--line)] bg-[var(--paper-deep)] shrink-0 transition-colors duration-500">
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    chat.handleSend();
-                  }}
-                  className="max-w-4xl mx-auto flex gap-2 md:gap-3 w-full"
-                >
-                  <input
-                    type="text"
-                    value={chat.inputText}
-                    disabled={chat.isTyping || Boolean(chat.contentError)}
-                    onChange={(e) => chat.setInputText(e.target.value)}
-                    placeholder="向您的个人知识 Agent 终端提问..."
-                    className="flex-grow min-w-0 p-3 border border-[var(--line)] bg-[var(--paper)] rounded text-[var(--ink)] text-[16px] md:text-sm focus:border-[var(--ochre)] outline-none transition-colors"
-                  />
-                  <button
-                    type="submit"
-                    disabled={chat.isTyping || Boolean(chat.contentError)}
-                    className="bg-[var(--ochre)] hover:bg-[var(--ochre-deep)] text-[var(--paper)] px-4 md:px-6 rounded font-semibold text-sm transition-colors cursor-pointer shrink-0"
-                  >
-                    发送
+      </header>
+      {home ? (
+        <main className="home">
+          <section className="intro">
+            <Sprout aria-hidden="true" strokeWidth={1.4} />
+            <h1>今天，想做些什么？</h1>
+            <p>陪你阅读、创作，也带你逛逛 newmaybe。</p>
+          </section>
+          {composer}
+          <div className="shortcuts">
+            {prompts.map(({ icon: Icon, label, text }) => (
+              <button key={label} onClick={() => prefill(text)}>
+                <Icon />
+                {label}
+              </button>
+            ))}
+          </div>
+          <section className="examples">
+            <div className="section-head">
+              <h2>{recent.length && !page ? '最近的对话' : '不妨这样问'}</h2>
+              <button onClick={() => cycle((p) => (p + 1) % 3)}>
+                <Shuffle />
+                {recent.length && !page ? '看看示例' : '换一组'}
+              </button>
+            </div>
+            {recent.length && !page
+              ? recent.map((t) => (
+                  <button key={t.id} onClick={() => chat.switchTo(t)}>
+                    <span>{threadLabel(t)}</span>
+                    <ArrowRight />
                   </button>
-                </form>
-              </div>
+                ))
+              : examples.slice(page * 3, page * 3 + 3).map((q) => (
+                  <button key={q} onClick={() => prefill(q)}>
+                    <span>{q}</span>
+                    <ArrowUpRight />
+                  </button>
+                ))}
+          </section>
+        </main>
+      ) : (
+        <main className="conversation">
+          <div
+            className="scroll"
+            ref={log}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+            }}
+          >
+            <div className="transcript" role="log" aria-label="当前对话">
+              {thread.messages.map((m, i) => (
+                <ChatMessage
+                  key={m.id}
+                  chat={chat}
+                  msg={m}
+                  last={i === thread.messages.length - 1}
+                />
+              ))}
+              {working && (
+                <div className="answer" role="status">
+                  {output ? (
+                    <MarkdownText text={output} />
+                  ) : (
+                    <span className="waiting">正在整理…</span>
+                  )}
+                </div>
+              )}
+              {!working && thread.messages.at(-1)?.role === 'user' && (
+                <button
+                  className="text-action"
+                  onClick={() => void chat.send(thread.messages.at(-1)?.text, true)}
+                >
+                  重新发送
+                </button>
+              )}
+            </div>
+          </div>
+          {composer}
+        </main>
+      )}
+      {panel && panel !== 'draft' && (
+        <Panel open title={panels[panel]} close={close}>
+          {panel === 'settings' && <SettingsPanel chat={chat} close={close} />}
+          {panel === 'history' && <HistoryPanel chat={chat} close={close} />}
+          {panel === 'works' && <Picker chat={chat} close={close} />}
+          {panel === 'directory' && <Directory />}
+          {panel === 'transfer' && (
+            <div className="entries">
+              {destinations.map((id) => (
+                <a key={id} href={transfer(id, thread.draft)} target="_blank" rel="noreferrer">
+                  {id === 'submit' ? '带到雅集，确认后导入草稿' : tools[id][0]}
+                  <ArrowUpRight />
+                </a>
+              ))}
             </div>
           )}
-
-          <Suspense
-            fallback={
-              <div role="status" className="p-8 text-sm text-[var(--ink-soft)]">
-                正在载入模块…
-              </div>
-            }
-          >
-            {activeTab === 'gardener' && (
-              <div className="h-full overflow-y-auto p-6 md:p-8">
-                <Gardener
-                  allContent={chat.allContent}
-                  resolveSubdomain={resolveSubdomain}
-                  onSwitchToChat={(prompt) => {
-                    chat.setInputText(prompt);
-                    selectTab('chat');
-                    chat.handleSend(prompt);
-                  }}
-                />
-              </div>
-            )}
-
-            {visitedCapture && (
-              <div hidden={activeTab !== 'capture'} className="h-full overflow-y-auto p-6 md:p-8">
-                <CapturePad
-                  provider={chat.provider}
-                  model={chat.model}
-                  apiKey={chat.apiKey}
-                  customBaseUrl={chat.customBaseUrl}
-                />
-              </div>
-            )}
-
-            {activeTab === 'ego' && (
-              <div className="h-full p-6">
-                <EgoMirror
-                  allContent={chat.allContent}
-                  resolveSubdomain={resolveSubdomain}
-                  provider={chat.provider}
-                  model={chat.model}
-                  apiKey={chat.apiKey}
-                  customBaseUrl={chat.customBaseUrl}
-                />
-              </div>
-            )}
+        </Panel>
+      )}
+      {seenPad && (
+        <Panel open={panel === 'draft'} title={panels.draft} wide close={close}>
+          <Suspense fallback="正在打开笔记…">
+            <CapturePad
+              {...chat.settings}
+              customBaseUrl={chat.settings.baseUrl}
+              onUse={(text) => {
+                prefill(text);
+                close();
+              }}
+              available={chat.available}
+              used={chat.decrementFreeTurns}
+            />
           </Suspense>
-        </div>
-      </section>
+        </Panel>
+      )}
     </div>
   );
 }

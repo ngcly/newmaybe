@@ -2,6 +2,7 @@
 import { articlePage } from './server/article-page';
 import { featuredPage } from './server/featured-page';
 import { mapArticle, mapComment, type RawArticleRow, type RawCommentRow } from './server/rows';
+import { publishedIssues } from './lib/featured';
 import { readFeed } from './server/feed';
 import { readInput, commentInput, InputError, sourceKey } from './server/input';
 import { authRoute } from './server/auth';
@@ -117,6 +118,31 @@ export default {
         url.pathname.startsWith('/api/admin/')
       )
         return await manuscriptRoute(request, env);
+      // Public summaries only. Never pass cookies, draft metadata or comments to other domains.
+      if (request.method === 'GET' && url.pathname === '/api/reading') {
+        const issues = publishedIssues()
+          .filter((item) => item.sourcePost)
+          .map(({ slug, title, sourcePost, description }) => ({
+            slug,
+            title,
+            sourcePost,
+            description,
+          }));
+        const { articles } = await readFeed(new URL('/api/articles?limit=6', url), env.DB);
+        return json(
+          {
+            issues,
+            articles: articles.map(({ id, title, author, summary }) => ({
+              id,
+              title,
+              author,
+              summary,
+            })),
+          },
+          200,
+          { 'Access-Control-Allow-Origin': '*' },
+        );
+      }
       // 1. GET /api/articles - List articles with optional filter, topic, search
       if (request.method === 'GET' && url.pathname === '/api/articles') {
         return json(await readFeed(url, env.DB), 200);

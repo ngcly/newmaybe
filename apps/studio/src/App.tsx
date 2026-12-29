@@ -10,6 +10,15 @@ const CardExporter = lazy(() => import('./features/creative/CardExporter'));
 const TextFormatter = lazy(() => import('./features/creative/TextFormatter'));
 
 export default function App() {
+  const [incoming] = useState(() => new URLSearchParams(location.hash.slice(1)));
+  const incomingText = incoming.get('draft') || undefined;
+  const palette = incoming.get('theme');
+  const theme =
+    palette === 'dark' || palette === 'bamboo' || palette === 'ochre' || palette === 'paper'
+      ? palette
+      : incomingText
+        ? 'paper'
+        : undefined;
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     if (typeof window === 'undefined') return 'poster';
     const params = new URLSearchParams(window.location.search);
@@ -21,6 +30,7 @@ export default function App() {
     return 'poster';
   });
 
+  const [incomingTab] = useState(activeTab);
   const [initialQuote] = useState<string | undefined>(() => {
     if (typeof window === 'undefined') return undefined;
     return new URLSearchParams(window.location.search).get('quote') || undefined;
@@ -43,10 +53,10 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const hasParams = params.has('quote') || params.has('content') || params.has('tab');
-    if (hasParams) {
+    if (hasParams || incomingText) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
-  }, []);
+  }, [incomingText]);
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[var(--paper)]">
@@ -62,17 +72,25 @@ export default function App() {
         >
           {visitedTabs.has('poster') && (
             <div hidden={activeTab !== 'poster'}>
-              <PosterGenerator initialQuote={initialQuote} />
+              <PosterGenerator
+                initialQuote={incomingTab === 'poster' ? incomingText || initialQuote : undefined}
+                initialTheme={incomingTab === 'poster' ? theme : undefined}
+              />
             </div>
           )}
           {visitedTabs.has('card') && (
             <div hidden={activeTab !== 'card'}>
-              <CardExporter initialContent={initialCardContent} />
+              <CardExporter
+                initialContent={
+                  incomingTab === 'card' ? incomingText || initialCardContent : undefined
+                }
+                initialTheme={incomingTab === 'card' ? theme : undefined}
+              />
             </div>
           )}
           {visitedTabs.has('formatter') && (
             <div hidden={activeTab !== 'formatter'}>
-              <TextFormatter />
+              <TextFormatter initialText={incomingTab === 'formatter' ? incomingText : undefined} />
             </div>
           )}
           {activeTab === 'inspiration' && <InspirationEngine resolveSubdomain={resolveSubdomain} />}

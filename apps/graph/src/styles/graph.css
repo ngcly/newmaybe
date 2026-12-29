@@ -316,9 +316,8 @@ h1 {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--corner-sm);
-  font-size: var(--fs-xs);
+  font: var(--fs-xs)/1.5 var(--serif-cn);
   color: var(--ink-soft);
-  font-family: var(--serif-cn);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -498,9 +497,7 @@ svg:active {
 /* 悬停细节卡片 */
 .detail-card {
   position: absolute;
-  bottom: 2rem;
-  left: 2rem;
-  right: 2rem;
+  inset: auto 2rem 2rem;
   max-width: 500px;
   margin: 0 auto;
   background: rgba(247, 243, 236, 0.85);
@@ -556,13 +553,14 @@ svg:active {
 }
 .cross-action-btn {
   flex: 1;
+  text-align: center;
+  text-decoration: none;
   padding: 0.4rem;
   background: var(--paper-deep);
   border: 1px solid var(--line);
   border-radius: var(--corner-sm);
-  font-size: var(--fs-xs);
+  font: var(--fs-xs)/1.5 var(--serif-cn);
   color: var(--ink-soft);
-  font-family: var(--serif-cn);
   cursor: pointer;
   transition: all 0.2s ease;
 }

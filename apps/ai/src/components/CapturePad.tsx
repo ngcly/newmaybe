@@ -10,6 +10,9 @@ interface CapturePadProps {
   model: string;
   apiKey: string;
   customBaseUrl: string;
+  onUse: (text: string) => void;
+  available: () => boolean;
+  used: () => void;
 }
 
 const CAPTURE_DRAFT_KEY = 'newmaybe_ai_capture_draft';
@@ -28,7 +31,15 @@ function loadCaptureDraft(): CaptureDraft {
   return { input: '', output: '' };
 }
 
-export default function CapturePad({ provider, model, apiKey, customBaseUrl }: CapturePadProps) {
+export default function CapturePad({
+  provider,
+  model,
+  apiKey,
+  customBaseUrl,
+  onUse,
+  available,
+  used,
+}: CapturePadProps) {
   const [draft, setDraft] = useState(loadCaptureDraft);
   const draftRef = useRef(draft);
   const { input, output } = draft;
@@ -51,6 +62,10 @@ export default function CapturePad({ provider, model, apiKey, customBaseUrl }: C
 
   const handleGenerate = async () => {
     if (!input.trim()) return;
+    if (provider === 'free' && !available()) {
+      setError('今天的免费额度已用完。');
+      return;
+    }
     const requestSession = begin();
     if (!requestSession) return;
     setIsLoading(true);
@@ -159,6 +174,7 @@ connections: []
       }
 
       if (!requestSession.isCurrent()) return;
+      if (provider === 'free') used();
       updateDraft({ output: cleaned });
     } catch (err: unknown) {
       if (!requestSession.isCurrent()) return;
@@ -170,10 +186,13 @@ connections: []
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(output).then(() => {
-      setCopySuccess(true);
-      setTimeout(() => setCopySuccess(false), 2000);
-    });
+    navigator.clipboard
+      .writeText(output)
+      .then(() => {
+        setCopySuccess(true);
+        setTimeout(() => setCopySuccess(false), 2000);
+      })
+      .catch(() => setError('请手动选择文字并复制。'));
   };
 
   const handleDownload = () => {
@@ -201,13 +220,10 @@ connections: []
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="border-b border-[var(--line)] pb-4">
-        <h2 className="text-xl font-semibold text-[var(--ink)] font-serif">灵感捕获板</h2>
-        <p className="text-xs text-[var(--ink-soft)] mt-1">
-          输入任何碎片化的杂感，AI 将自动分析并包装为符合主站编译格式的 Markdown 文件，包含完整的
-          YAML Frontmatter。
-        </p>
-      </div>
+      <p>随手记录，暂存在此浏览器。可以带到对话，或整理成 Markdown 文件。</p>
+      <button className="text-action" disabled={!input.trim()} onClick={() => onUse(input)}>
+        带到对话
+      </button>
 
       {storageError && (
         <p role="alert" className="text-xs text-[var(--cinnabar)]">
@@ -273,7 +289,7 @@ connections: []
               </pre>
             ) : (
               <p className="text-xs text-[var(--ink-faint)] font-serif py-12 text-center">
-                生成的内容将在此处显示，可直接拖入 packages/content/ 目录中使用。
+                整理好的笔记可以复制或下载。
               </p>
             )}
           </div>

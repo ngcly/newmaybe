@@ -1,3 +1,4 @@
+import { ReadTogether } from '@/components/ReadTogether';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { BOOK_MAP } from '@/data/catalog';
@@ -454,6 +455,7 @@ export default function Reader() {
           </article>
         )}
 
+        {data && <ReadTogether bookId={bookId} num={num} />}
         {/* 底部翻章导航 */}
         <div className="mt-12 flex items-center justify-between border-t pt-6">
           <button

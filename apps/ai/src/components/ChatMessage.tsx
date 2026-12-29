@@ -1,111 +1,208 @@
-import type { Message } from '../types';
+import { lazy, Suspense, useState } from 'react';
+import { ArrowUpRight, Copy, Check, RotateCcw, BookOpen, Network, ChevronDown } from 'lucide-react';
+import { resolveSubdomainBrowser as resolve } from '@newmaybe/content/utils';
+import type { Chat } from '../hooks/useChat';
+import type { Message, Reference } from '../types';
+import { chapterLink, destinations, graphLink, originLink, tools, transfer } from '../lib/tools';
 import MarkdownText from './MarkdownText';
+const PrintPreview = lazy(() => import('./PrintPreview'));
 
-interface ChatMessageProps {
-  msg: Message;
-  resolveSubdomain: (url: string) => string;
-}
-
-function safeHttpUrl(raw: string): string | null {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? raw : null;
-  } catch {
-    return null;
-  }
-}
-
-export default function ChatMessage({ msg, resolveSubdomain }: ChatMessageProps) {
-  const isUser = msg.role === 'user';
-  const isError = msg.id.includes('error');
-  const isWelcome = msg.id === 'welcome';
-
+function Sources({ refs, chat }: { refs: Reference[]; chat: Chat }) {
+  const { pins } = chat.thread;
   return (
-    <div
-      className={`flex flex-col max-w-[90%] md:max-w-[70%] msg-animate ${
-        isUser ? 'ml-auto items-end' : 'mr-auto items-start'
-      }`}
-    >
-      <div
-        className={`p-4 rounded-lg text-sm leading-relaxed text-justify font-serif border ${
-          isUser
-            ? 'bg-[var(--paper-deep)] border-[var(--line)] text-[var(--ink)] rounded-br-none'
-            : isError
-              ? 'bg-[var(--cinnabar-bg)] border-[var(--cinnabar)]/40 text-[var(--cinnabar)] rounded-bl-none'
-              : 'bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] rounded-bl-none shadow-sm'
-        }`}
-      >
-        <MarkdownText text={msg.text} />
-
-        {/* References */}
-        {msg.references && msg.references.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-dashed border-[var(--line)]">
-            <span className="block text-xs text-[var(--ochre)] tracking-wider mb-1.5 font-semibold">
-              参考引证
-            </span>
-            <div className="flex flex-wrap gap-2 text-xs">
-              {msg.references.map((ref, idx) => {
-                const href = safeHttpUrl(ref.url);
-                if (!href) return null;
-                return (
-                  <a
-                    key={idx}
-                    href={resolveSubdomain(href)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-[var(--paper-deep)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--ochre)] px-2.5 py-1 rounded transition-colors no-underline"
+    <div className="sources">
+      {refs.map((ref, i) => {
+        const href = originLink(ref.url);
+        const doc = chat.corpus.find((d) => d.id === ref.id);
+        const pinned = doc && pins.includes(doc.id);
+        return (
+          <details key={i}>
+            <summary>
+              <span>{ref.type}</span>
+              <strong>{ref.title}</strong>
+              <ChevronDown />
+            </summary>
+            {ref.date && <small>{ref.date}</small>}
+            {ref.excerpt && <p className="passage">{ref.excerpt}</p>}
+            <div className="row">
+              {href && (
+                <a href={href} target="_blank" rel="noreferrer">
+                  打开原作 <ArrowUpRight />
+                </a>
+              )}
+              {doc && (
+                <>
+                  <button
+                    disabled={!pinned && pins.length >= 4}
+                    onClick={() =>
+                      chat.change({
+                        pins: pinned ? pins.filter((id) => id !== doc.id) : [...pins, doc.id],
+                      })
+                    }
                   >
-                    [{ref.type}] {ref.title}
+                    <BookOpen />
+                    {pinned ? '移出共读' : '加入共读'}
+                  </button>
+                  <a href={graphLink(doc.id)} target="_blank" rel="noreferrer">
+                    <Network />
+                    图谱定位
                   </a>
-                );
-              })}
+                </>
+              )}
             </div>
-          </div>
-        )}
-
-        {/* Cross-app actions for assistant messages */}
-        {!isUser && !isWelcome && !isError && (
-          <div className="mt-4 pt-2.5 border-t border-dashed border-[var(--line)] flex flex-wrap gap-2 justify-end">
-            <button
-              onClick={() => {
-                window.open(
-                  `${resolveSubdomain('https://studio.newmaybe.com')}?tab=card&content=${encodeURIComponent(msg.text)}`,
-                  '_blank',
-                );
-              }}
-              className="px-2 py-1 rounded text-xs border border-[var(--line)] bg-[var(--paper-deep)] hover:bg-[var(--paper)] text-[var(--ink-soft)] hover:text-[var(--ochre)] cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.97]"
-              title="将此回答发送到卡片生成器"
-            >
-              发送至卡片加工厂
-            </button>
-            <button
-              onClick={() => {
-                window.open(
-                  `${resolveSubdomain('https://studio.newmaybe.com')}?quote=${encodeURIComponent(msg.text)}`,
-                  '_blank',
-                );
-              }}
-              className="px-2 py-1 rounded text-xs border border-[var(--line)] bg-[var(--paper-deep)] hover:bg-[var(--paper)] text-[var(--ink-soft)] hover:text-[var(--ochre)] cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.97]"
-              title="将此回答发送到海报生成器"
-            >
-              发送至海报工作室
-            </button>
-            <button
-              onClick={() => {
-                window.open(
-                  `${resolveSubdomain('https://graph.newmaybe.com')}?add_node=${encodeURIComponent(msg.text)}`,
-                  '_blank',
-                );
-              }}
-              className="px-2 py-1 rounded text-xs border border-[var(--line)] bg-[var(--paper-deep)] hover:bg-[var(--paper)] text-[var(--ink-soft)] hover:text-[var(--ochre)] cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.97]"
-              title="将此回答发送到思维沙盒"
-            >
-              发送至思维沙盒
-            </button>
-          </div>
-        )}
-      </div>
-      <span className="text-xs text-[var(--ink-faint)] mt-1.5 px-1">{msg.timestamp}</span>
+          </details>
+        );
+      })}
     </div>
+  );
+}
+
+function OutputActions({ text }: { text: string }) {
+  const [copied, setCopied] = useState('');
+  return (
+    <div className="row message-actions">
+      <button
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            setCopied('已复制');
+          } catch {
+            setCopied('请手动复制');
+          }
+        }}
+      >
+        {copied === '已复制' ? <Check /> : <Copy />}
+        {copied || '复制'}
+      </button>
+      <details>
+        <summary>
+          带到其他工具 <ChevronDown />
+        </summary>
+        <div className="row">
+          {destinations.map((id) => (
+            <a key={id} href={transfer(id, text)} target="_blank" rel="noreferrer">
+              {id === 'submit' ? '雅集草稿' : tools[id][0]}
+              <ArrowUpRight />
+            </a>
+          ))}
+        </div>
+      </details>
+    </div>
+  );
+}
+function DraftImport({ draft, set }: { draft: string; set: (value: string) => void }) {
+  return (
+    <details className="import-draft">
+      <summary>准备雅集草稿</summary>
+      <textarea
+        rows={5}
+        aria-label="待导入正文"
+        value={draft}
+        onChange={(e) => set(e.target.value)}
+        placeholder="在此粘贴正文，确认后在雅集新建文稿。"
+      />
+      {draft.trim() && (
+        <a
+          className="text-action"
+          href={transfer('submit', draft)}
+          rel="noreferrer"
+          target="_blank"
+        >
+          带到雅集，确认后导入
+          <ArrowUpRight />
+        </a>
+      )}
+    </details>
+  );
+}
+export default function ChatMessage({
+  msg,
+  chat,
+  last,
+}: {
+  msg: Message;
+  chat: Chat;
+  last: boolean;
+}) {
+  const update = (patch: Partial<Message>) => chat.updateMessage(msg.id, patch);
+  if (msg.role === 'user')
+    return (
+      <article className="question">
+        <p>{msg.text}</p>
+      </article>
+    );
+  const days = msg.days;
+  const previous = chat.thread.messages.at(-2);
+  return (
+    <article className="answer">
+      <MarkdownText text={msg.text} />
+      {msg.failed && last && previous && (
+        <button className="text-action" onClick={() => void chat.send(previous.text, true)}>
+          <RotateCcw />
+          重试
+        </button>
+      )}
+      {msg.print && (
+        <Suspense fallback={<p>正在排版…</p>}>
+          <PrintPreview print={msg.print} edit={(print) => update({ print })} />
+        </Suspense>
+      )}
+      {msg.references?.length ? <Sources refs={msg.references} chat={chat} /> : null}
+      {days && (
+        <div className="plan">
+          <small>
+            已完成 {days.filter((d) => d.done).length} / {days.length}
+          </small>
+          {days.map((d, i) => (
+            <div key={i}>
+              <input
+                type="checkbox"
+                aria-label={'完成第' + (i + 1) + '天'}
+                checked={!!d.done}
+                onChange={() =>
+                  update({
+                    days: days.map((day, j) => (i === j ? { ...day, done: !day.done } : day)),
+                  })
+                }
+              />
+              <div>
+                <small>第 {i + 1} 天</small>
+                <a href={resolve(chapterLink(d.id, d.index))} target="_blank" rel="noreferrer">
+                  《{d.title}》{d.chapter} <ArrowUpRight />
+                </a>
+                <p>{d.task}</p>
+              </div>
+              <button
+                onClick={() =>
+                  chat.change({
+                    chapter: { id: d.id, index: d.index },
+                    pins: [],
+                    draft: chat.thread.draft || '一起读读这一章。',
+                  })
+                }
+              >
+                共读
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {msg.tools?.length ? (
+        <div className="row tools">
+          {msg.tools.map((id) => (
+            <a key={id} target="_blank" rel="noreferrer" href={resolve(tools[id][1])}>
+              {tools[id][0]}
+              <ArrowUpRight />
+            </a>
+          ))}
+        </div>
+      ) : null}
+      {msg.manuscript !== undefined && (
+        <DraftImport draft={msg.manuscript} set={(manuscript) => update({ manuscript })} />
+      )}
+      {!msg.failed && msg.manuscript === undefined && (
+        <OutputActions text={msg.print?.text || msg.text} />
+      )}
+    </article>
   );
 }

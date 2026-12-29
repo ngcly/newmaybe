@@ -201,6 +201,23 @@ test('likes are idempotent for a source and missing targets return 404', async (
   expect((await request('comments/missing/like', {})).status).toBe(404);
 });
 
+test('reading exposes public summaries and featured sources without manuscript data', async () => {
+  const response = await request('reading');
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  const feed = (await response.json()) as {
+    articles: Record<string, string>[];
+    issues: Record<string, string>[];
+  };
+  expect(feed.articles.length).toBeGreaterThan(0);
+  for (const item of feed.articles)
+    expect(Object.keys(item).sort()).toEqual(['author', 'id', 'summary', 'title']);
+  for (const item of feed.issues) {
+    expect(item.sourcePost).toBeTruthy();
+    expect(Object.keys(item).sort()).toEqual(['description', 'slug', 'sourcePost', 'title']);
+  }
+});
+
 test('feed returns bounded summaries, stable pages and global topic counts', async () => {
   const first = (await (await request('articles?limit=2')).json()) as {
     articles: { id: string; content?: string }[];

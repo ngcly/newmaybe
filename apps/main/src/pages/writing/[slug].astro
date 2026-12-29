@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
+import { resolveSubdomain } from '../../config';
 import Base from '../../layouts/Base.astro';
 import { sortPostsForDisplay } from '../../lib/posts';
 import { resolveConnections } from '../../lib/connections';
@@ -142,7 +143,7 @@ const hasToc = !isPoetry && toc.length >= 2;
         </div>
         <div class="colophon-line"></div>
       </div>
-      <p class="colophon-epilogue">文末留白 · 见天地之意</p>
+      <p class="colophon-epilogue"><a href={resolveSubdomain('https://ai.newmaybe.com/?read=' + encodeURIComponent('posts/'+post.id))}>和 AI 园丁共读《{post.data.title}》</a></p>
 
       <PostNav prev={prev ?? undefined} next={next ?? undefined} />
       <RelatedConnections connections={connections} />

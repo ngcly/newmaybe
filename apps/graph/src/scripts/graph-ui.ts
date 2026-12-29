@@ -1,3 +1,4 @@
+import { aiDraftUrl, resolveSubdomainBrowser } from '@newmaybe/content/utils';
 import { linkEndpointTitle, type GraphLink, type GraphMode, type GraphNode } from './graph-types';
 
 const getThemeColor = (name: string): string =>
@@ -88,7 +89,17 @@ export function populateNodeList(nodes: GraphNode[], onFocusNode: (node: GraphNo
   }
 }
 
+function setReader(node: GraphNode) {
+  const link = document.querySelector<HTMLAnchorElement>('#node-ai');
+  if (!link) return;
+  link.textContent = node.url ? 'AI 共读' : '问园丁';
+  link.href = node.url
+    ? resolveSubdomainBrowser('https://ai.newmaybe.com/?read=' + encodeURIComponent(node.id))
+    : aiDraftUrl(node.title);
+}
+
 export function renderHoverNodeCard(node: GraphNode): void {
+  setReader(node);
   const typeEl = document.getElementById('detail-type');
   const titleEl = document.getElementById('detail-title');
   const tipEl = document.getElementById('detail-tip');
@@ -104,6 +115,7 @@ export function renderHoverNodeCard(node: GraphNode): void {
 }
 
 export function renderSelectedNodeCard(node: GraphNode, mode: GraphMode): void {
+  setReader(node);
   const detailCard = document.getElementById('detail-card');
   const typeEl = document.getElementById('detail-type');
   const titleEl = document.getElementById('detail-title');

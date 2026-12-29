@@ -38,8 +38,8 @@ for (const cancel of [false, true]) {
       });
     });
     await page.goto('http://127.0.0.1:4403/');
-    await page.getByPlaceholder('向您的个人知识 Agent 终端提问...').fill('你好');
-    await expect(page.getByPlaceholder('向您的个人知识 Agent 终端提问...')).toHaveValue('你好');
+    await page.getByRole('textbox', { name: '消息', exact: true }).fill('你好');
+    await expect(page.getByRole('textbox', { name: '消息', exact: true })).toHaveValue('你好');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('button', { name: '发送', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '免费 AI 使用验证' });

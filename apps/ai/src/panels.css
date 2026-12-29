@@ -1,0 +1,104 @@
+.sheet {
+  margin: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-md);
+  padding: 0;
+  width: min(34rem, 94vw);
+  max-height: 87dvh;
+}
+.sheet::backdrop {
+  background: color-mix(in srgb, var(--black) 30%, transparent);
+}
+.sheet.wide {
+  width: min(58rem, 94vw);
+}
+.sheet-body {
+  padding: 0 1.5rem 1.5rem;
+}
+.sheet-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  padding-block: 1rem;
+}
+.sheet h2 {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+}
+.sheet-head button {
+  width: 2.8rem;
+}
+.sheet h3 {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+}
+.directory section {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.directory a {
+  font-size: var(--fs-sm);
+}
+.settings {
+  display: grid;
+  gap: 1.1rem;
+}
+.settings p,
+.settings label {
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+}
+.settings input,
+.settings select,
+.sheet .search {
+  width: 100%;
+  font-size: var(--fs-base);
+  display: block;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--corner-md);
+  background: var(--paper);
+  margin-top: 0.35rem;
+}
+.entries > button,
+.entries > a,
+.entries > .row {
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  min-height: 3.35rem;
+  padding-block: 0.4rem;
+}
+.entries > .row .grow {
+  justify-content: start;
+  width: 55%;
+  text-align: left;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.entries button {
+  overflow-wrap: anywhere;
+}
+.entries small {
+  display: block;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.entries button > span {
+  max-width: 65%;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .sheet-body {
+    padding: 0 1rem 1.4rem;
+  }
+}

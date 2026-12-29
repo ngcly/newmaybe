@@ -1,0 +1,210 @@
+.conversation {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.scroll {
+  overflow-y: auto;
+  flex: 1;
+  padding: 1rem 1.4rem 2rem;
+  scrollbar-gutter: stable both-edges;
+}
+.conversation .compose-area {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  width: min(calc(100% - 2rem), var(--measure));
+  padding-top: 0.7rem;
+}
+.question,
+.answer {
+  overflow-wrap: anywhere;
+  line-height: 1.95;
+  font-size: var(--fs-base);
+}
+.question {
+  margin: 1.4rem 0 1.6rem auto;
+  max-width: 85%;
+  width: fit-content;
+  background: var(--paper-deep);
+  padding: 0.8rem 1.25rem;
+  border-radius: var(--corner-md);
+  white-space: pre-wrap;
+}
+.answer {
+  margin-bottom: 2.4rem;
+}
+.answer > p {
+  margin-bottom: 0.65em;
+}
+.answer > p a {
+  display: inline;
+  min-height: 0;
+  color: var(--ochre);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.answer .waiting {
+  font-size: var(--fs-sm);
+  color: var(--ink-faint);
+  animation: breathing 1.1s ease-in-out infinite alternate;
+}
+@keyframes breathing {
+  to {
+    color: var(--ochre);
+  }
+}
+.row {
+  flex-wrap: wrap;
+  gap: 0.15rem 1.2rem;
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+}
+.row svg,
+.text-action svg,
+.answer a svg,
+.entries svg {
+  width: 1rem;
+  height: 1rem;
+}
+.row a,
+.text-action,
+.plan a,
+.plan button {
+  color: var(--ochre);
+  font-size: var(--fs-sm);
+}
+.row a:hover,
+.text-action:hover,
+.plan a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+.tools {
+  margin-block: 1rem;
+}
+.tools a {
+  border: 1px solid var(--line);
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--corner-md);
+  font-size: var(--fs-xs);
+}
+.tools {
+  gap: 0.7rem;
+}
+.message-actions {
+  color: var(--ink-faint);
+  margin-top: 0.55rem;
+}
+.message-actions details[open] {
+  width: 100%;
+}
+.message-actions summary,
+.sources summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.65rem;
+  list-style: none;
+}
+details summary::-webkit-details-marker {
+  display: none;
+}
+details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.sources,
+.plan {
+  margin-block: 1rem;
+  font-size: var(--fs-sm);
+}
+.sources details {
+  border-bottom: 1px solid var(--line);
+  padding: 0.25rem 0;
+}
+.sources summary {
+  justify-content: space-between;
+}
+.sources summary span {
+  font-size: var(--fs-xs);
+  color: var(--ochre);
+  flex-shrink: 0;
+}
+.sources summary strong {
+  margin-right: auto;
+  font-weight: 500;
+}
+.passage {
+  white-space: pre-wrap;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  background: var(--paper-deep);
+  margin: 1rem 0;
+}
+.plan > div {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  padding: 0.85rem 0;
+}
+.plan > div > div {
+  flex: 1;
+}
+.plan input {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+}
+.plan p {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+.print-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1fr;
+  gap: 1.4rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+.print-stage {
+  display: flex;
+  justify-content: center;
+}
+.print-stage canvas {
+  max-width: 100%;
+  max-height: 24rem;
+  object-fit: contain;
+  border: 1px solid var(--line);
+}
+.import-draft textarea,
+.print-edit textarea {
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--corner-md);
+  font-size: var(--fs-base);
+}
+@media (max-width: 700px) {
+  .scroll {
+    padding: 0 1.1rem 2rem;
+    scrollbar-gutter: auto;
+  }
+  .print-block {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .print-stage canvas {
+    max-height: 19rem;
+  }
+  .answer,
+  .question {
+    font-size: var(--fs-sm);
+  }
+  .row {
+    column-gap: 0.85rem;
+  }
+  .conversation .compose-area {
+    padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  }
+}

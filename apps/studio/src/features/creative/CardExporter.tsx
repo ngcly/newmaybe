@@ -1,3 +1,5 @@
+import { DEFAULT_FRAG, DEFAULT_EXC } from './card-defaults';
+import ReviseLink from '../../components/ReviseLink';
 import { loadDraft, saveDraft, INITIAL_SAVE_STATUS } from '../../lib/draft-storage';
 import { useState } from 'react';
 import { CARD_THEMES } from '@newmaybe/design-tokens';
@@ -7,6 +9,7 @@ import { localIsoDate, yamlValue } from '@newmaybe/content/authoring';
 
 interface CardExporterProps {
   initialContent?: string;
+  initialTheme?: CardTheme;
 }
 
 const STORAGE_KEY_FRAG = 'newmaybe:studio:draft:fragment:v2';
@@ -28,31 +31,17 @@ const SCALES = [
   [3, '3 倍 · 印刷', '2400×1500'],
 ] as const;
 
-const DEFAULT_FRAG: FragmentForm = {
-  content: '留白处，自有新可能。',
-  mood: '凌晨三点',
-  location: '咸宁',
-  pubDate: localIsoDate(),
-};
-
-const DEFAULT_EXC: ExcerptForm = {
-  content: '语言是一次皮肤的接触：我用我的语言去摩擦另一个人。',
-  author: '罗兰·巴特',
-  source: '《恋人絮语》',
-  comment: '赋予语言以身体的触感，这是最温柔的浪漫。',
-  pubDate: localIsoDate(),
-  tags: '语言, 情感',
-};
-
-export default function CardExporter({ initialContent }: CardExporterProps) {
+export default function CardExporter({ initialContent, initialTheme }: CardExporterProps) {
   const [cardType, setCardType] = useState<CardType>('fragment');
-  const [cardTheme, setCardTheme] = useState<CardTheme>('paper');
+  const [cardTheme, setCardTheme] = useState<CardTheme>(initialTheme ?? 'paper');
   const [exportScale, setExportScale] = useState<1 | 2 | 3>(2);
   const [exportSuccess, setExportSuccess] = useState(false);
   const [imageExportSuccess, setImageExportSuccess] = useState(false);
   const [saveStatus, setSaveStatus] = useState(INITIAL_SAVE_STATUS);
 
   const [fragForm, setFragForm] = useState<FragmentForm>(() => {
+    if (initialContent && initialTheme)
+      return { ...DEFAULT_FRAG, content: initialContent, mood: '', location: '' };
     const draft = loadDraft<FragmentForm>(STORAGE_KEY_FRAG, DEFAULT_FRAG);
     if (initialContent) {
       return { ...draft, content: initialContent };
@@ -62,7 +51,7 @@ export default function CardExporter({ initialContent }: CardExporterProps) {
 
   const [excForm, setExcForm] = useState<ExcerptForm>(() => {
     const draft = loadDraft<ExcerptForm>(STORAGE_KEY_EXC, DEFAULT_EXC);
-    if (initialContent) {
+    if (initialContent && !initialTheme) {
       return { ...draft, content: initialContent };
     }
     return draft;
@@ -307,7 +296,10 @@ ${excForm.content}
           className="flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]"
         >
           <div className="flex flex-col gap-4 py-6">
-            <h3 className={groupTitle}>内容</h3>
+            <div className="flex justify-between">
+              <h3 className={groupTitle}>内容</h3>
+              <ReviseLink text={cardType === 'fragment' ? fragForm.content : excForm.content} />
+            </div>
             <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="卡片类型">
               {(
                 [

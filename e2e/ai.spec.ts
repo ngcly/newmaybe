@@ -27,17 +27,17 @@ test('AI surfaces a stream error without saving partial output as an answer or c
     }),
   );
   await page.goto('http://127.0.0.1:4403/');
-  await page.getByPlaceholder('向您的个人知识 Agent 终端提问...').fill('请解释');
+  await page.getByRole('textbox', { name: '消息', exact: true }).fill('请解释');
   await page.getByRole('button', { name: '发送', exact: true }).click();
   await expect(page.getByText(/【错误反馈】.*provider overloaded/)).toBeVisible();
   await expect(page.getByText('未完成的回答', { exact: true })).toHaveCount(0);
-  const messages = await page.evaluate(() => localStorage.getItem('newmaybe_ai_messages'));
+  const messages = await page.evaluate(() => JSON.stringify(localStorage));
   expect(messages).not.toContain('未完成的回答');
   expect(await page.evaluate(() => localStorage.getItem('newmaybe_free_turns_limit'))).toBeNull();
   await expect(page.getByRole('button', { name: '发送', exact: true })).toBeEnabled();
 });
 
-test('Capture Pad preserves input and a pending result across tabs and reload', async ({
+test('Capture Pad preserves input and a pending result when closed and reopened and after reload', async ({
   page,
 }) => {
   test.skip(!enabled('ai'));
@@ -47,25 +47,23 @@ test('Capture Pad preserves input and a pending result across tabs and reload', 
     pending = route;
   });
   await page.goto('http://127.0.0.1:4403/');
-  await page.getByRole('button', { name: '灵感捕获', exact: true }).click();
-  await page.locator('textarea:visible').fill('不能消失的灵感');
+  await page.getByRole('button', { name: '灵感笔记', exact: true }).click();
+  await page.getByRole('dialog').locator('textarea').fill('不能消失的灵感');
   await page.getByRole('button', { name: /格式化为 Markdown 笔记/ }).click();
   await expect.poll(() => Boolean(pending)).toBe(true);
-  await page.getByRole('button', { name: '问答终端', exact: true }).click();
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
   await pending!.fulfill({ json: { response: '生成的笔记正文' } });
-  await page.getByRole('button', { name: '灵感捕获', exact: true }).click();
-  await expect(page.locator('textarea:visible')).toHaveValue('不能消失的灵感');
+  await page.getByRole('button', { name: '灵感笔记', exact: true }).click();
+  await expect(page.getByRole('dialog').locator('textarea')).toHaveValue('不能消失的灵感');
   await expect(page.locator('pre')).toHaveText('生成的笔记正文');
   await page.reload();
-  await page.getByRole('button', { name: '灵感捕获', exact: true }).click();
-  await expect(page.locator('textarea:visible')).toHaveValue('不能消失的灵感');
+  await page.getByRole('button', { name: '灵感笔记', exact: true }).click();
+  await expect(page.getByRole('dialog').locator('textarea')).toHaveValue('不能消失的灵感');
   await expect(page.locator('pre')).toHaveText('生成的笔记正文');
 });
 
-for (const mode of ['chat', 'ego'] as const) {
-  test(`AI ${mode} ignores a response after clearing and accepts a new request`, async ({
-    page,
-  }) => {
+for (const action of ['新对话', '停止回答'] as const) {
+  test('AI discards late output after ' + action, async ({ page }) => {
     test.skip(!enabled('ai'));
     await mockAI(page);
     let oldRequest: Route | undefined;
@@ -78,18 +76,12 @@ for (const mode of ['chat', 'ego'] as const) {
     });
     page.on('dialog', (dialog) => dialog.accept());
     await page.goto('http://127.0.0.1:4403/');
-    if (mode === 'ego') await page.getByRole('button', { name: '自我对撞', exact: true }).click();
-    const send = page.getByRole('button', { name: mode === 'chat' ? '发送' : '对撞', exact: true });
-    const input = page.getByPlaceholder(
-      mode === 'chat'
-        ? '向您的个人知识 Agent 终端提问...'
-        : '说出你此刻偏激、不成熟或全新的灵感观点...',
-    );
+    const send = page.getByRole('button', { name: '发送', exact: true });
+    const input = page.getByRole('textbox', { name: '消息', exact: true });
     await input.fill('旧问题');
     await send.click();
     await expect.poll(() => Boolean(oldRequest)).toBe(true);
-    if (mode === 'chat') await page.getByTitle('清空对话历史').click();
-    else await page.getByRole('button', { name: '清空对撞记录', exact: true }).click();
+    await page.getByRole('button', { name: action, exact: true }).click();
     await expect(input).toBeEditable();
     await input.fill('新问题');
     await expect(send).toBeEnabled();
@@ -102,7 +94,7 @@ for (const mode of ['chat', 'ego'] as const) {
   });
 }
 
-test('EgoMirror sends bounded long references with source URLs', async ({ page }) => {
+test('AI shared reading sends bounded long references with source URLs', async ({ page }) => {
   test.skip(!enabled('ai'));
   const docs = Array.from({ length: 4 }, (_, index) => ({
     id: `posts/${index}`,
@@ -124,8 +116,193 @@ test('EgoMirror sends bounded long references with source URLs', async ({ page }
   });
   await page.goto('http://127.0.0.1:4403/');
   await expect(page.getByRole('button', { name: '发送', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: '自我对撞', exact: true }).click();
-  await page.getByPlaceholder('说出你此刻偏激、不成熟或全新的灵感观点...').fill('山间随笔');
-  await page.getByRole('button', { name: '对撞', exact: true }).click();
+  await page.getByRole('button', { name: '共读作品' }).click();
+  for (const doc of docs) await page.getByRole('button', { name: new RegExp(doc.title) }).click();
+  await page.getByRole('button', { name: '完成', exact: true }).click();
+  await page.getByLabel('消息', { exact: true }).fill('这些作品有哪些共同点？');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
   await expect(page.getByText('长文引用成功', { exact: true })).toBeVisible();
+});
+
+const ai = 'http://127.0.0.1:4403/';
+const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+async function ask(page: Page, q: string) {
+  await page.getByRole('textbox', { name: '消息', exact: true }).fill(q);
+  await click(page, '发送');
+}
+test('AI answers general questions without an index, restores distinct threads and rejects unlisted tools', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai'));
+  await page.route('**/all-content.json', (r) => r.abort());
+  await page.route('**/api/security', (r) => r.fulfill({ json: { required: false } }));
+  const inputs: string[] = [];
+  await page.route('**/api/chat', (r) => {
+    inputs.push(r.request().postDataJSON().messages.at(-1).content);
+    return r.fulfill({ json: { response: '翻译结果 [[tool:writer]] [[tool:unsafe]]' } });
+  });
+  await page.goto(ai);
+  await ask(page, '帮我翻译 Hello');
+  await expect(page.getByText('翻译结果', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '禅意写作' })).toHaveAttribute(
+    'href',
+    /4325\/zen-writer/,
+  );
+  await expect(page.getByText(/unsafe/)).toHaveCount(0);
+  await click(page, '新对话');
+  await ask(page, '第一次来，带我逛逛');
+  await expect(page.getByRole('link', { name: '主站文章' })).toBeVisible();
+  await page.reload();
+  await click(page, '历史对话');
+  await click(page, '帮我翻译 Hello');
+  await expect(page.getByText('翻译结果')).toBeVisible();
+  expect(inputs).toEqual(['帮我翻译 Hello']);
+});
+
+test('AI preserves exact text across card edits, PNG export and the Studio handoff', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai') || !enabled('studio'));
+  await mockAI(page);
+  await page.setViewportSize({ width: 320, height: 750 });
+  await page.goto(ai);
+  await ask(page, '给我做一张竹青色的卡片，写“山水有相逢”');
+  const text = page.getByRole('textbox', { name: '卡片文字' });
+  await expect(text).toHaveValue('山水有相逢');
+  await text.fill('一路顺风 & 平安');
+  const download = page.waitForEvent('download');
+  await click(page, '下载 PNG');
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+  await ask(page, '换成墨色的竖版海报');
+  await expect(page.getByRole('textbox', { name: '海报文字' })).toHaveValue('一路顺风 & 平安');
+  const url = new URL(
+    (await page.getByRole('link', { name: '工坊精修' }).last().getAttribute('href'))!,
+  );
+  expect(url.search).toBe('?tab=poster');
+  expect(new URLSearchParams(url.hash.slice(1)).get('theme')).toBe('dark');
+  await page.goto('http://127.0.0.1:4404/' + url.search + url.hash);
+  await expect(page.locator('textarea').first()).toHaveValue('一路顺风 & 平安');
+  expect(new URL(page.url()).hash).toBe('');
+  await page.locator('#poster-quote').fill('平安 & 喜乐');
+  const back = new URL(
+    (await page.getByRole('link', { name: '带到 AI 园丁改稿' }).getAttribute('href'))!,
+  );
+  await page.goto(ai + back.hash);
+  await expect(page.getByLabel('消息', { exact: true })).toHaveValue('平安 & 喜乐');
+  await expect(page.getByRole('log')).toHaveCount(0);
+});
+
+test('AI uses published source text and can open the real graph node', async ({
+  page,
+  request,
+}) => {
+  test.skip(!enabled('ai') || !enabled('main') || !enabled('graph'));
+  const index = await request.get('http://127.0.0.1:4401/all-content.json');
+  await page.route('**/all-content.json', (r) => r.fulfill({ json: JSON.parse(indexBody) }));
+  const indexBody = await index.text();
+  await page.goto(ai);
+  await ask(page, '我只记得一句“风却不是你”，出自哪首诗？');
+  await expect(page.getByText('找到了，出自《那年，那人，那条路》。')).toBeVisible();
+  await page.getByText('那年，那人，那条路', { exact: true }).click();
+  await expect(page.locator('.passage')).toContainText('风却不是你');
+  const href = new URL((await page.getByRole('link', { name: '图谱定位' }).getAttribute('href'))!);
+  expect(href.searchParams.get('focus')).toBe('posts/that_year_that_person_that_road');
+  await page.goto('http://127.0.0.1:4402/' + href.search);
+  await expect(page.locator('g.active-selected')).toHaveCount(1);
+  const back = new URL((await page.getByRole('link', { name: 'AI 共读' }).getAttribute('href'))!);
+  await page.goto(ai + back.search);
+  await expect(page.locator('.pins')).toContainText('那年，那人，那条路');
+  await expect(page.getByRole('log')).toHaveCount(0);
+});
+
+test('AI reads real library chapters and remembers study plan progress', async ({
+  page,
+  request,
+}) => {
+  test.skip(!enabled('ai') || !enabled('study'));
+  await mockAI(page);
+  await page.route(/\/(library\.json|texts\/.*\.json)$/, async (route) => {
+    const r = await request.get('http://127.0.0.1:4405' + new URL(route.request().url()).pathname);
+    await route.fulfill({ json: await r.json() });
+  });
+  await page.goto(ai);
+  await ask(page, '带我读《庄子》的《逍遥游》');
+  await page.locator('.sources summary').click();
+  await expect(page.locator('.passage')).toContainText('北冥有鱼');
+  await ask(page, '再读下一章');
+  await expect(page.locator('.sources summary').last()).toContainText('齐物论');
+  await ask(page, '制定七天读书计划');
+  await expect(page.getByRole('checkbox')).toHaveCount(7);
+  await page.getByRole('checkbox').first().check();
+  await page.reload();
+  await expect(page.getByRole('checkbox').first()).toBeChecked();
+  const link = new URL((await page.locator('.plan a').first().getAttribute('href'))!);
+  expect(link.pathname).toBe('/book/zhuangzi/read/1');
+  await page.goto('http://127.0.0.1:4405' + link.pathname);
+  await expect(page.getByRole('link', { name: '和 AI 园丁共读本章' })).toHaveAttribute(
+    'href',
+    /book=zhuangzi&chapter=1/,
+  );
+});
+test('AI imports a Lab draft only for editing and hands it back without overriding a saved draft', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai') || !enabled('lab'));
+  await mockAI(page);
+  await page.goto(ai + '#draft=' + encodeURIComponent('我的待改草稿'));
+  await expect(page.getByLabel('消息', { exact: true })).toHaveValue('我的待改草稿');
+  await expect(page.getByRole('log')).toHaveCount(0);
+  await click(page, '带着文字继续');
+  const href = new URL((await page.getByRole('link', { name: '禅意写作' }).getAttribute('href'))!);
+  expect(href.search).toBe('');
+  await page.addInitScript(() => localStorage.setItem('newmaybe_zen_draft', '本地原稿'));
+  page.on('dialog', (d) => d.dismiss());
+  await page.goto('http://127.0.0.1:4407' + href.pathname + href.hash);
+  await expect(page.locator('#editor')).toHaveValue('本地原稿');
+});
+
+test('AI migrates old chats into separate conversations and keeps manuscript edits across refresh', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai'));
+  await mockAI(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', 'yes');
+    for (const [key, text] of [
+      ['newmaybe_ai_messages', '旧问答'],
+      ['newmaybe_ai_ego_messages', '旧对话'],
+    ]) {
+      localStorage.setItem(
+        key,
+        JSON.stringify([
+          { id: 'welcome', role: 'assistant', text: '旧欢迎语', timestamp: '' },
+          { id: 'u', role: 'user', text, timestamp: '' },
+          { id: 'a', role: 'assistant', text: '历史回答', timestamp: '' },
+        ]),
+      );
+    }
+  });
+  await page.goto(ai);
+  await click(page, '历史对话');
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: '旧对话', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: '旧问答', exact: true }).click();
+  await expect(page.getByText('历史回答')).toBeVisible();
+  await expect(page.getByText('旧欢迎语')).toHaveCount(0);
+  await click(page, '新对话');
+  await ask(page, '我要投稿：小楼听雨');
+  await page.getByText('准备雅集草稿', { exact: true }).click();
+  await expect(page.getByLabel('待导入正文')).toHaveValue('小楼听雨');
+  await page.getByLabel('待导入正文').fill('小楼听雨，灯影微明。');
+  await page.reload();
+  await page.getByText('准备雅集草稿', { exact: true }).click();
+  await expect(page.getByLabel('待导入正文')).toHaveValue('小楼听雨，灯影微明。');
+  const url = new URL(
+    (await page.getByRole('link', { name: '带到雅集，确认后导入' }).getAttribute('href'))!,
+  );
+  expect(url.pathname).toBe('/me');
+  expect(new URLSearchParams(url.hash.slice(1)).get('draft')).toBe('小楼听雨，灯影微明。');
+  expect(await page.evaluate(() => localStorage.getItem('newmaybe_ai_messages'))).toBeNull();
 });

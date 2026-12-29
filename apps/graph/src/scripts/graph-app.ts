@@ -319,9 +319,13 @@ function switchToView() {
   updateGraph();
 }
 
+const centerPosition = () => ({ x: width / 2, y: height / 2, vx: 0, vy: 0 });
 function checkUrlParams() {
   const params = new URLSearchParams(window.location.search);
-  const addNodeParam = params.get('add_node');
+  const focus = nodes.find((node) => node.id === params.get('focus'));
+  if (focus) return setTimeout(() => focusOnNode(focus), 150);
+  const addNodeParam =
+    new URLSearchParams(location.hash.slice(1)).get('draft') || params.get('add_node');
   if (!addNodeParam) return;
 
   currentMode = 'sandbox';
@@ -331,10 +335,7 @@ function checkUrlParams() {
     id,
     title: addNodeParam,
     group: 'notes',
-    x: width / 2,
-    y: height / 2,
-    vx: 0,
-    vy: 0,
+    ...centerPosition(),
   };
   nodes.push(created);
   window.history.replaceState({}, document.title, window.location.pathname);
