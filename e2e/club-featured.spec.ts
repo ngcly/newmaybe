@@ -1,4 +1,4 @@
-import { test, expect } from './test';
+import { test, expect, type Page } from './test';
 import { enabled } from './apps';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -47,6 +47,31 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+async function checkSound(page: Page, label: string, screenshot: string) {
+  const sound = page.getByRole('button', { name: '开启' + label });
+  const volume = page.getByRole('slider', { name: '音量' });
+  await expect(page.getByRole('button')).toHaveCount(1);
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  await expect(sound).toHaveText('');
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await expect(volume).toBeHidden();
+  const before = await sound.boundingBox();
+  await sound.click();
+  const stop = page.getByRole('button', { name: '关闭' + label });
+  await expect(stop).toHaveAttribute('aria-pressed', 'true');
+  await expect(volume).toBeVisible();
+  expect(await stop.boundingBox()).toEqual(before);
+  await page.keyboard.press('Tab');
+  await expect(volume).toBeFocused();
+  await volume.fill('20');
+  await volume.press('ArrowRight');
+  await expect(volume).toHaveValue('21');
+  await page.screenshot({ path: screenshot });
+  await stop.click();
+  await expect(volume).toBeHidden();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+}
+
 for (const width of [320, 1280]) {
   test(`first edition preserves the poem and offers opt-in sound at ${width}px`, async ({
     page,
@@ -70,36 +95,14 @@ for (const width of [320, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    const sound = page.getByRole('button', { name: '开启雨声与配乐' });
-    await expect(sound).toHaveAttribute('aria-pressed', 'false');
-    await sound.click();
-    await expect(page.getByRole('button', { name: '关闭雨声与配乐' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    const options = page.getByRole('button', { name: '调节音量' });
-    await page.mouse.move(0, 0);
-    await expect(page.getByRole('slider', { name: '音量' })).toBeHidden();
-    await options.click();
-    await expect(options).toHaveAttribute('aria-expanded', 'true');
-    await page.getByRole('slider', { name: '音量' }).fill('10');
-    await page.getByRole('button', { name: '关闭雨声与配乐' }).click();
-    await page.getByRole('button', { name: '暂停落雨' }).click();
-    await expect(page.locator('html')).toHaveClass(/motion-paused/);
-    await page
-      .locator('.reading-controls')
-      .screenshot({ path: testInfo.outputPath('record-player-expanded.png') });
-    await page.keyboard.press('Escape');
-    await expect(options).toBeFocused();
-    await expect(options).toHaveAttribute('aria-expanded', 'false');
+    await checkSound(page, '雨声与配乐', testInfo.outputPath('rain-sound.png'));
     await page.screenshot({
       path: testInfo.outputPath('rain-alley.png'),
       fullPage: true,
       animations: 'disabled',
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await options.click();
-    await expect(page.getByRole('button', { name: '已减少动态' })).toBeDisabled();
+    await expect(page.locator('html')).toHaveClass(/motion-paused/);
     const audit = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
       .analyze();
@@ -135,8 +138,24 @@ test('the first edition follows the crossing, water and inscription in both dire
   await expect(page.locator('.inside .wet')).toHaveCount(5);
   await scrollTo(0.96);
   await expect(page.locator('.inside .wet')).toHaveCount(8);
-  await expect(page.locator('.last .wet')).toHaveText('再无红袖添新香。');
+  const inscription = page.locator('.last .wet');
+  await expect(inscription).toHaveText('再无红袖添新香。');
+  const characters = inscription.locator('svg text');
+  await expect(characters).toHaveCount(7);
+  const [first, last] = await characters.evaluateAll((letters) => [
+    letters[0].getBoundingClientRect().top,
+    letters[6].getBoundingClientRect().top,
+  ]);
+  expect(last - first).toBeGreaterThan(90);
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveClass(/motion-paused/);
+  await expect(characters.first()).toHaveCSS('mask-image', 'none');
+  await scrollTo(0.47);
+  await expect(stage).toHaveAttribute('data-view', 'crossing');
+  await expect(page.locator('.outside .wet')).toHaveCount(3);
+  await scrollTo(0.76);
+  await expect(stage).toHaveAttribute('data-view', 'desk');
+  await expect(page.locator('.inside .wet')).toHaveCount(5);
   await page.goto('http://127.0.0.1:4406/featured/issue-001#stanza-lamp');
   await expect(stage).toHaveAttribute('data-view', 'crossing');
   await expect(page.locator('.book')).toHaveCSS('opacity', '0');
@@ -195,6 +214,7 @@ for (const width of [320, 1280]) {
     await expect(stage).toHaveAttribute('data-action', 'facing');
     await expect(stage.locator('.late')).toHaveCSS('opacity', '0');
     await expect(stage.locator('.dusk')).toHaveCSS('opacity', '0');
+    await checkSound(page, '风声与琴音', testInfo.outputPath('wind-sound.png'));
     await page.getByRole('link', { name: '往下读，就是往前走' }).click();
     await expect(stage).toHaveAttribute('data-state', 'year');
     await expect(stage).toHaveAttribute('data-action', 'wave');
@@ -225,6 +245,9 @@ for (const width of [320, 1280]) {
     await expect(stage).toHaveAttribute('data-state', 'person');
     await expect(stage).toHaveAttribute('data-action', /walk|bend/);
     const replay = page.getByRole('button', { name: '重看挥手' });
+    await expect(replay).toBeHidden();
+    await page.locator('#coda').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+    await expect(stage).toHaveAttribute('data-action', 'gone');
     await expect(replay).toBeVisible();
     await expect(replay).toHaveText('');
     await replay.click();
@@ -233,22 +256,6 @@ for (const width of [320, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    const sound = page.getByRole('button', { name: '开启风声与琴音' });
-    await expect(sound).toHaveText('');
-    await expect(sound).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('slider', { name: '音量' })).toBeHidden();
-    await sound.click();
-    await expect(page.getByRole('button', { name: '关闭风声与琴音' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await page.getByRole('slider', { name: '音量' }).fill('20');
-    await page.getByRole('button', { name: '关闭风声与琴音' }).click();
-    await expect(page.getByRole('slider', { name: '音量' })).toBeHidden();
-    await page.getByRole('button', { name: '暂停动效' }).click();
-    await expect(page.locator('html')).toHaveClass(/motion-paused/);
-    await page.getByRole('button', { name: '继续动效' }).click();
-
     await page.locator('#stanza-now').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
     await expect(stage).toHaveAttribute('data-state', 'now');
     await expect(stage.locator('.late')).toHaveCSS('opacity', '1');
@@ -257,13 +264,14 @@ for (const width of [320, 1280]) {
     await expect(stage.locator('.dusk')).toHaveCSS('opacity', '1');
     const closing = page.locator('#coda .line');
     await expect(closing).toHaveAttribute('data-phase', 'reading');
+    await expect(stage).toHaveAttribute('data-ending', 'wind');
     await expect(closing.locator('span').last()).toHaveCSS('transform', 'none');
     await closing.hover();
     await expect
       .poll(() => closing.evaluate((line) => line.getAnimations({ subtree: true }).length))
       .toBeGreaterThan(0);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.getByRole('button', { name: '已减少动态' })).toBeDisabled();
+    await expect(page.locator('html')).toHaveClass(/motion-paused/);
     await expect(stage).toHaveAttribute('data-action', 'gone');
     await expect(replay).toBeHidden();
     await expect(page.locator('.coda-line')).toHaveCSS('opacity', '1');
@@ -324,11 +332,17 @@ test('the farewell follows the verse in both directions and waits for the reader
   const light = await autumn.evaluate((e) => Number(getComputedStyle(e).opacity));
   expect(light).toBeGreaterThan(0.4);
   expect(light).toBeLessThan(0.6);
-  await page.getByRole('button', { name: '暂停动效' }).click();
-  await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), road);
-  await page.clock.runFor(500);
-  expect(await autumn.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(light);
-  await page.getByRole('button', { name: '继续动效' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveClass(/motion-paused/);
+  await readAt(0, 'facing');
+  await page.locator('#coda').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+  await expectPose('gone');
+  await expect(dusk).toHaveCSS('opacity', '1');
+  await expect(page.locator('#replay')).toBeHidden();
+  await readAt(road, 'walk');
+  await expect(autumn).toHaveCSS('opacity', '1');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('html')).not.toHaveClass(/motion-paused/);
   await expectPose('walk');
   await page.clock.runFor(3500);
   await expectPose('walk');
@@ -336,6 +350,10 @@ test('the farewell follows the verse in both directions and waits for the reader
   await expect(dusk).toHaveCSS('opacity', '0');
   await readAt(person + (now - person) * 0.16, 'bend');
   await readAt(now, 'gone');
+  await readAt(0, 'facing');
+  await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), now);
+  await page.clock.runFor(1100);
+  await expectPose('gone');
   expect(await dusk.evaluate((e) => Number(getComputedStyle(e).opacity))).toBeGreaterThan(0.5);
   await readAt(road, 'walk');
   await readAt(year, 'wave');

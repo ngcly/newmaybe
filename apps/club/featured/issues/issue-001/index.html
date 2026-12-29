@@ -53,7 +53,7 @@
               <svg viewBox="0 0 20 28" aria-hidden="true"><path d="M10 1v25m-7-7 7 7 7-7" /></svg
               >循着雨声，往里走</a
             >
-            <div class="reading-controls" role="region" aria-label="雨巷播放器" hidden>
+            <div class="reading-controls" role="region" aria-label="雨声与配乐" hidden>
               <button
                 id="sound"
                 type="button"
@@ -67,36 +67,15 @@
                   />
                 </svg>
               </button>
-              <button
-                id="player-options"
-                type="button"
-                aria-label="调节音量"
-                title="调节音量"
-                aria-expanded="false"
-                aria-controls="player-panel"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M3 10v4m4-8v12m5-16v20m5-15v10m4-8v6" />
-                </svg>
-              </button>
-              <div id="player-panel" hidden>
-                <label
-                  ><span class="sr">音量</span
-                  ><input id="volume" type="range" min="0" max="100" value="40"
-                /></label>
-              </div>
-              <button
-                id="motion"
-                type="button"
-                aria-label="暂停落雨"
-                title="暂停落雨"
-                aria-pressed="false"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M8 5v14m8-14v14" />
-                  <path d="M6 4v16l13-8Z" />
-                </svg>
-              </button>
+              <input
+                id="volume"
+                type="range"
+                aria-label="音量"
+                min="0"
+                max="100"
+                value="40"
+                hidden
+              />
               <span id="sound-status" role="status" class="sr">声音默认关闭</span>
             </div>
           </div>

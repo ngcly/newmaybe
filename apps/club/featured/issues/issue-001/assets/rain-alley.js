@@ -3,12 +3,9 @@ const root = document.documentElement;
 const journey = document.querySelector('.journey');
 const stage = document.querySelector('.stage');
 const sound = document.querySelector('#sound');
-const motion = document.querySelector('#motion');
 const volume = document.querySelector('#volume');
 const status = document.querySelector('#sound-status');
 const player = document.querySelector('.reading-controls');
-const options = document.querySelector('#player-options');
-const panel = document.querySelector('#player-panel');
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 const rainFilterHz = { title: 1120, alley: 1220, lamp: 1460, scroll: 540, coda: 460 };
 const rainGainLevel = { title: 0.12, alley: 0.14, lamp: 0.17, scroll: 0.085, coda: 0.075 };
@@ -38,7 +35,6 @@ const partials = [
 const random = (min, max) => min + Math.random() * (max - min);
 
 let scene = stage.dataset.state || 'title';
-let paused = reduced.matches;
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 const portrait = window.matchMedia('(max-aspect-ratio: 1/1)');
@@ -64,6 +60,8 @@ let width,
 let target = 0,
   progress = 0;
 let street, desk;
+let meeting = false;
+let inkStart = null;
 const anchors = [
   ['poem', 0.145],
   ['stanza-alley', 0.145],
@@ -80,6 +78,40 @@ for (const [id] of anchors) {
   marker.id = id;
   journey.append(marker);
 }
+// Brush centre lines in a 100-unit em. Sweep them through the actual
+// typeface, then lift the mask so even fallback fonts keep every serif.
+const strokes = [
+  '14 18L86 14|23 32L22 88|23 35L77 29 78 87 67 81|48 17L47 74|29 52L71 48|8 70L92 65',
+  '22 22L78 17|10 45L91 39|50 19Q47 69 12 87|53 42L51 75Q50 89 85 82L87 69',
+  '20 10L8 34 28 31|34 20L10 57 32 52|7 76L36 61|43 25L86 19|63 24L60 77|33 82L94 75',
+  '9 18L19 27|5 36L40 33Q30 56 6 68|24 51L22 91|29 52L42 64|47 31L48 87|48 34L87 30 85 86|68 8L65 80|49 57L84 54|48 81L84 80',
+  '12 13L23 23|6 38L19 46|10 83L27 57|40 17L84 13|30 42L94 36|62 17Q58 51 28 62|67 38Q79 56 94 56|56 57L54 89 43 82|39 66L30 83|67 64L76 80|79 64L91 78',
+  '21 9L31 19|9 25L52 22|16 29L23 41|44 25L35 42|8 45L52 40|10 60L51 53|31 44L30 87 20 81|19 63L8 78|40 62L51 72|87 10L59 21|61 20Q61 75 43 89|60 40L94 33|79 40L78 90',
+  '76 9L25 19|9 31L92 27|51 14L50 55|44 32Q29 51 5 59|58 30Q73 48 94 52|28 57L29 90|28 58L76 55 75 90|30 73L74 69|29 87L74 84',
+];
+function brushLetter(glyph, index) {
+  const xmlns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(xmlns, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  const mask = document.createElementNS(xmlns, 'mask');
+  mask.id = 'stroke-' + index;
+  svg.append(mask);
+  const paths = strokes[index].split('|');
+  paths.forEach((d, i) => {
+    const path = document.createElementNS(xmlns, 'path');
+    path.setAttribute('d', 'M' + d);
+    path.setAttribute('pathLength', '1');
+    path.style.setProperty('--at', index * 290 + (250 * i) / paths.length + 'ms');
+    mask.append(path);
+  });
+  const text = document.createElementNS(xmlns, 'text');
+  text.setAttribute('x', '50');
+  text.setAttribute('y', '50');
+  text.setAttribute('mask', 'url(' + window.location.href.split('#')[0] + '#' + mask.id + ')');
+  text.textContent = glyph.textContent;
+  svg.append(text);
+  glyph.replaceChildren(svg);
+}
 const columns = [];
 for (const stanza of document.querySelectorAll('.outside p, .inside p')) {
   const original = document.createElement('span');
@@ -95,6 +127,7 @@ for (const stanza of document.querySelectorAll('.outside p, .inside p')) {
     Array.from(text).forEach((letter, index) => {
       const glyph = document.createElement('span');
       glyph.textContent = letter;
+      if (stanza.classList.contains('last') && strokes[index]) brushLetter(glyph, index);
       glyph.style.setProperty('--order', index);
       line.append(glyph);
     });
@@ -110,11 +143,16 @@ const departs = [0.173, 0.188, 0.206, 0.355, 0.382, 0.408];
 function inscribe(p) {
   const next =
     p < 0.055 ? 'title' : p < 0.214 ? 'alley' : p < 0.533 ? 'lamp' : p < 0.8 ? 'scroll' : 'coda';
-  if (scene !== next) {
+  const glance = !reduced.matches && p >= 0.296 && p < 0.323;
+  if (scene !== next || meeting !== glance) {
+    meeting = glance;
     scene = next;
     stage.dataset.state = scene;
     syncAudioScene();
   }
+  const writing = p >= arrives.at(-1);
+  if (!writing || reduced.matches) inkStart = null;
+  else if (inkStart === null) inkStart = clock;
   const fade = ease(0, 0.058, p);
   header.style.opacity = 1 - fade;
   header.style.translate = '0 ' + -fade * 3 + 'vh';
@@ -136,14 +174,14 @@ function place(image, ratio, zoom, ax, ay, paper = false) {
 }
 function compose(p) {
   inscribe(p);
-  const tilt = ease(departure, 0.532, p);
-  const inside = ease(0.479, 0.581, p);
+  const tilt = ease(departure, 0.512, p);
+  const inside = ease(0.491, 0.573, p);
   const walk = ease(0, 0.39, p);
   const ratio = tall ? 941 / 1672 : 1672 / 941;
   street = place(
     lane,
     ratio,
-    1 + walk * 0.18 + tilt * 1.62,
+    1 + walk * 0.18 + tilt * 1.16,
     mix(0.46, 0.332, tilt),
     mix(0.48, 1, tilt),
   );
@@ -161,15 +199,23 @@ function compose(p) {
       ? `radial-gradient(ellipse farthest-corner at 30% 62%, black ${reach - 80}%, transparent ${reach}%)`
       : 'none';
   // The reflection diffuses as the candle comes into focus.
-  const haze = 4 * ease(0.437, 0.536, p) * (1 - inside);
+  const haze = 1.15 * ease(0.445, 0.528, p) * (1 - inside);
   lane.style.filter = haze > 0.04 ? 'blur(' + haze + 'px)' : 'none';
   stage.dataset.view =
     inside === 1 ? 'desk' : tilt > 0 ? 'water' : p > 0.045 && p < departure ? 'crossing' : 'lane';
 }
+// Each still includes a complete stanza, even between the walking shots.
+function stillAt(p) {
+  if (p < 0.055) return 0;
+  if (p < 0.214) return 0.145;
+  if (p < 0.515) return 0.308;
+  if (p < 0.8) return 0.76;
+  return 0.957;
+}
 function measure() {
   target = clamp(-journey.getBoundingClientRect().top / Math.max(1, journey.offsetHeight - height));
-  if (paused || !ctx || !onScreen) {
-    progress = target;
+  if (reduced.matches || !ctx || !onScreen) {
+    progress = reduced.matches ? stillAt(target) : target;
     compose(progress);
     paint(0);
   }
@@ -196,12 +242,12 @@ function resize() {
 const walkSheets = [
   { image: new window.Image(), file: 'mist', start: -64, cols: 8, rows: 8 },
   { image: new window.Image(), file: 'lilac', start: 0, cols: 10, rows: 8 },
-  { image: new window.Image(), file: 'near', start: 80, cols: 8, rows: 5 },
-  { image: new window.Image(), file: 'passing', start: 120, cols: 8, rows: 5 },
+  { image: new window.Image(), file: 'near', start: 80, cols: 7, rows: 6 },
+  { image: new window.Image(), file: 'passing', start: 120, cols: 7, rows: 6 },
 ];
 const pose = document.createElement('canvas');
-pose.width = 500;
-pose.height = 600;
+pose.width = 560;
+pose.height = 672;
 const brush = pose.getContext('2d');
 let drawnPose;
 
@@ -209,6 +255,8 @@ let drawnPose;
 // between two poses, with the support shoe still fixed to the same stone.
 function drawPose(position) {
   if (!brush) return false;
+  // Avoid a double image in the eyes during the half-second glance.
+  if (position >= 80) position = Math.round(position);
   if (drawnPose === position) return true;
   drawnPose = undefined;
   brush.clearRect(0, 0, pose.width, pose.height);
@@ -479,7 +527,35 @@ function lilac(p) {
   );
   const y = mix(mix(-20, impactY, fall), destY, bloom);
   ctx.save();
-  if (p > 0.478) ring(impactX, impactY, width * 0.54, ease(0.478, 0.565, p), 1);
+  if (p > 0.478) {
+    const wave = ease(0.478, 0.557, p);
+    ring(impactX, impactY, width * 0.54, wave, 1);
+    // A broken reflection in the puddle catches the candle before the page does.
+    const glow = ease(0.478, 0.498, p) * (1 - ease(0.504, 0.548, p));
+    ctx.save();
+    ctx.globalAlpha = glow;
+    const wick = impactX + Math.min(42, width * 0.064);
+    light(wick, impactY - height * 0.066, height * 0.15, 0.68);
+    // Diffuse the flame at the crest; break the reflection into short glints.
+    ctx.globalCompositeOperation = 'screen';
+    ctx.translate(wick, impactY - height * 0.061);
+    ctx.scale(0.3, 1);
+    light(0, 0, height * 0.083, 0.82);
+    ctx.scale(1 / 0.3, 1);
+    for (let i = 0; i < 32; i++) {
+      const u = i / 32;
+      const shift = Math.sin(i * 0.82 + wave * 24) * (1 + u * 7) + Math.cos(i * 7.6) * u * 9;
+      const spread = height * 0.017 * Math.sin(Math.PI * u) * (0.7 + 0.42 * Math.sin(i * 13));
+      ctx.fillStyle = 'rgba(255,218,152,' + (0.27 + 0.2 * Math.cos(i * 4)) + ')';
+      ctx.fillRect(
+        shift - spread,
+        height * (u * 0.14 - 0.066),
+        spread * 2,
+        1.6 + Math.sin(i * 3.7),
+      );
+    }
+    ctx.restore();
+  }
   light(
     mix(street.x + street.w * 0.274, desk.x + desk.w * (tall ? 0.121 : 0.094), bloom),
     mix(height * 0.52, desk.y + desk.h * 0.076, bloom),
@@ -490,17 +566,31 @@ function lilac(p) {
   ctx.rotate(fall * 6.5 + bloom * 0.6);
   ctx.scale(1, 1 - 0.57 * ease(0.447, 0.478, p) + 0.41 * bloom);
   ctx.globalAlpha = 1 - ease(0.562, 0.608, p);
-  const size = Math.min(17, width * 0.026) * (1 + bloom * 0.3);
+  const size = Math.min(27, width * 0.046) * (1 + 0.22 * fall - 0.46 * bloom);
+  const wash = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
+  wash.addColorStop(0, 'rgb(94,56,87)');
+  wash.addColorStop(0.42, 'rgb(171,116,165)');
+  wash.addColorStop(1, 'rgb(243,219,232)');
   for (let i = 0; i < 4; i++) {
     ctx.rotate(tau / 4);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.bezierCurveTo(-size * 0.75, -size * 0.76, -size * 0.31, -size * 1.4, 0, -size);
     ctx.bezierCurveTo(size * 0.68, -size * 1.21, size * 0.53, -size * 0.19, 0, 0);
-    ctx.fillStyle = i % 2 ? 'rgb(193,161,198)' : 'rgb(217,191,219)';
+    ctx.fillStyle = wash;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(101,66,122,.46)';
+    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = 'rgba(101,66,122,.56)';
     ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(size * 0.09, -size * 0.24, 0, -size * 0.69);
+    ctx.strokeStyle = 'rgba(251,220,229,.55)';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.08, size * 0.055, 0, tau);
+    ctx.fillStyle = 'rgb(241,198,132)';
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -508,9 +598,14 @@ function candle(p) {
   const { x, y, w, h } = desk;
   const cx = x + w * (tall ? 0.121 : 0.094),
     cy = y + h * (tall ? 0.072 : 0.079);
-  const shimmer = Math.sin(clock * 5.5) * 0.3 + Math.cos(clock * 3) + Math.cos(clock * 12.6) * 0.26;
+  const age = inkStart === null ? 0 : clock - inkStart;
+  const settle = 1 - ease(2.18, 2.92, age);
+  const flutter = 2.1 * Math.sin((age - 2.12) * 14) * ease(2.1, 2.2, age) * settle;
+  const shimmer =
+    flutter +
+    settle * (Math.sin(clock * 5.5) * 0.3 + Math.cos(clock * 3) + Math.cos(clock * 12.6) * 0.26);
   light(cx + shimmer * 1.4, cy, h * 0.15, 0.29 + 0.09 * shimmer);
-  light(cx, cy, h * 0.046, 0.54 + 0.21 * shimmer);
+  light(cx, cy, h * 0.046, clamp(0.54 + 0.21 * shimmer));
   // Slender strokes on the window, well above the open book.
   for (const drop of drops.slice(0, 42)) {
     const dy = y + ((drop.y + clock * (0.53 + drop.z * 0.4)) % (tall ? 0.16 : 0.118)) * h;
@@ -549,7 +644,7 @@ function paint(dt) {
   if (!ctx) return;
   ctx.clearRect(0, 0, width, height);
   const p = progress,
-    inside = ease(0.479, 0.581, p);
+    inside = ease(0.491, 0.573, p);
   if (inside < 1) {
     ctx.save();
     ctx.globalAlpha = 1 - inside;
@@ -573,14 +668,15 @@ function drawFrame(time) {
     wind *= Math.exp(-dt * 3.2);
     const delta = target - progress;
     if (delta) {
-      // Allow a measured gait during reading and catch up on longer jumps.
-      const beyond = ease(0.368, 0.42, progress);
-      const gait = mix(0.074, 0.036, ease(0.026, 0.14, progress));
-      const gap = Math.max(0, Math.abs(delta) - mix(0.145, 0.066, beyond));
-      const catchUp =
-        progress < departure && target < departure ? Math.min(gap * 3.8, 0.052) : gap * 3.8;
-      const speed = mix(gait, 0.091, beyond) + catchUp;
-      progress = Math.abs(delta) < speed * dt ? target : progress + Math.sign(delta) * speed * dt;
+      // Keep the walk at reading speed near the finger. Close large gaps
+      // exponentially, without queuing the intermediate stanzas.
+      const distance = Math.abs(delta);
+      const gaze = ease(0.288, 0.296, progress) * (1 - ease(0.314, 0.327, progress));
+      const gait = mix(0.058, 0.039, gaze) + 0.068 * ease(0.38, 0.435, progress);
+      const rate = delta < 0 ? 9 : 6.6;
+      const catchUp = Math.max(0, distance - 0.013) * (1 - Math.exp(-rate * dt));
+      const step = Math.max(gait * dt, catchUp);
+      progress += Math.sign(delta) * Math.min(distance, step);
       compose(progress);
     }
     paint(dt);
@@ -590,24 +686,24 @@ function drawFrame(time) {
 function updateRunning() {
   window.cancelAnimationFrame(frame);
   measure();
-  if (ctx && onScreen && !paused && !document.hidden) {
+  if (ctx && onScreen && !reduced.matches && !document.hidden) {
     lastTime = window.performance.now();
     frame = window.requestAnimationFrame(drawFrame);
   }
 }
 let press;
 stage.addEventListener('pointermove', (event) => {
-  if (paused || progress >= 0.52) return;
+  if (reduced.matches || progress >= 0.52) return;
   wind = Math.max(-0.39, Math.min(0.39, wind + event.movementX * 0.0028));
   swellRain(Math.abs(wind) * 1700);
 });
 stage.addEventListener('pointerdown', (event) => {
-  press = event.target.closest('button,a,label') ? null : event;
+  press = event.target.closest('button,a,label,.reading-controls') ? null : event;
 });
 stage.addEventListener('pointerup', (event) => {
   if (
     !press ||
-    paused ||
+    reduced.matches ||
     progress > 0.5 ||
     Math.hypot(press.clientX - event.clientX, press.clientY - event.clientY) > 10
   )
@@ -635,12 +731,7 @@ let swelled = 0;
 const voices = new Set();
 
 function updateMotion() {
-  root.classList.toggle('motion-paused', paused);
-  const label = reduced.matches ? '已减少动态' : paused ? '继续落雨' : '暂停落雨';
-  motion.setAttribute('aria-label', label);
-  motion.title = label;
-  motion.setAttribute('aria-pressed', String(paused));
-  motion.disabled = reduced.matches;
+  root.classList.toggle('motion-paused', reduced.matches);
   updateRunning();
 }
 function updateSound() {
@@ -648,6 +739,7 @@ function updateSound() {
   sound.setAttribute('aria-label', label);
   sound.title = label;
   sound.setAttribute('aria-pressed', String(playing));
+  volume.hidden = !playing;
 }
 function impulse(seconds) {
   const length = context.sampleRate * seconds;
@@ -712,12 +804,12 @@ function syncAudioScene() {
   const now = context.currentTime;
   shimmerGain.gain.cancelScheduledValues(now);
   shimmerGain.gain.setTargetAtTime(
-    scene === 'scroll' || scene === 'coda' ? 0.003 : 0.02,
+    meeting ? 0.053 : scene === 'scroll' || scene === 'coda' ? 0.003 : 0.02,
     now,
-    0.85,
+    0.19,
   );
-  rainFilter.frequency.setTargetAtTime(rainFilterHz[scene] ?? 1120, now, 1.1);
-  rainGain.gain.setTargetAtTime(rainGainLevel[scene] ?? 0.12, now, 1.1);
+  rainFilter.frequency.setTargetAtTime(meeting ? 840 : rainFilterHz[scene], now, 0.32);
+  rainGain.gain.setTargetAtTime(meeting ? 0.086 : rainGainLevel[scene], now, 0.25);
   if (scene === 'coda') {
     window.clearTimeout(melodyTimer);
     melodyTimer = undefined;
@@ -726,7 +818,8 @@ function syncAudioScene() {
   }
 }
 function swellRain(energy) {
-  if (!playing || !context || !shimmerGain || context.currentTime - swelled < 0.15) return;
+  if (meeting || !playing || !context || !shimmerGain || context.currentTime - swelled < 0.15)
+    return;
   swelled = context.currentTime;
   const boost = 0.02 + Math.min(0.09, energy / 12000);
   shimmerGain.gain.cancelScheduledValues(swelled);
@@ -809,7 +902,7 @@ function stopMusic() {
 sound.addEventListener('click', async () => {
   if (changing) return;
   changing = true;
-  sound.disabled = true;
+  sound.setAttribute('aria-busy', 'true');
   try {
     if (!context) createAudio();
     if (playing) {
@@ -835,22 +928,14 @@ sound.addEventListener('click', async () => {
     status.textContent = '声音暂时无法开启，仍可继续阅读。';
   } finally {
     changing = false;
-    sound.disabled = false;
+    sound.removeAttribute('aria-busy');
     updateSound();
   }
 });
 volume.addEventListener('input', () => {
   if (master) master.gain.setTargetAtTime(Number(volume.value) / 100, context.currentTime, 0.1);
 });
-motion.addEventListener('click', () => {
-  paused = !paused;
-  updateMotion();
-});
-reduced.addEventListener('change', () => {
-  paused = reduced.matches;
-  updateMotion();
-  measure();
-});
+reduced.addEventListener('change', updateMotion);
 document.addEventListener('visibilitychange', () => {
   updateRunning();
   if (document.hidden && context && playing) {
@@ -868,37 +953,13 @@ window.addEventListener('pagehide', () => {
   if (context) void context.suspend();
 });
 
-// Keep the volume control available until dismissed or focus leaves the player.
-function setPanel(open) {
-  panel.hidden = !open;
-  options.setAttribute('aria-expanded', String(open));
-}
-
-options.addEventListener('click', () => {
-  setPanel(panel.hidden);
-});
-player.addEventListener('focusout', (event) => {
-  if (event.relatedTarget && !player.contains(event.relatedTarget)) setPanel(false);
-});
-document.addEventListener('pointerdown', (event) => {
-  if (!player.contains(event.target)) {
-    setPanel(false);
-  }
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !panel.hidden) {
-    setPanel(false);
-    options.focus();
-  }
-});
-
 root.classList.add('js');
 for (const { image, file } of walkSheets) {
   image.onload = () => paint(0);
   image.src = './assets/' + file + '.webp';
 }
 resize();
-progress = target;
+progress = reduced.matches ? stillAt(target) : target;
 compose(progress);
 updateMotion();
 updateSound();

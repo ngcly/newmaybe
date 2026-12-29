@@ -178,6 +178,9 @@ canvas {
   display: inline-block;
   transform-origin: 40% 62%;
 }
+.js.motion-paused .line:not([data-phase='reading']) {
+  visibility: hidden;
+}
 .js:not(.motion-paused) .line > span {
   transition:
     opacity 0.48s ease,
@@ -191,6 +194,11 @@ canvas {
   transition-delay: 0s;
   transform: translate(calc(1.4em + var(--sway) * 0.9em), calc(-1.55em + var(--sway) * 0.76em))
     rotate(calc(var(--sway) * 62deg));
+}
+.js:not(.motion-paused) .stage.illustrated:not([data-ending]) + article .coda-line .line > span {
+  opacity: 0;
+  transform: translateY(-0.25em);
+  transition: none;
 }
 .js:not(.motion-paused) .line[data-phase='leaving'] > span {
   transform: translate(calc(-1em - var(--sway) * 0.7em), calc(var(--sway) * 0.5em))
@@ -348,21 +356,30 @@ button {
   font: inherit;
   letter-spacing: inherit;
 }
-#motion svg {
-  stroke-width: 2;
+
+#sound[aria-pressed='true'] {
+  color: var(--gold);
 }
-#motion[aria-pressed='false'] path:last-child,
-#motion[aria-pressed='true'] path:first-child {
-  display: none;
+#sound[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
 }
-#motion:disabled {
-  opacity: 0.6;
-  cursor: default;
+#sound {
+  position: relative;
+  order: 1;
 }
-.player-volume {
-  display: flex;
-  align-items: center;
+#volume {
+  width: clamp(84px, 26vw, 116px);
   height: 44px;
+  margin: 0 6px;
+  cursor: pointer;
+  accent-color: var(--gold);
+  filter: drop-shadow(0 1px 3px var(--black));
 }
 .player .error {
   position: absolute;
@@ -370,13 +387,6 @@ button {
   bottom: 100%;
   padding: 0.75em;
   background: var(--night);
-}
-input {
-  accent-color: var(--ivory);
-  width: 100px;
-}
-#sound[aria-pressed='true'] {
-  color: var(--ochre-deep);
 }
 .player button:hover {
   color: var(--gold);
@@ -526,13 +536,6 @@ html:not(.js) header {
     gap: 4px;
   }
 
-  .player-volume {
-    position: absolute;
-    right: 0;
-    bottom: 100%;
-    padding: 0 12px;
-    background: color-mix(in srgb, var(--night) 80%, transparent);
-  }
   .colophon {
     padding: 56px 24px 80px;
   }

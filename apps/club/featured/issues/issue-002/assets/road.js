@@ -5,9 +5,7 @@ const plates = [...document.querySelectorAll('.plate')];
 const article = document.querySelector('article');
 const next = document.querySelector('.next');
 const sound = document.querySelector('#sound');
-const motion = document.querySelector('#motion');
 const volume = document.querySelector('#volume');
-const volumeControl = document.querySelector('.player-volume');
 const status = document.querySelector('#sound-status');
 const player = document.querySelector('.player');
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -38,7 +36,6 @@ const partials = [
   [8.08, 0.035, 0.038],
 ];
 let scene = stage.dataset.state;
-let paused = reduced.matches;
 const portrait = window.matchMedia('(max-aspect-ratio: 1/1)');
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
@@ -102,7 +99,7 @@ function driftLines(box) {
 // A brush across the final line sends a short ripple through the ink.
 const closing = lines.at(-1);
 function stirCoda(event) {
-  if (paused || scene !== 'wind' || closing.phase !== 'reading') return;
+  if (reduced.matches || scene !== 'wind' || closing.phase !== 'reading') return;
   const rect = closing.line.getBoundingClientRect();
   if (Math.abs(event.clientY - rect.top - rect.height / 2) > rect.height) return;
   const point = (event.clientX - rect.left) / rect.width;
@@ -139,16 +136,17 @@ function readPosition() {
   }
   article.style.setProperty('--offset', offset + 'px');
   next.hidden = offset > box.height * 0.09;
-  if (!paused) gust = Math.min(1, gust + Math.abs(offset - lastPosition) / box.height);
+  if (!reduced.matches) gust = Math.min(1, gust + Math.abs(offset - lastPosition) / box.height);
   lastPosition = offset;
   const current = plates[index].dataset.scene;
-  if (reduced.matches) {
+  if (reduced.matches || !ctx) {
     updateSeason({ title: 0, year: 0, road: 1, person: 1.38, now: 1.8, wind: 2 }[current]);
   }
   if (current === scene) return;
   scene = current;
   stage.dataset.state = scene;
   if (scene === 'wind') gust = 1;
+  else resetEnding();
   if (reduced.matches && ready) {
     ctx.clearRect(0, 0, width, height);
     farewell(0);
@@ -352,13 +350,19 @@ function farewell(dt) {
       const nearest = restPhase < 16 ? -restPhase : 32 - restPhase;
       restPhase = Math.abs(nearest) <= dt * 96 ? 0 : restPhase + Math.sign(nearest) * dt * 96;
     } else restPhase = 0;
-    let speed = 24 + 14 * ramp(12, 70, delta) + Math.max(0, delta - 88) * 2.4;
-    if (delta < 0) speed = Math.max(42, -delta * 6);
-    else if (position < 104 && targetFrame <= 230) {
-      // Even a single wheel flick to the next stanza should show the pivot.
-      speed = 24 + 12 * ramp(104, 216, targetFrame);
+    // A short scroll or replay gives the wave its full duration. If the
+    // next stanza is already in view, follow it without a playback backlog.
+    const distance = Math.abs(delta);
+    const gesture = delta > 0 && targetFrame <= 55;
+    const pace = gesture ? 25 : delta < 0 ? 48 : position < 104 ? 27 : 35;
+    const follow = gesture ? 0 : distance * (1 - Math.exp(-(delta < 0 ? 9 : 6.5) * dt));
+    // Keep the release of her hand legible on a one-stanza flick.
+    let step = Math.max(pace * dt, follow);
+    if (delta > 0 && position < 104 && targetFrame <= 230) {
+      const hesitate = ramp(65, 71, position) * (1 - ramp(76, 81, position));
+      step = Math.min(step, dt * (109 - 68 * hesitate));
     }
-    const change = restPhase ? 0 : Math.sign(delta) * Math.min(Math.abs(delta), speed * dt);
+    const change = restPhase ? 0 : Math.sign(delta) * Math.min(distance, step);
     position += change;
     // During a fast scroll keep the leg cycle slower than the camera travel.
     settledFor = change === 0 ? settledFor + dt : 0;
@@ -372,6 +376,7 @@ function farewell(dt) {
   const f = Math.round(position);
   const action = actionAt(f);
   if (stage.dataset.action !== action) stage.dataset.action = action;
+  paintTrail(position);
   if (f < endFrame) paintFigure(f);
 }
 replay.addEventListener('click', () => {
@@ -380,8 +385,8 @@ replay.addEventListener('click', () => {
   updateSeason(0);
   stride = 0;
   restPhase = 0;
-  paused = false;
-  updateMotion();
+  sound.focus({ preventScroll: true });
+  readPosition();
 });
 
 // A folded plane leaf, lit differently on either side of its midrib.
@@ -395,7 +400,7 @@ const leaves = Array.from({ length: 27 }, (_, i) => ({
 }));
 function drawLeaf(leaf, dt) {
   const { seed, depth } = leaf;
-  const abundance = 0.06 + 0.94 * ramp(0.15, 1.33, season) - 0.66 * ramp(1.47, 2, season);
+  const abundance = 0.06 + 0.94 * ramp(0.15, 1.33, season) - ramp(1.47, 1.94, season);
   const visible = ramp(leaf.threshold - 0.045, leaf.threshold + 0.045, abundance);
   if (!visible) return;
   const t = airTime * (1.1 + depth) + seed;
@@ -412,11 +417,15 @@ function drawLeaf(leaf, dt) {
   const size = Math.min(height, width * 1.6) * (0.003 + 0.011 * depth * depth);
   const light = 0.5 + 0.5 * Math.sin(seed + t * 1.8);
   const fade = ramp(0, 0.12, leaf.y) * (1 - ramp(0.89, 1, leaf.y));
+  blade(x, y, size, t * 0.9 + Math.sin(t) * 0.85, t, light, visible * fade * (0.32 + 0.43 * depth));
+}
+function blade(x, y, size, angle, t, light, alpha, flat = 1) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(t * 0.9 + Math.sin(t) * 0.85);
+  ctx.scale(1, flat);
+  ctx.rotate(angle);
   ctx.scale(size, size);
-  ctx.globalAlpha = visible * fade * (0.32 + 0.43 * depth);
+  ctx.globalAlpha = alpha;
   for (const side of [-1, 1]) {
     const roll = Math.cos(2 * t + side * 0.45);
     ctx.save();
@@ -437,9 +446,203 @@ function drawLeaf(leaf, dt) {
       (33 + 17 * light + side * roll * 12) +
       '%)';
     ctx.fill();
+    if (size > 8) {
+      ctx.strokeStyle = 'rgba(102,57,19,.44)';
+      ctx.lineWidth = 0.04;
+      ctx.beginPath();
+      ctx.moveTo(0, -0.87);
+      ctx.lineTo(0, 0.71);
+      ctx.moveTo(0, 0.17);
+      ctx.lineTo(0.63, -0.39);
+      ctx.moveTo(0, 0.29);
+      ctx.lineTo(0.72, 0.15);
+      ctx.stroke();
+    }
     ctx.restore();
   }
   ctx.restore();
+}
+// The same surveyed path drives the soles, the marks they leave and the
+// leaves that come to rest there. Scrubbing back uncovers the same prints.
+function paintTrail(f) {
+  for (let i = 0; i < 18; i++) {
+    const contact = 120 + i * 16;
+    if (f < contact + 4) break;
+    const [u, v, h] = roadPoint(contact);
+    const side = i % 2 ? 1 : -1;
+    const size = h * shot.height;
+    const x = shot.x + shot.width * u + side * size * 0.037;
+    const y = shot.y + shot.height * v - side * size * 0.005;
+    const cover = ramp(388 + i * 3, 460 + i * 2, f);
+    const strength = ramp(contact + 4, contact + 18, f) * (1 - cover);
+    if (strength) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size * 0.061, size * 0.032);
+      ctx.rotate(-0.58 + side * 0.17);
+      ctx.globalAlpha = strength;
+      ctx.beginPath();
+      ctx.ellipse(0, -0.32, 0.37, 0.68, 0, 0, Math.PI * 2);
+      ctx.ellipse(0.045 * side, 0.65, 0.27, 0.32, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(63,36,20,.38)';
+      ctx.fill();
+      ctx.lineWidth = 0.086;
+      ctx.strokeStyle = 'rgba(255,222,158,.27)';
+      ctx.stroke();
+      ctx.restore();
+    }
+    // Each leaf tumbles in on its own arc before lying flat on the road.
+    for (let j = 0; j < 2; j++) {
+      const k = i * 2 + j;
+      const arrival = 404 + 2 * i + 12 * j + 11 * Math.sin(k * 5);
+      const t = ramp(arrival - 58, arrival + 26, f);
+      if (t === 0) continue;
+      const lift = 1 - t;
+      const s = Math.max(2.8, size * 0.045);
+      const scatter = ramp(448, 504, f);
+      const sweep = scatter * (1 + Math.sin(k * 19.71)) * size;
+      const rest = 1 - ramp(1.48, 1.87, season);
+      blade(
+        x + lift * size * (0.26 + 0.09 * Math.cos(k)) + (j - 0.5) * s - sweep * 0.17,
+        y -
+          lift * size * (0.46 + 0.17 * Math.sin(k)) +
+          (j - 0.5) * s * 0.36 +
+          sweep * 0.1 * Math.sin(9 * k),
+        s,
+        k * 2.21 + lift * 4,
+        lift * 8,
+        0.46 + 0.36 * Math.sin(k),
+        0.76 * t * rest,
+        0.42 + 0.58 * lift,
+      );
+    }
+  }
+}
+
+// The wind travels from the branches to the sunlit field, then the road.
+// Draw small moving tips at the painted boughs, leaving the tree trunks fixed.
+function breeze() {
+  const tall = portrait.matches;
+  const energy = 0.36 + windSpeed;
+  const time = airTime * 1.42;
+  const autumn = ramp(0.05, 1.56, season);
+  const shade = 1 - ramp(1.25, 2, season);
+  if (!shade) return;
+  ctx.save();
+  ctx.translate(shot.x, shot.y);
+  const w = shot.width,
+    h = shot.height;
+  const boughs = tall
+    ? [
+        [0.51, 0.524],
+        [0.624, 0.5],
+        [0.775, 0.52],
+        [0.856, 0.49],
+      ]
+    : [
+        [0.79, 0.133],
+        [0.856, 0.175],
+        [0.745, 0.242],
+        [0.688, 0.325],
+        [0.923, 0.28],
+      ];
+  ctx.lineWidth = 0.85;
+  for (const [u, v] of boughs) {
+    const x = w * u,
+      y = h * v;
+    const tilt = Math.sin(time + u * 14) * energy;
+    const length = Math.min(w, h) * 0.054;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt * 0.102 - 0.39);
+    ctx.globalAlpha = shade * 0.53;
+    ctx.strokeStyle = 'rgb(69,53,31)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-length * 0.13, length * 0.4, length * 0.13, length);
+    ctx.stroke();
+    for (let i = 1; i <= 9; i++) {
+      const side = i % 2 ? 1 : -1;
+      const t = i / 10;
+      ctx.beginPath();
+      ctx.ellipse(
+        (side * 0.093 - 0.26 * t + 0.39 * t * t) * length,
+        t * length,
+        length * 0.065,
+        length * 0.16,
+        side * (0.85 + tilt * 0.32 + 0.14 * Math.sin(i + time)),
+        0,
+        Math.PI * 2,
+      );
+      ctx.fillStyle =
+        'hsl(' + (76 - autumn * 50) + ' 48% ' + (27 + 19 * Math.sin(i * 1.7) + autumn * 17) + '%)';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  for (let i = 0; i < 84; i++) {
+    const t = i / 84;
+    const x = w * ((tall ? 0.647 : 0.749) + t * (tall ? 0.188 : 0.14));
+    const y = h * ((tall ? 0.745 : 0.55) + 0.017 * t + 0.012 * Math.sin(i * 13));
+    const length = h * (0.006 + 0.015 * Math.cos(i * 3.7) ** 2);
+    const lean =
+      length * (0.16 * Math.sin(i * 9) - 0.3 * energy * (1 + Math.sin(time * 1.5 + t * 6)));
+    ctx.globalAlpha = shade * 0.31;
+    ctx.strokeStyle = i % 3 ? 'rgb(255,241,182)' : 'rgb(132,111,56)';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x, y - length * 0.61, x + lean, y - length);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 26; i++) {
+    const depth = (i % 7) / 7;
+    const sway = Math.sin(time + depth * 7 + i * 0.62);
+    const x = w * ((tall ? 0.54 : 0.68) + 0.17 * Math.cos(i * 1.5) + 0.022 * sway * energy);
+    const y = h * ((tall ? 0.81 : 0.66) + depth * (tall ? 0.17 : 0.34));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.27);
+    ctx.scale(1, 0.19);
+    const r = w * (0.034 + depth * 0.039);
+    const penumbra = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    penumbra.addColorStop(0, 'rgba(54,37,24,.22)');
+    penumbra.addColorStop(1, 'rgba(54,37,24,0)');
+    ctx.fillStyle = penumbra;
+    ctx.globalAlpha = shade * (0.71 + 0.29 * sway);
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+let emptyFor = 0;
+function resetEnding() {
+  emptyFor = 0;
+  replay.hidden = true;
+  delete stage.dataset.ending;
+}
+function ending(dt) {
+  if (scene !== 'wind' || position < endFrame || !ready) return;
+  emptyFor += dt;
+  if (emptyFor < 0.38) return;
+  if (!stage.dataset.ending) stage.dataset.ending = 'wind';
+  if (emptyFor > 1.5 && replay.hidden) replay.hidden = false;
+  // One last leaf crosses the spot where the girl stood at the opening.
+  const t = clamp((emptyFor - 0.38) / 3.3);
+  if (t >= 1) return;
+  const [u, v, size] = roadPoint(104);
+  const h = size * shot.height;
+  const x = shot.x + u * shot.width + width * (0.24 - 0.59 * t) + h * 0.07 * Math.sin(11 * t);
+  const y = shot.y + v * shot.height + h * (-0.58 + 0.88 * t + 0.073 * Math.sin(t * 14));
+  blade(
+    x,
+    y,
+    Math.min(17, width * 0.031),
+    t * 8,
+    t * 10,
+    0.72,
+    ramp(0, 0.12, t) * (1 - ramp(0.76, 1, t)),
+  );
 }
 function animate(time) {
   if (time - previous >= 30) {
@@ -449,13 +652,15 @@ function animate(time) {
     gust *= Math.exp(-dt * 1.25);
     if (season !== targetSeason) {
       const diff = targetSeason - season;
-      updateSeason(Math.abs(diff) < 0.002 ? targetSeason : season + diff * (1 - Math.exp(-4 * dt)));
+      updateSeason(Math.abs(diff) < 0.002 ? targetSeason : season + diff * (1 - Math.exp(-6 * dt)));
     }
     const wind = ramp(0.08, 1.4, season);
     windSpeed = (0.16 + 0.84 * wind) * (gust + 0.22 * (1 + Math.sin(airTime * 0.74)));
     ctx.clearRect(0, 0, width, height);
+    breeze();
     farewell(dt);
     for (const leaf of leaves) drawLeaf(leaf, dt);
+    ending(dt);
   }
   frame = window.requestAnimationFrame(animate);
 }
@@ -463,7 +668,7 @@ function updateAnimation() {
   window.cancelAnimationFrame(frame);
   if (!ctx) return;
   ctx.clearRect(0, 0, width, height);
-  if (paused || document.hidden || !inView) {
+  if (reduced.matches || document.hidden || !inView) {
     farewell(0);
     return;
   }
@@ -505,24 +710,24 @@ let step = 0;
 const voices = new Set();
 
 function updateMotion() {
-  if (paused)
+  root.classList.toggle('motion-paused', reduced.matches);
+  resetEnding();
+  if (!reduced.matches && scene === 'wind' && position === endFrame) {
+    // Resuming on the last line must not erase it and start the ending over.
+    emptyFor = 4;
+    stage.dataset.ending = 'wind';
+  }
+  if (reduced.matches)
     for (const animation of closing.line.getAnimations({ subtree: true })) animation.cancel();
-  replay.hidden = !ready || reduced.matches;
-  root.classList.toggle('motion-paused', paused);
-  const label = reduced.matches ? '已减少动态' : paused ? '继续动效' : '暂停动效';
-  motion.setAttribute('aria-label', label);
-  motion.title = label;
-  motion.setAttribute('aria-pressed', String(paused));
-  motion.disabled = reduced.matches;
-  updateAnimation();
   readPosition();
+  updateAnimation();
 }
 function updateSound() {
   const label = playing ? '关闭风声与琴音' : '开启风声与琴音';
   sound.setAttribute('aria-label', label);
   sound.title = label;
   sound.setAttribute('aria-pressed', String(playing));
-  volumeControl.hidden = !playing;
+  volume.hidden = !playing;
 }
 function noiseBuffer(seconds) {
   const buffer = audio.createBuffer(1, audio.sampleRate * seconds, audio.sampleRate);
@@ -585,18 +790,19 @@ function gale() {
   if (!playing || scene !== 'wind') return;
   const now = audio.currentTime;
   wind.gain.cancelScheduledValues(now);
-  wind.gain.setTargetAtTime(0.26, now, 0.5);
+  wind.gain.setTargetAtTime(0.19, now + 0.35, 0.8);
   wind.gain.setTargetAtTime(windLevels.wind, now + 2.4, 1.4);
   windFilter.frequency.cancelScheduledValues(now);
   windFilter.frequency.setTargetAtTime(1300, now, 0.6);
   windFilter.frequency.setTargetAtTime(520, now + 2.4, 1.6);
-  windPan.pan.setTargetAtTime(0.6, now + 0.4, 1.4);
+  windPan.pan.setTargetAtTime(0.55, now + 0.25, 0.52);
+  windPan.pan.setTargetAtTime(-0.38, now + 1.28, 1.15);
 }
 
 function scoreScene() {
   window.clearTimeout(gustTimer);
   const now = audio.currentTime;
-  music.gain.setTargetAtTime(scene === 'wind' ? 0 : 1, now, 0.25);
+  music.gain.setTargetAtTime(scene === 'wind' ? 0 : scene === 'now' ? 0.55 : 1, now, 0.38);
   wind.gain.cancelScheduledValues(now);
   windFilter.frequency.cancelScheduledValues(now);
   windPan.pan.cancelScheduledValues(now);
@@ -656,7 +862,7 @@ function stopAmbience() {
 sound.addEventListener('click', async () => {
   if (changing) return;
   changing = true;
-  sound.disabled = true;
+  sound.setAttribute('aria-busy', 'true');
   try {
     status.className = 'sr';
     if (!audio) createAudio();
@@ -683,21 +889,14 @@ sound.addEventListener('click', async () => {
     status.textContent = '声音暂时无法开启，仍可继续阅读。';
   } finally {
     changing = false;
-    sound.disabled = false;
+    sound.removeAttribute('aria-busy');
     updateSound();
   }
 });
 volume.addEventListener('input', () => {
   if (master) master.gain.setTargetAtTime(Number(volume.value) / 100, audio.currentTime, 0.1);
 });
-motion.addEventListener('click', () => {
-  paused = !paused;
-  updateMotion();
-});
-reduced.addEventListener('change', () => {
-  paused = reduced.matches;
-  updateMotion();
-});
+reduced.addEventListener('change', updateMotion);
 document.addEventListener('visibilitychange', () => {
   updateAnimation();
   if (document.hidden && playing) {
@@ -725,6 +924,7 @@ if (ctx) {
       // A deep link may open directly on the distant figure or the empty road.
       if (targetFrame > 104) position = targetFrame;
       ready = true;
+      stage.classList.add('illustrated');
       updateMotion();
     })
     .catch(() => {
@@ -744,5 +944,5 @@ new window.IntersectionObserver(([entry]) => {
   updateAnimation();
 }).observe(stage);
 window.addEventListener('pointermove', (event) => {
-  if (!paused) gust = Math.min(1, gust + Math.abs(event.movementX) / 400);
+  if (!reduced.matches) gust = Math.min(1, gust + Math.abs(event.movementX) / 400);
 });
