@@ -125,7 +125,8 @@ test('the first edition follows the crossing, water and inscription in both dire
   await expect(page.locator('.outside .wet')).toHaveCount(3);
   const scrollTo = async (fraction: number) => {
     await page.locator('.journey').evaluate((el, t) => {
-      window.scrollTo({ top: (el.offsetHeight - innerHeight) * t, behavior: 'instant' });
+      const height = el.getBoundingClientRect().height;
+      window.scrollTo({ top: (height - innerHeight) * t, behavior: 'instant' });
     }, fraction);
   };
   await scrollTo(0.31);
