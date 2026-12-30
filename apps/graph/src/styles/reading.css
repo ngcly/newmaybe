@@ -1,0 +1,218 @@
+#graph-controls,
+#sandbox-controls {
+  min-width: 0;
+  background: var(--sheet);
+  border-left: 1px solid var(--line);
+  padding: clamp(1.6rem, 3.5vw, 3rem);
+  overflow-wrap: anywhere;
+}
+#read-title {
+  margin: 1.2rem 0 0.4rem;
+  font-size: clamp(var(--fs-xl), 3vw, var(--fs-2xl));
+  font-weight: 500;
+}
+#passage,
+.pair-columns blockquote {
+  font-family: var(--serif-kai);
+  font-size: var(--fs-lg);
+  line-height: 1.95;
+  letter-spacing: 0.055em;
+  white-space: pre-line;
+  text-wrap: pretty;
+  line-break: strict;
+}
+#passage {
+  margin: 1.8rem 0 1.2rem;
+  min-height: 7.5rem;
+}
+#comment {
+  margin-bottom: 1.3rem;
+}
+#read-actions {
+  border-bottom: 1px solid var(--line);
+}
+#more {
+  margin-left: auto;
+}
+#read-more {
+  border-bottom: 1px dashed var(--line);
+}
+#guidance {
+  margin-top: 1rem;
+}
+.guide-label {
+  justify-content: space-between;
+  gap: 0.1rem 0.8rem;
+}
+#guide-name {
+  letter-spacing: 0.12em;
+}
+#guide {
+  font-size: var(--fs-base);
+  color: var(--ink-soft);
+  line-height: 1.9;
+  text-wrap: pretty;
+}
+#related,
+#ending {
+  color: var(--ochre-deep);
+  font-size: var(--fs-sm);
+}
+#related button,
+#ending button {
+  display: block;
+  text-align: start;
+}
+#ending:not(:empty) {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+}
+#ending button:not(:last-child) {
+  color: var(--ink-soft);
+  font-family: var(--serif-kai);
+  font-size: var(--fs-base);
+}
+#connections {
+  padding: 1rem 2%;
+  font-size: var(--fs-sm);
+}
+.related-line {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr) auto;
+  gap: 0.8rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.related-line button {
+  text-align: left;
+}
+.related-line button:last-child {
+  color: var(--ochre-deep);
+}
+#connections-list > button {
+  display: block;
+}
+.pair-columns {
+  display: grid;
+  margin: 1.6rem 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pair-columns article {
+  padding-right: 1.4rem;
+}
+.pair-columns article + article {
+  padding: 0 0 0 1.4rem;
+  border-left: 1px solid var(--line);
+}
+.pair-columns blockquote {
+  font-size: var(--fs-md);
+  margin: 1rem 0;
+}
+.pair-columns a,
+.pair-columns button {
+  font-size: var(--fs-sm);
+  color: var(--ochre-deep);
+  margin-right: 1rem;
+}
+.pair-note {
+  margin-bottom: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+#catalog {
+  padding: 2rem 6% 2rem 0;
+}
+.filters {
+  margin: 0.8rem 0;
+}
+#catalog-list {
+  max-height: 64vh;
+  overflow: auto;
+  margin-top: 0.8rem;
+  scrollbar-width: thin;
+}
+.work-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  text-align: left;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  min-height: 3.4rem;
+  padding: 0.75rem 0.5rem;
+}
+.work-row small {
+  grid-column: 1/-1;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  white-space: pre-line;
+}
+.work-row[aria-current] {
+  background: var(--paper-deep);
+  color: var(--ochre-deep);
+}
+.work-row:focus-visible {
+  outline-offset: -2px;
+}
+#explore h2,
+#explore h3 {
+  margin: 1.5rem 0 0.7rem;
+}
+#explore button {
+  display: block;
+  text-align: left;
+}
+#explore .duet {
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  padding: 0.6rem 0;
+}
+#explore .single {
+  font-size: var(--fs-sm);
+}
+.see-all,
+#browse-all {
+  color: var(--ochre-deep);
+}
+@media (max-width: 800px) {
+  #graph-controls,
+  #sandbox-controls {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 1.3rem 5%;
+  }
+  #read-title {
+    margin: 0.5rem 0 0.25rem;
+  }
+  #passage {
+    margin: 1.2rem 0 0.8rem;
+    min-height: 0;
+    font-size: var(--fs-md);
+  }
+  #catalog {
+    padding: 1rem 0;
+  }
+  #catalog-list {
+    max-height: 43vh;
+  }
+  #reader {
+    scroll-margin-block: 1rem;
+  }
+  .pair-columns {
+    grid-template-columns: 100%;
+    margin: 1rem 0;
+  }
+  .pair-columns article + article {
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--line);
+    border-left: none;
+  }
+  .pair-columns blockquote {
+    margin: 0.6rem 0;
+  }
+  .work-row {
+    grid-template-columns: 1fr;
+  }
+}

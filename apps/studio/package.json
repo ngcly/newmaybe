@@ -12,11 +12,12 @@
   "dependencies": {
     "@newmaybe/ai-client": "*",
     "@newmaybe/content": "*",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
     "@newmaybe/design-tokens": "*",
     "@newmaybe/shared-styles": "*",
-    "@newmaybe/ui": "*"
+    "@newmaybe/ui": "*",
+    "fflate": "^0.7.5",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

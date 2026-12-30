@@ -1,0 +1,115 @@
+<section id="network" aria-label="关系网络" hidden>
+  <div class="network-tools actions">
+    <button id="overview">重置视野</button>
+    <button id="raise" aria-label="放大图谱">＋</button><button id="lower" aria-label="缩小图谱"
+      >−</button
+    >
+    <details id="physics-panel">
+      <summary>布局</summary>
+      <div class="sliders">
+        {
+          [
+            ['link-dist', '连线长度', 40, 300, 120],
+            ['charge', '排斥强度', 50, 800, 240],
+            ['collision', '碰撞间距', 5, 90, 25],
+          ].map(([id, label, min, max, value]) => (
+            <label>
+              {label}{' '}
+              <>
+                <output id={'val-' + id}>{value}</output>
+                <input
+                  type="range"
+                  aria-label={String(label)}
+                  id={'slider-' + id}
+                  min={min}
+                  max={max}
+                  value={value}
+                />
+              </>
+            </label>
+          ))
+        }
+        <button id="layout-reset">恢复默认</button>
+      </div>
+    </details>
+    <button id="btn-download-svg" aria-label="下载 SVG 矢量图">SVG ↓</button>
+    <button id="btn-download-png" aria-label="下载 PNG 高清图">PNG ↓</button>
+  </div>
+  <div class="stage">
+    <svg id="graph" role="group" aria-label="思考的经纬 · 可用方向键移动，回车选择"></svg>
+    <button id="touch-switch" aria-pressed="false">启用手势</button>
+  </div>
+  <div class="network-foot"><span id="network-count"></span><span id="hover-title"></span></div>
+  <div id="legend" aria-label="图例"></div>
+</section>
+<aside id="sandbox-controls" hidden aria-label="沙盒编辑">
+  <p class="eyebrow">我的沙盒</p>
+  <p id="save-state" class="meta" role="status">仅在本页暂存，离开前请备份。</p>
+  <div class="actions">
+    <button id="save-local">保存到本机</button>
+    <button id="load-local" hidden>载入本机新版</button>
+    <button id="backup-garden">完整备份</button>
+    <button id="restore-garden">恢复备份</button>
+    <button id="clear-local" hidden>清除本机花园</button>
+    <input hidden id="backup-file" type="file" accept=".json" aria-label="选择完整备份" />
+  </div>
+  <p class="meta">本机保存仅限此浏览器。完整备份包含私人文字、批注、原作 ID 和连线，请妥善保管。</p>
+  <div class="sb-group">
+    <p id="sandbox-pick">选择节点或连线</p>
+    <blockquote id="sandbox-quote" hidden></blockquote>
+    <div id="annotation-box" hidden>
+      <label for="annotation">我的批注</label><textarea
+        id="annotation"
+        rows="3"
+        maxlength="100000"
+        placeholder="写在这一页旁边…"></textarea>
+      <button id="copy-annotation">复制批注</button>
+    </div>
+    <div id="sandbox-actions" class="actions"></div>
+    <div class="actions">
+      <button id="btn-set-source">设为起点</button>
+      <button id="btn-set-target">设为终点</button>
+      <button id="btn-create-link">建立连线</button>
+    </div>
+    <p id="link-source-label" class="meta">起点: 未选择</p>
+    <p id="link-target-label" class="meta">终点: 未选择</p>
+    <button id="btn-delete-selected" hidden>删除节点</button>
+    <button id="btn-delete-link" hidden>断开连线</button>
+    <div id="sandbox-links" class="actions"></div>
+  </div>
+  <form id="add-form">
+    <label for="node-title-input">添加想法</label>
+    <textarea rows="2" id="node-title-input" maxlength="100000" placeholder="写下一段想法" required
+    ></textarea>
+    <div class="actions">
+      <select id="node-group-input" aria-label="节点类别">
+        <option value="notes">笔记</option><option value="posts">文章</option>
+        <option value="memories">记忆</option><option value="excerpts">拾遗</option><option
+          value="fragments">念头</option
+        >
+      </select>
+      <button id="btn-add-node" class="primary">添加节点</button>
+    </div>
+  </form>
+  <details class="sb-list">
+    <summary>查找与选择节点</summary>
+    <input id="sandbox-search" type="search" aria-label="查找沙盒节点" placeholder="搜索沙盒" />
+    <div id="sandbox-nodes"></div>
+  </details>
+  <div class="sb-group">
+    <div class="actions">
+      <select id="sandbox-trail" aria-label="路线模板"></select>
+      <button id="load-trail">从路线开始</button>
+      <button id="btn-load-garden">加载花园模板</button>
+      <button id="btn-clear-all">从空白开始</button>
+    </div>
+    <div class="actions">
+      <button id="btn-export-json">导出 JSON</button>
+      <button id="btn-import-json">导入 JSON</button>
+      <input hidden type="file" id="import-json-file" aria-label="选择 JSON 文件" accept=".json" />
+    </div>
+    <p class="meta">
+      交换 JSON 仅含节点文字、类别、网址和连线，不保存批注和来源身份。导入后按个人材料处理。
+    </p>
+  </div>
+</aside>

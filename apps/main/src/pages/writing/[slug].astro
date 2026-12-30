@@ -1,4 +1,6 @@
 ---
+import { localIsoDate } from '@newmaybe/content/authoring';
+import GraphLink from '../../components/GraphLink.astro';
 import { getCollection, render } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import { resolveSubdomain } from '../../config';
@@ -68,7 +70,7 @@ const hasToc = !isPoetry && toc.length >= 2;
   <div id="reading-bar" aria-hidden="true"></div>
   <ResumeToast postId={post.id} />
   <ReadingDock isPoetry={isPoetry} />
-  <article class="article">
+  <article class="article" data-work-date={localIsoDate(post.data.pubDate)} data-work-title={post.data.title}>
     <div class="wrap">
       {
         isPoetry ? (
@@ -145,6 +147,7 @@ const hasToc = !isPoetry && toc.length >= 2;
       </div>
       <p class="colophon-epilogue"><a href={resolveSubdomain('https://ai.newmaybe.com/?read=' + encodeURIComponent('posts/'+post.id))}>和 AI 园丁共读《{post.data.title}》</a></p>
 
+      <p class="colophon-epilogue"><GraphLink work={'posts/'+post.id} /></p>
       <PostNav prev={prev ?? undefined} next={next ?? undefined} />
       <RelatedConnections connections={connections} />
     </div>

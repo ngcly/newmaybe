@@ -1,28 +1,35 @@
----
-// 选定节点/连线时的浮动详情卡片及跨域操作按钮
----
-
-<div id="detail-card" class="detail-card">
-  <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-    <div id="detail-type" class="detail-type">Note</div>
-    <button
-      id="btn-delete-selected"
-      style="display: none; background: none; border: none; color: var(--ochre); font-size: var(--fs-xs); cursor: pointer; font-weight: 500; font-family: var(--serif-cn);"
-      >[删除节点]</button
-    >
-    <button
-      id="btn-delete-link"
-      style="display: none; background: none; border: none; color: var(--ochre); font-size: var(--fs-xs); cursor: pointer; font-weight: 500; font-family: var(--serif-cn);"
-      >[断开连线]</button
+<aside id="reader" aria-label="选读片段" hidden>
+  <div id="read-meta" class="eyebrow"></div>
+  <h2 id="read-title" tabindex="-1"></h2>
+  <p id="read-date" class="meta"></p>
+  <blockquote id="passage"></blockquote>
+  <p id="comment" class="muted"></p>
+  <div id="read-actions" class="actions">
+    <a id="original" target="_blank" rel="noopener noreferrer">读原文 ↗</a>
+    <a id="node-ai" target="_blank" rel="noopener noreferrer">AI 共读</a>
+    <button id="choose-pair" hidden>选作对读</button><button
+      id="more"
+      aria-expanded="false"
+      aria-controls="read-more">更多 ＋</button
     >
   </div>
-  <div id="detail-title" class="detail-title">想法的生成</div>
-  <div id="detail-tip" class="detail-tip">双击该圆点跳转主域查看全文 ↗</div>
-
-  <!-- 跨域生成联动 -->
-  <div id="detail-cross-actions" class="detail-cross-actions">
-    <a id="node-ai" class="cross-action-btn" target="_blank" rel="noreferrer">AI 园丁</a>
-    <button id="btn-send-to-card" class="cross-action-btn">做卡片</button>
-    <button id="btn-send-to-studio" class="cross-action-btn">做海报</button>
+  <div id="read-more" class="actions" hidden>
+    <button id="collect-work">收进我的沙盒</button>
+    <button id="copy-link">复制位置</button>
+    <button id="copy-text">复制原句</button>
+    <button id="btn-send-to-card">做卡片</button>
+    <button id="btn-send-to-studio">做海报</button>
   </div>
-</div>
+  <div id="guidance">
+    <div class="actions guide-label">
+      <span id="guide-name"></span><button
+        id="compare"
+        aria-expanded="false"
+        aria-controls="parallel"></button>
+    </div>
+    <p id="guide"></p>
+  </div>
+  <div id="related-sites" class="actions"></div>
+  <div id="ending"></div>
+  <div id="related"></div>
+</aside>

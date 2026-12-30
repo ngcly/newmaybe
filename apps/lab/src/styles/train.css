@@ -1,0 +1,212 @@
+#train {
+  container-type: inline-size;
+}
+.issue,
+.ride-actions,
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.issue {
+  align-items: flex-end;
+  padding: clamp(1.4rem, 3.3vw, 3rem) 0 1.25rem;
+}
+.issue h1 {
+  font-size: var(--fs-headline);
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  margin-top: 0.35rem;
+}
+.issue small {
+  font-size: var(--fs-xs);
+  color: var(--ochre-deep);
+  letter-spacing: 0.19em;
+}
+.issue a,
+.train-copy a {
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+  padding: 0.4rem 0;
+}
+.window {
+  position: relative;
+  isolation: isolate;
+  height: clamp(24rem, 44cqw, 32rem);
+  color: var(--verse);
+  background: var(--sky) repeat-x 0 0 / auto 100%;
+  overflow: hidden;
+}
+.plane {
+  position: absolute;
+  inset: 0;
+  right: auto;
+  width: calc(100% + var(--tile, 1600px));
+  pointer-events: none;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+}
+.window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(107deg, transparent 55%, var(--verse) 60%, transparent 70%);
+  opacity: var(--glint, 0);
+}
+.moon {
+  position: absolute;
+  left: 83%;
+  top: 19%;
+  width: 2rem;
+  aspect-ratio: 1;
+  background: var(--moon);
+  border-radius: 50%;
+  box-shadow: 0 0 2rem color-mix(in srgb, var(--moon) 35%, transparent);
+}
+.caption {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  top: 6.5%;
+  letter-spacing: 0.15em;
+  font-size: var(--fs-xs);
+}
+.verse {
+  position: absolute;
+  left: 5%;
+  top: 19%;
+  display: grid;
+  gap: 0.55em;
+  font-size: clamp(var(--fs-base), 2.2cqw, var(--fs-xl));
+  line-height: 1.8;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 6px var(--sky);
+}
+.verse br {
+  display: none;
+}
+#window-button:focus-visible {
+  outline-color: var(--verse);
+  outline-offset: -5px;
+}
+.ride-actions {
+  padding: 1rem 0;
+}
+.ride-actions .row {
+  gap: clamp(0.7rem, 3vw, 2rem);
+}
+.ride-actions a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+}
+.train-copy {
+  display: grid;
+  align-content: center;
+  min-height: 20rem;
+  padding: 2rem 7%;
+  background: var(--paper-deep);
+}
+.train-copy .row {
+  margin-top: 2rem;
+}
+.train-copy p {
+  font-size: var(--fs-lg);
+  max-width: 28em;
+  line-height: 2;
+  user-select: text;
+}
+#invite {
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  text-align: right;
+  padding-bottom: 1rem;
+}
+@container (max-width:700px) {
+  .verse {
+    letter-spacing: 0.035em;
+    font-size: var(--fs-base);
+    line-height: 1.6;
+    top: 18%;
+    max-width: 94%;
+  }
+  .verse br {
+    display: block;
+  }
+  .moon {
+    width: 1.25rem;
+    left: 86%;
+    top: 23%;
+  }
+  .issue {
+    padding: 1rem 0;
+    gap: 0;
+  }
+  .issue h1 {
+    font-size: var(--fs-2xl);
+    letter-spacing: 0.07em;
+  }
+  .ride-actions {
+    gap: 0.25rem;
+    padding: 0.65rem 0;
+  }
+  .ride-actions button {
+    padding: 0 0.4rem;
+  }
+  .ride-actions .primary {
+    padding: 0 0.8rem;
+  }
+  .ride-actions .row {
+    gap: 0.45rem;
+  }
+}
+@container (max-width:339px) {
+  .window {
+    height: 22rem;
+  }
+  .moon {
+    top: 13%;
+  }
+  .verse {
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+  .issue h1 {
+    font-size: var(--fs-xl);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .issue {
+    padding: 0.5rem 0;
+  }
+  .issue h1 {
+    display: inline;
+    font-size: var(--fs-lg);
+    margin-left: 1rem;
+  }
+  .window {
+    height: clamp(12rem, 56dvh, 18rem);
+  }
+  .verse {
+    font-size: var(--fs-sm);
+    line-height: 1.4;
+    top: 21%;
+    gap: 0.25rem;
+  }
+  .verse br {
+    display: none;
+  }
+  .ride-actions {
+    padding: 0.25rem 0;
+  }
+}
+@media (scripting: none) {
+  .window button,
+  .ride-actions button {
+    display: none;
+  }
+}

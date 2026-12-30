@@ -1,21 +1,23 @@
 import { useState, useEffect, useRef } from 'react';
 import type { DailyPoem, Prompt } from '../types';
+import type { Workspace } from '../lib/workspace';
+import { copyText } from '../lib/files';
 import { AI_STORAGE_KEYS, sendAIChat } from '@newmaybe/ai-client';
 
 interface InspirationEngineProps {
+  studio: Workspace;
   resolveSubdomain: (url: string) => string;
 }
 
 const CATEGORIES = ['随笔', '诗歌', '散文', '观察', '念头', '记忆'] as const;
 
-export default function InspirationEngine({ resolveSubdomain }: InspirationEngineProps) {
+export default function InspirationEngine({ studio: s, resolveSubdomain }: InspirationEngineProps) {
   const [dailyPoem, setDailyPoem] = useState<DailyPoem | null>(null);
   const [poemError, setPoemError] = useState(false);
   const [aiPrompt, setAiPrompt] = useState<Prompt | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('随笔');
-  const [copiedPromptMsg, setCopiedPromptMsg] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -24,63 +26,32 @@ export default function InspirationEngine({ resolveSubdomain }: InspirationEngin
     };
   }, []);
 
-  // Daily poem via jinrishici SDK
+  // Only public poems, never scripts running with the privileges of the private library.
   useEffect(() => {
-    const today = new Date().toDateString();
-    try {
-      const cached = localStorage.getItem('jinrishici_poem');
-      if (cached) {
-        const { date, poem } = JSON.parse(cached) as { date: string; poem: DailyPoem };
-        if (date === today) {
-          // eslint-disable-next-line react-hooks/set-state-in-effect
-          setDailyPoem(poem);
-          return;
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to parse cached poem from localStorage', e);
-    }
-
-    const loadPoemFromSDK = () => {
-      const sdk = (
-        window as unknown as {
-          jinrishici?: {
-            load: (
-              cb: (result: {
-                status: string;
-                data: { content: string; origin: { author: string; title: string } };
-              }) => void,
-            ) => void;
-          };
-        }
-      ).jinrishici;
-      if (sdk) {
-        sdk.load((result) => {
-          if (result && result.status === 'success') {
-            const poem: DailyPoem = {
-              content: result.data.content,
-              author: result.data.origin.author,
-              origin: result.data.origin.title,
-            };
-
-            setDailyPoem(poem);
-            localStorage.setItem('jinrishici_poem', JSON.stringify({ date: today, poem }));
-          }
-        });
-      }
-    };
-
-    if ((window as unknown as { jinrishici?: unknown }).jinrishici) {
-      loadPoemFromSDK();
-    } else {
-      const script = document.createElement('script');
-      script.src = 'https://sdk.jinrishici.com/v2/browser/jinrishici.js';
-      script.charset = 'utf-8';
-      script.onload = loadPoemFromSDK;
-      script.onerror = () => setPoemError(true);
-      document.head.appendChild(script);
-    }
-  }, []);
+    const controller = new AbortController();
+    fetch(resolveSubdomain('https://newmaybe.com/all-content.json'), {
+      signal: controller.signal,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    })
+      .then((r) => r.json())
+      .then((rows) => {
+        const poems = rows.filter(
+          (r: { type: string; category: string }) => r.type === 'posts' && r.category === '诗歌',
+        );
+        const p = poems[Math.floor(Date.now() / 86400000) % poems.length];
+        if (!controller.signal.aborted)
+          setDailyPoem({
+            content: p.content.trim().split(/\n/).slice(0, 3).join('\n'),
+            author: 'newmaybe',
+            origin: String(p.title),
+          });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPoemError(true);
+      });
+    return () => controller.abort();
+  }, [resolveSubdomain]);
 
   const handleGeneratePrompt = async () => {
     abortRef.current?.abort();
@@ -128,19 +99,15 @@ export default function InspirationEngine({ resolveSubdomain }: InspirationEngin
     }
   };
 
-  const handleCopyToZenWriter = () => {
+  function startPrompt(save: boolean) {
     if (!aiPrompt) return;
-    void navigator.clipboard.writeText(aiPrompt.text);
-    setCopiedPromptMsg(true);
-    setTimeout(() => {
-      setCopiedPromptMsg(false);
-      window.open(
-        `${resolveSubdomain('https://lab.newmaybe.com/zen-writer')}?draft=${encodeURIComponent(aiPrompt.text)}`,
-        '_blank',
-      );
-    }, 1200);
-  };
-
+    s.start('manuscript', {
+      prompt: aiPrompt.text,
+      title: save ? aiPrompt.category + '命题' : '',
+      genre: aiPrompt.category === '诗歌' ? '诗歌' : '散文',
+    });
+    if (save) void s.keep();
+  }
   return (
     <div className="max-w-4xl mx-auto flex flex-col gap-8 py-4">
       <div>
@@ -155,7 +122,7 @@ export default function InspirationEngine({ resolveSubdomain }: InspirationEngin
         <span className="text-xs font-semibold tracking-wider text-[var(--ochre)]">今日诗词</span>
         {dailyPoem ? (
           <div className="mt-4">
-            <p className="font-serif text-xl leading-loose text-[var(--ink)] tracking-wider">
+            <p className="font-serif text-xl whitespace-pre-line leading-loose text-[var(--ink)] tracking-wider">
               {dailyPoem.content}
             </p>
             <p className="text-xs text-[var(--ink-faint)] mt-3">
@@ -227,12 +194,24 @@ export default function InspirationEngine({ resolveSubdomain }: InspirationEngin
             {aiLoading ? '生成中…' : '生成命题'}
           </button>
           {aiPrompt && (
-            <button
-              onClick={handleCopyToZenWriter}
-              className="bg-[var(--paper)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--ink-soft)] px-5 py-2.5 rounded text-sm transition-colors cursor-pointer font-medium"
-            >
-              {copiedPromptMsg ? '已复制，前往写作中…' : '复制并前往禅意写作空间 ↗'}
-            </button>
+            <div className="actions">
+              <button onClick={() => startPrompt(false)}>据此开篇</button>
+              <button onClick={() => startPrompt(true)}>保存题目</button>
+              <button onClick={async () => s.message(await copyText(aiPrompt.text))}>
+                复制命题
+              </button>
+              <a
+                href={
+                  resolveSubdomain('https://lab.newmaybe.com/zen-writer/') +
+                  '#' +
+                  new URLSearchParams({ prompt: aiPrompt.text })
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                前往禅意写作空间 ↗
+              </a>
+            </div>
           )}
         </div>
       </div>

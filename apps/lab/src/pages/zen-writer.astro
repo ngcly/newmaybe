@@ -1,523 +1,162 @@
 ---
 import LabLayout from '../layouts/LabLayout.astro';
-
-const isDev = import.meta.env.DEV;
+import Weather from '../components/Weather.astro';
+import Transfer from '../components/Transfer.astro';
+import '../styles/writer.css';
 ---
 
 <LabLayout
-  title="禅意写作空间 · newmaybe 实验 01"
-  description="禅意写作空间 - newmaybe 实验 01。一个专为文字创作者设计的无干扰、静谧、专注的数字化禅意写作环境。"
-  canonical="https://lab.newmaybe.com/zen-writer"
+  name="禅意写作"
+  title="禅意写作空间 · newmaybe 实验室"
+  description="在安静的稿纸上写一会儿。可选风雨声、仅本次写作、下载与跨站交接。"
+  canonical="https://lab.newmaybe.com/zen-writer/"
 >
-  <Fragment slot="head">
-    <style>
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-      }
-
-      body {
-        background-color: var(--paper);
-        color: var(--ink);
-        font-family: var(--serif-cn), serif;
-        height: 100vh;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        position: relative;
-        transition: background-color 0.5s;
-      }
-
-      /* 顶部导航与控制栏 */
-      header,
-      .control-panel {
-        position: absolute;
-        z-index: 100;
-        transition: opacity 1.2s ease-in-out;
-        opacity: 1;
-      }
-
-      header {
-        top: 2rem;
-        left: 3rem;
-      }
-      .back-link {
-        font-size: var(--fs-sm);
-        color: var(--ink-faint);
-        text-decoration: none;
-        transition: color 0.3s;
-      }
-      .back-link:hover {
-        color: var(--ochre);
-      }
-
-      /* 控制面板 (右侧) */
-      .control-panel {
-        top: 2rem;
-        right: 3rem;
-        display: flex;
-        align-items: center;
-        gap: 1.5rem;
-        background: rgba(239, 233, 222, 0.6);
-        backdrop-filter: blur(12px);
-        border: 1px solid var(--line);
-        border-radius: var(--corner-md);
-        padding: 0.6rem 1.2rem;
-      }
-      :root.dark .control-panel {
-        background: rgba(38, 35, 32, 0.6);
-      }
-
-      .panel-item {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: var(--fs-xs);
-        color: var(--ink-soft);
-      }
-      .audio-btn {
-        background: none;
-        border: 1px solid var(--line);
-        color: var(--ink-soft);
-        cursor: pointer;
-        font-size: var(--fs-xs);
-        padding: 0.25rem 0.5rem;
-        border-radius: var(--corner-sm);
-        font-family: var(--serif-cn), serif;
-        transition: all 0.3s;
-      }
-      .audio-btn.active,
-      .audio-btn:hover {
-        background-color: var(--ochre);
-        color: var(--paper);
-        border-color: var(--ochre);
-      }
-      .slider {
-        width: 80px;
-        accent-color: var(--ochre);
-        cursor: pointer;
-      }
-
-      /* 主编辑器容器 */
-      .editor-container {
-        flex-grow: 1;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 6rem 3rem 4rem;
-      }
-
-      /* 编辑纸张 */
-      .writer-sheet {
-        width: 100%;
-        max-width: 720px;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-      }
-
-      textarea {
-        width: 100%;
-        height: 100%;
-        border: none;
-        background: transparent;
-        outline: none;
-        resize: none;
-        font-family: var(--serif-cn), serif;
-        font-size: var(--fs-md); /* 动态修改 */
-        line-height: 1.9;
-        color: var(--ink);
-        font-weight: 300;
-        text-align: justify;
-      }
-      textarea::placeholder {
-        color: var(--ink-faint);
-        opacity: 0.5;
-      }
-
-      /* 底部状态栏 */
-      footer {
-        position: absolute;
-        bottom: 2rem;
-        left: 3rem;
-        right: 3rem;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        font-size: var(--fs-xs);
-        color: var(--ink-faint);
-        z-index: 100;
-        transition: opacity 1.2s ease-in-out;
-        opacity: 1;
-        pointer-events: auto;
-      }
-
-      /* 沉浸式输入状态 (淡出控制元素) */
-      body.is-typing header,
-      body.is-typing .control-panel,
-      body.is-typing footer {
-        opacity: 0;
-        pointer-events: none;
-      }
-
-      /* 聚焦输入状态或打字状态下直接淡出隐藏，防软键盘遮挡碰撞 */
-      body:has(#editor:focus) header,
-      body:has(#editor:focus) .control-panel,
-      body:has(#editor:focus) footer {
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.3s ease;
-      }
-
-      body:has(#saveStatus[role='alert']) footer,
-      body footer:focus-within {
-        opacity: 1;
-        pointer-events: auto;
-        background: var(--paper);
-      }
-
-      @media (max-width: 680px) {
-        header {
-          top: 1rem;
-          left: 1.5rem;
-        }
-        .control-panel {
-          top: 4rem;
-          left: 0.5rem;
-          right: 0.5rem;
-          padding: 0.5rem;
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 0.8rem;
-        }
-        .editor-container {
-          padding: 11rem 1.5rem 3rem;
-        }
-        footer {
-          bottom: 1rem;
-          left: 1.5rem;
-          right: 1.5rem;
-        }
-      }
-    </style>
-  </Fragment>
-  <!-- 用于传递环境变量给客户端 JS -->
-  <div id="subdomain-config" data-dev={isDev ? 'true' : 'false'} style="display: none;"></div>
-
-  <!-- 头部返回 -->
-  <header>
-    <a href="/#" class="back-link">← 返回实验室</a>
+  <header slot="mast" class="writer-head">
+    <a class="back-link" href="/">← 返回实验室</a>
+    <h1 id="lab-name">禅意写作</h1>
+    <nav class="control-panel" aria-label="写作工具">
+      <label class="panel-item"
+        >字号
+        <input
+          type="range"
+          id="fontSizeSlider"
+          aria-label="调节字号"
+          min="16"
+          max="28"
+          step="0.2"
+          value="19.2"
+        />
+      </label>
+      <div class="panel-item">
+        <span>白噪音</span>
+        <button aria-pressed="false" id="rainBtn">雨声 <span aria-hidden="true">🌧️</span></button>
+        <button aria-pressed="false" id="windBtn">微风 <span aria-hidden="true">🍃</span></button>
+      </div>
+      <div class="panel-item exports">
+        <button id="take" aria-label="导出更多格式" aria-haspopup="dialog" aria-controls="choose"
+          >导出<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg
+          ></button
+        >
+        <button data-to="card" aria-haspopup="dialog">卡片</button>
+        <button data-to="poster" aria-haspopup="dialog">海报</button>
+        <button data-to="graph" aria-haspopup="dialog">沙盒</button>
+      </div>
+      <button
+        id="writer-tools"
+        aria-label="更多写作设置"
+        title="更多写作设置"
+        aria-expanded="false"
+        aria-controls="tools"
+      >
+        <svg viewBox="0 0 18 4" aria-hidden="true"
+          ><circle cx="3" cy="2" r="1.25"></circle><circle cx="9" cy="2" r="1.25"></circle><circle
+            cx="15"
+            cy="2"
+            r="1.25"></circle></svg
+        >
+      </button>
+    </nav>
+    <aside id="tools" aria-label="更多写作设置" hidden>
+      <Weather writer>
+        <a id="forward-sound" href="/audio-zen/?preset=write" class="muted">去听磬声 ↗</a>
+      </Weather>
+      <div id="draft-actions">
+        <button type="button" id="lab-theme-toggle" aria-label="切换明暗主题">夜读</button>
+        <button id="fresh">新稿</button><button id="mode">仅本次写</button>
+      </div>
+      <details>
+        <summary>关于本机稿</summary><small
+          >仅保存在当前浏览器的本站数据里。换设备或清除站点数据前，请下载文字。字数不计空白和标点。</small
+        >
+      </details>
+    </aside>
   </header>
-
-  <!-- 顶部控制条 -->
-  <div class="control-panel">
-    <div class="panel-item">
-      <span>字号</span>
-      <input
-        type="range"
-        min="16"
-        max="28"
-        value="20"
-        id="fontSizeSlider"
-        class="slider"
-        aria-label="调节字号"
-      />
+  <main class="paper">
+    <aside id="legacy" class="slip" hidden>
+      <h2>找到旧版草稿</h2>
+      <p id="old-info">请先下载旧稿，迁移后会核对全文，再清理旧暂存。</p>
+      <details><summary>查看旧稿</summary><pre class="quote" id="old-text"></pre></details>
+      <div class="row">
+        <button id="old-download">下载旧稿 TXT</button><button id="migrate">迁移旧稿</button><button
+          id="old-skip">稍后再说</button
+        >
+      </div>
+    </aside>
+    <p id="warning" role="alert" hidden></p>
+    <aside id="prompt" class="slip" hidden>
+      <small>写作提示 · 不随正文导出</small>
+      <p id="question"></p>
+      <div class="row">
+        <button id="insert-prompt">插入正文</button><button id="close-prompt">收起提示</button>
+      </div>
+    </aside>
+    <button id="show-prompt" hidden>展开写作提示</button>
+    <aside id="arrival" class="slip" hidden>
+      <h2>收到一份来稿</h2><pre id="arrival-text" class="quote"></pre>
+      <div class="row">
+        <button id="open-temp">另开临时页</button><button id="insert-arrival">插到光标处</button
+        ><button id="cancel-arrival">取消</button>
+      </div>
+    </aside>
+    <div id="insertion" class="slip" hidden>
+      <small id="insert-scope"></small><button id="undo-insert">撤回插入</button>
     </div>
-    <div class="panel-item">
-      <span>白噪音</span>
-      <button class="audio-btn" id="rainBtn" data-type="rain">雨声</button>
-      <button class="audio-btn" id="windBtn" data-type="wind">微风</button>
+    <aside class="slip" id="conflict" hidden>
+      <h2>两份稿件有差异</h2>
+      <p>本机稿没有被替换。请先带走需要的文字，再决定保留哪一版。</p>
+      <p id="third" role="alert" hidden>
+        本机还存有另一份待核对的稿件。请下载此页版，再重新打开写作页核对其余两份。
+      </p>
+      <div class="compare">
+        <section>
+          <small>本机版</small><pre class="quote" id="theirs"></pre>
+          <button id="download-theirs">下载本机版</button><button id="use-theirs">使用本机版</button
+          >
+        </section>
+        <section>
+          <small>此页版</small><pre class="quote" id="mine"></pre>
+          <button id="download-mine">下载此页版</button><button id="use-mine">使用此页版</button>
+        </section>
+      </div>
+      <button id="send-mine">将此页版交给工坊</button>
+    </aside>
+    <noscript>请开启 JavaScript 以使用本机保存和下载。</noscript>
+    <textarea
+      id="editor"
+      disabled
+      aria-label="写作正文"
+      placeholder="在此处开始静默写作，输入文字时所有控制按钮将徐徐隐去，停止输入或移动鼠标将再次唤醒它们..."
+      autocomplete="off"
+      spellcheck="false"></textarea>
+    <footer>
+      <span id="wordCount">字数: 0</span>
+      <button id="stopSound" hidden>停止声音</button>
+      <div id="draft-state">
+        <span id="saveStatus" role="status">正在查看本机稿…</span>
+        <button id="retry" hidden>重试保存</button>
+        <button id="rescue" hidden>下载文字</button>
+      </div>
+    </footer>
+  </main>
+  <dialog id="choose" aria-labelledby="choose-title">
+    <div class="stack">
+      <h2 id="choose-title">带走这页文字</h2>
+      <label id="selection-wrap" hidden
+        ><input id="selected" type="checkbox" /> 只带选中的部分</label
+      >
+      <div class="row">
+        <button id="downloadTextBtn">下载文字 TXT</button>
+        <button id="sendToManuscript" data-to="manuscript">带到工坊写原稿</button>
+        <button id="sendToCardBtn" data-to="card">制作卡片</button>
+        <button id="sendToStudioBtn" data-to="poster">制作海报</button>
+        <button id="sendToGraphBtn" data-to="graph">思维沙盒</button>
+        <button id="sendToAIBtn" data-to="ai">AI 园丁</button>
+      </div>
+      <button id="cancel">取消</button>
     </div>
-    <div
-      class="panel-item"
-      style="border-left: 1px solid var(--line); padding-left: 1rem; gap: 0.5rem;"
-    >
-      <span style="font-size: var(--fs-xs); color: var(--ink-faint);">导出:</span>
-      <button class="audio-btn" id="sendToAIBtn" title="把草稿带给 AI 园丁">园丁</button>
-      <button class="audio-btn" id="sendToCardBtn" title="发送至卡片加工厂">卡片</button>
-      <button class="audio-btn" id="sendToStudioBtn" title="发送至海报工作室">海报</button>
-      <button class="audio-btn" id="sendToGraphBtn" title="发送至思维沙盒">沙盒</button>
-    </div>
-  </div>
-
-  <!-- 写作区域 -->
-  <div class="editor-container">
-    <div class="writer-sheet">
-      <textarea
-        id="editor"
-        placeholder="在此处开始静默写作，输入文字时所有控制按钮将徐徐隐去，停止输入或移动鼠标将再次唤醒它们..."
-      ></textarea>
-    </div>
-  </div>
-
-  <!-- 底部状态栏 -->
-  <footer>
-    <span id="wordCount">字数: 0</span>
-    <span id="saveStatus" role="status">自动保存于本地浏览器</span>
-    <button id="downloadTextBtn" class="audio-btn">下载文字</button>
-  </footer>
-
-  <script is:inline>
-    // 1. 沉浸式淡入淡出逻辑
-    const body = document.body;
-    const editor = document.getElementById('editor');
-    const wordCount = document.getElementById('wordCount');
-    let typingTimer;
-    let unsaved = false;
-    const saveStatus = document.getElementById('saveStatus');
-    const saveDraft = (text) => {
-      try {
-        localStorage.setItem('newmaybe_zen_draft', text);
-        unsaved = false;
-        saveStatus.setAttribute('role', 'status');
-        saveStatus.textContent = '已保存于本地浏览器';
-      } catch {
-        unsaved = true;
-        saveStatus.setAttribute('role', 'alert');
-        saveStatus.textContent = '保存失败，请下载文字后再离开';
-      }
-    };
-    window.addEventListener('beforeunload', (event) => {
-      if (!unsaved) return;
-      event.preventDefault();
-      event.returnValue = '';
-    });
-    document.getElementById('downloadTextBtn').addEventListener('click', () => {
-      const url = URL.createObjectURL(
-        new Blob([editor.value], { type: 'text/plain;charset=utf-8' }),
-      );
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = '禅意写作.txt';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
-
-    // 当输入时，启动“打字沉浸状态”
-    editor.addEventListener('input', () => {
-      body.classList.add('is-typing');
-      clearTimeout(typingTimer);
-
-      // 停止输入 2.5 秒后退出沉浸状态
-      typingTimer = setTimeout(() => {
-        body.classList.remove('is-typing');
-      }, 2500);
-
-      // 实时统计字数
-      const text = editor.value.trim();
-      const count = text ? text.replace(/[\s\p{P}]/gu, '').length : 0;
-      wordCount.innerText = `字数: ${count}`;
-
-      // 自动保存
-      saveDraft(editor.value);
-    });
-
-    // 鼠标移动时自动退出沉浸状态，防止完全迷失
-    window.addEventListener('mousemove', () => {
-      body.classList.remove('is-typing');
-    });
-
-    // 恢复草稿或读取 URL 传参
-    const params = new URLSearchParams(window.location.search);
-    const draftParam =
-      new URLSearchParams(location.hash.slice(1)).get('draft') || params.get('draft');
-    let savedDraft = null;
-    try {
-      savedDraft = localStorage.getItem('newmaybe_zen_draft');
-    } catch {
-      /* Storage may be unavailable. */
-    }
-
-    if (draftParam) {
-      const shouldImport =
-        !savedDraft ||
-        savedDraft === draftParam ||
-        window.confirm('检测到已保存的草稿。是否用传入内容替换现有草稿？');
-      const initialDraft = shouldImport ? draftParam : savedDraft;
-      editor.value = initialDraft;
-      const count = initialDraft.replace(/[\s\p{P}]/gu, '').length;
-      wordCount.innerText = `字数: ${count}`;
-      if (shouldImport) saveDraft(draftParam);
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else {
-      if (savedDraft) {
-        editor.value = savedDraft;
-        const count = savedDraft.replace(/[\s\p{P}]/gu, '').length;
-        wordCount.innerText = `字数: ${count}`;
-      }
-    }
-
-    // 2. 动态调节字号
-    const slider = document.getElementById('fontSizeSlider');
-    slider.addEventListener('input', () => {
-      editor.style.fontSize = `${slider.value}px`;
-    });
-
-    // 3. Web Audio API 零网络延迟白噪音合成器
-    let audioCtx = null;
-    let rainNode = null;
-    let windNode = null;
-
-    function initAudio() {
-      if (!audioCtx) {
-        // @ts-ignore
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-    }
-
-    // 生成白噪音缓冲区
-    function createNoiseBuffer() {
-      const bufferSize = 2 * audioCtx.sampleRate;
-      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-      const output = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        output[i] = Math.random() * 2 - 1;
-      }
-      return noiseBuffer;
-    }
-
-    // 启动雨声合成器
-    function startRain() {
-      initAudio();
-
-      const noise = audioCtx.createBufferSource();
-      noise.buffer = createNoiseBuffer();
-      noise.loop = true;
-
-      // 雨声频响滤波：使用带通滤波器
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 600; // 雨滴集中在 500-800Hz 中频
-      filter.Q.value = 1.2;
-
-      // 音量控制
-      const gain = audioCtx.createGain();
-      gain.gain.value = 0.15;
-
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-      noise.start();
-
-      return {
-        stop: () => {
-          try {
-            noise.stop();
-          } catch {}
-        },
-      };
-    }
-
-    // 启动风声合成器
-    function startWind() {
-      initAudio();
-
-      const noise = audioCtx.createBufferSource();
-      noise.buffer = createNoiseBuffer();
-      noise.loop = true;
-
-      // 使用带通滤波器模拟清凉微风吹拂的呼啸感，与 audio-zen 对齐
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 750; // 中频段，更符合人类听觉范围
-      filter.Q.value = 2.0; // 较高的 Q 值让风声产生幽咽、空灵的呼啸感
-
-      // 音量控制
-      const gain = audioCtx.createGain();
-      gain.gain.value = 0.2; // 调整为与雨声（0.15）相匹配的比例，使其平衡自然
-
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-      noise.start();
-
-      // 低频振荡器 (LFO) 来缓慢调节截止频率，产生呼啸的风息起伏效果
-      const osc = audioCtx.createOscillator();
-      const oscGain = audioCtx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.value = 0.08; // 极低的振荡速率 (0.08Hz, 约 12 秒一个周期)
-      oscGain.gain.value = 350; // 波动范围 +-350Hz
-
-      osc.connect(oscGain);
-      oscGain.connect(filter.frequency); // 调制截止频率
-      osc.start();
-
-      return {
-        stop: () => {
-          try {
-            noise.stop();
-            osc.stop();
-          } catch {}
-        },
-      };
-    }
-
-    // 绑定音频按钮
-    document.getElementById('rainBtn').addEventListener('click', function () {
-      if (rainNode) {
-        rainNode.stop();
-        rainNode = null;
-        this.classList.remove('active');
-      } else {
-        rainNode = startRain();
-        this.classList.add('active');
-      }
-    });
-
-    document.getElementById('windBtn').addEventListener('click', function () {
-      if (windNode) {
-        windNode.stop();
-        windNode = null;
-        this.classList.remove('active');
-      } else {
-        windNode = startWind();
-        this.classList.add('active');
-      }
-    });
-
-    // 绑定子域导出跳转
-    const isDev = document.getElementById('subdomain-config').getAttribute('data-dev') === 'true';
-    const resolveSubdomain = (url) => {
-      if (!isDev) return url;
-      const map = {
-        'https://newmaybe.com': 'http://localhost:4321',
-        'https://graph.newmaybe.com': 'http://localhost:4322',
-        'https://ai.newmaybe.com': 'http://localhost:4324',
-        'https://lab.newmaybe.com': 'http://localhost:4325',
-        'https://studio.newmaybe.com': 'http://localhost:4326',
-        'https://study.newmaybe.com': 'http://localhost:4327',
-        'https://club.newmaybe.com': 'http://localhost:4328',
-      };
-      for (const [prod, local] of Object.entries(map)) {
-        if (url.startsWith(prod)) return url.replace(prod, local);
-      }
-      return url;
-    };
-
-    const destinations = {
-      sendToAIBtn: 'https://ai.newmaybe.com/',
-      sendToCardBtn: 'https://studio.newmaybe.com/?tab=card',
-      sendToStudioBtn: 'https://studio.newmaybe.com/?tab=poster',
-      sendToGraphBtn: 'https://graph.newmaybe.com/',
-    };
-    for (const [button, url] of Object.entries(destinations)) {
-      document.getElementById(button).addEventListener('click', () => {
-        const text = editor.value.trim();
-        if (!text) return alert('请先写点什么。');
-        window.open(
-          resolveSubdomain(url) + '#draft=' + encodeURIComponent(text),
-          '_blank',
-          'noopener,noreferrer',
-        );
-      });
-    }
-  </script>
+  </dialog>
+  <Transfer />
 </LabLayout>
+<script>
+  import '../experiments/writer';
+</script>

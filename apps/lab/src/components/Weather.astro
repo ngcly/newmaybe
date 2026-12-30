@@ -1,0 +1,71 @@
+---
+const { writer = false } = Astro.props;
+---
+
+<div class="row" id="weather">
+  <select aria-label="声音预设" id="preset"
+    ><option value="sit">静坐</option><option value="write">写作</option></select
+  >
+  {
+    !writer && (
+      <>
+        <button aria-pressed="false" id="rainBtn">
+          山雨
+        </button>
+        <button aria-pressed="false" id="windBtn">
+          松风
+        </button>
+      </>
+    )
+  }
+  <label
+    >总音量 <input
+      aria-label="总音量"
+      type="range"
+      id="volumeSlider"
+      min="0"
+      max="100"
+      value="50"
+    /><small id="volumeValue">50%</small></label
+  >
+  {
+    !writer && (
+      <button id="stopSound" class="primary">
+        停止声音
+      </button>
+    )
+  }
+  <small role="status" id="soundTip">静音</small>
+  <slot />
+</div>
+<style>
+  #weather {
+    justify-content: center;
+    gap: 0.2rem 0.5rem;
+    font-size: var(--fs-sm);
+  }
+  #weather select {
+    padding: 0.15rem 0.2rem;
+    border-color: var(--line);
+  }
+  #weather label {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  #volumeValue {
+    min-width: 3.2em;
+    font-variant-numeric: tabular-nums;
+  }
+  #weather #soundTip {
+    font-size: var(--fs-xs);
+  }
+  @media (max-width: 720px) {
+    #weather {
+      gap: 0.1rem 0.35rem;
+    }
+    #weather button {
+      padding-inline: 0.45rem;
+    }
+  }
+</style>

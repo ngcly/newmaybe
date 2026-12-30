@@ -1,418 +1,147 @@
 ---
 import LabLayout from '../layouts/LabLayout.astro';
+import Missing from '../components/Missing.astro';
+import { getEntry } from 'astro:content';
+import { light } from '@newmaybe/design-tokens';
+import { rain } from '../data/pieces';
+import { publish } from '../lib/catalog';
+import '../styles/ink.css';
+const source = rain.enabled
+  ? publish(rain, await getEntry('fragments', rain.id.split('/')[1]))
+  : null;
 ---
 
 <LabLayout
-  title="水墨生成流体 · newmaybe 实验 04"
-  description="水墨生成流体 - newmaybe 实验 04。基于 Canvas 和物理流体力学的水墨流动模拟，在屏幕上绘制属于你的写意水墨画卷。"
-  canonical="https://lab.newmaybe.com/ink-flow"
+  name="水墨流动"
+  title="水墨流动 · newmaybe 实验室"
+  description="在水中看墨色散去，在纸上留一笔。定格一张自己的封面。"
+  canonical="https://lab.newmaybe.com/ink-flow/"
 >
-  <Fragment slot="head">
-    <style>
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-      }
-
-      body {
-        background-color: var(--paper);
-        color: var(--ink);
-        font-family: var(--serif-cn), serif;
-        height: 100vh;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        position: relative;
-        transition: background-color 0.5s;
-      }
-
-      header {
-        position: absolute;
-        top: 2rem;
-        left: 3rem;
-        z-index: 100;
-      }
-      .back-link {
-        font-size: var(--fs-sm);
-        color: var(--ink-faint);
-        text-decoration: none;
-        transition: color 0.3s;
-      }
-      .back-link:hover {
-        color: var(--ochre);
-      }
-
-      /* Canvas */
-      canvas {
-        width: 100%;
-        height: 100%;
-        display: block;
-      }
-
-      /* 下部控制栏 */
-      .ink-controls {
-        position: absolute;
-        bottom: 2rem;
-        left: 0;
-        right: 0;
-        width: fit-content;
-        margin: 0 auto;
-        background: rgba(239, 233, 222, 0.7);
-        backdrop-filter: blur(12px);
-        border: 1px solid var(--line);
-        border-radius: var(--corner-md);
-        padding: 0.8rem 1.8rem;
-        display: flex;
-        align-items: center;
-        gap: 1.5rem;
-        box-shadow: 0 4px 20px rgba(43, 39, 34, 0.03);
-        z-index: 100;
-      }
-      :root.dark .ink-controls {
-        background: rgba(38, 35, 32, 0.7);
-      }
-
-      .control-item {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: var(--fs-xs);
-        color: var(--ink-soft);
-      }
-
-      .color-btn {
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        border: 2px solid transparent;
-        cursor: pointer;
-        padding: 0;
-        transition:
-          transform 0.2s,
-          border-color 0.2s;
-      }
-      .color-btn.active {
-        border-color: var(--ochre);
-        transform: scale(1.2);
-      }
-
-      .clear-btn {
-        background: none;
-        border: 1px solid var(--line);
-        color: var(--ink-soft);
-        cursor: pointer;
-        font-size: var(--fs-xs);
-        padding: 0.25rem 0.5rem;
-        border-radius: var(--corner-sm);
-        font-family: var(--serif-cn), serif;
-        transition: all 0.3s;
-      }
-      .clear-btn:hover {
-        background-color: var(--ochre);
-        color: var(--paper);
-        border-color: var(--ochre);
-      }
-
-      /* 悬浮引导说明 */
-      .overlay-tip {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        pointer-events: none;
-        text-align: center;
-        font-weight: 300;
-        font-size: var(--fs-base);
-        color: var(--ink-soft);
-        transition: opacity 1s ease-in-out;
-        animation: pulse 3s infinite ease-in-out;
-        z-index: 5;
-      }
-      @keyframes pulse {
-        0%,
-        100% {
-          opacity: 0.3;
-        }
-        50% {
-          opacity: 0.75;
-        }
-      }
-    </style>
-  </Fragment>
-  <header>
-    <a href="/#" class="back-link">← 返回实验室</a>
-  </header>
-
-  <!-- 视听渲染画布 -->
-  <canvas id="canvas"></canvas>
-
-  <div class="overlay-tip" id="overlayTip">
-    拖拽鼠标 · 泼墨渲染<br />
-    <span
-      style="font-size: var(--fs-xs); color: var(--ink-faint); margin-top: 0.5rem; display: block;"
-      >按「空格键」清空画布重新泼洒</span
-    >
-  </div>
-
-  <!-- 下方控制 -->
-  <div class="ink-controls">
-    <div class="control-item">
-      <span>墨色：</span>
-      <button
-        class="color-btn active"
-        id="colorInk"
-        style="background-color: var(--ink);"
-        title="黛墨"></button>
-      <button class="color-btn" id="colorOchre" style="background-color: var(--ochre);" title="赭石"
-      ></button>
-      <button
-        class="color-btn"
-        id="colorBamboo"
-        style="background-color: var(--bamboo);"
-        title="竹青"></button>
+  <Missing />
+  <main id="ink" class="studio" style={'--sheet:' + light.paper + ';--soot:' + light['ink-soft']}>
+    {
+      source && (
+        <section class="rain-copy" data-piece={rain.slug} data-title={rain.name} hidden>
+          <>
+            <p>{source.lines![0]}</p>
+            <p>{source.lines![1]}</p>
+          </>
+          <a href={source.citation.url}>newmaybe · 咸宁 · {source.citation.date} 原文 ↗</a>
+        </section>
+      )
+    }
+    <div id="ink-field" class="field">
+      <canvas
+        id="canvas"
+        aria-label="水墨画布，按住拖动或点按落墨，空格清空，可撤回"
+        tabindex="0"
+        style="touch-action:none"></canvas>
+      <p class="hint" id="overlayTip">轻点落墨，拖动晕开</p>
     </div>
-    <div class="control-item">
-      <span>墨滴大小：</span>
-      <input
-        type="range"
-        id="sizeSlider"
-        min="5"
-        max="60"
-        value="25"
-        style="width: 80px; accent-color: var(--ochre); cursor: pointer;"
-        aria-label="笔刷大小"
-      />
-    </div>
-    <div class="control-item">
-      <span>扩散度：</span>
-      <input
-        type="range"
-        id="spreadSlider"
-        min="1"
-        max="100"
-        value="45"
-        style="width: 80px; accent-color: var(--ochre); cursor: pointer;"
-        aria-label="墨迹扩散度"
-      />
-    </div>
-    <div class="control-item" style="border-left: 1px solid var(--line); padding-left: 1rem;">
-      <button class="clear-btn" id="clearBtn">重置宣纸 · 空格键</button>
-    </div>
-  </div>
-
-  <script is:inline>
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const particles = [];
-    const maxParticles = 600;
-    let brushSize = 25;
-    let brushSpread = 45;
-
-    // 默认墨色类型
-    let inkColorType = 'ink'; // 'ink' | 'ochre' | 'bamboo'
-
-    const getThemeColor = (name) =>
-      getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-    // 粒子结构：模拟水墨向外渗透、阻尼减速、变大、淡出的物理状态
-    class InkParticle {
-      constructor(x, y, colorStr, vx, vy) {
-        this.x = x;
-        this.y = y;
-        // 初始扩散速度
-        this.vx = vx + (Math.random() - 0.5) * (brushSpread / 10);
-        this.vy = vy + (Math.random() - 0.5) * (brushSpread / 10);
-        this.baseSize = Math.random() * (brushSize / 2) + 2;
-        this.size = this.baseSize;
-        this.opacity = Math.random() * 0.4 + 0.3; // 初始半透明
-        this.color = colorStr;
-        // 缓慢的生长扩散阻尼
-        this.growth = Math.random() * 0.12 + 0.05;
-        this.damping = 0.94;
-      }
-
-      update() {
-        // 位移
-        this.x += this.vx;
-        this.y += this.vy;
-
-        // 阻尼减速 (墨汁向四周晕染渗透的速度会逐渐变慢)
-        this.vx *= this.damping;
-        this.vy *= this.damping;
-
-        // 扩散变大 (晕染开的面积变大)
-        this.size += this.growth;
-
-        // 浓度稀释 (淡出)
-        this.opacity -= 0.0035;
-      }
-
-      draw() {
-        if (this.opacity <= 0) return;
-        ctx.globalAlpha = this.opacity;
-        ctx.fillStyle = this.color;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1.0;
-      }
-    }
-
-    // 获得当前选择的墨汁颜色字符串
-    function getCurrentColorStr() {
-      if (inkColorType === 'ochre') return getThemeColor('--ochre');
-      if (inkColorType === 'bamboo') return getThemeColor('--bamboo');
-      return getThemeColor('--ink');
-    }
-
-    // 鼠标动作
-    let isDrawing = false;
-    let lastX = 0;
-    let lastY = 0;
-
-    function handleStart(x, y) {
-      isDrawing = true;
-      lastX = x;
-      lastY = y;
-
-      const tip = document.getElementById('overlayTip');
-      if (tip) {
-        tip.style.opacity = '0';
-        setTimeout(() => tip.remove(), 1000);
-      }
-    }
-
-    function handleMove(x, y) {
-      if (!isDrawing) return;
-
-      // 根据鼠标滑行速率计算墨汁喷洒初始惯性加速度
-      const dx = x - lastX;
-      const dy = y - lastY;
-
-      // 在鼠标当前轨迹上补充产生细密墨粒
-      const steps = 4;
-      for (let i = 0; i < steps; i++) {
-        const stepX = lastX + (dx / steps) * i;
-        const stepY = lastY + (dy / steps) * i;
-
-        // 在该点附近泼洒数个微小粒子
-        const pCount = Math.floor(brushSize / 8) + 1;
-        for (let j = 0; j < pCount; j++) {
-          const vx = dx * 0.15;
-          const vy = dy * 0.15;
-          particles.push(
-            new InkParticle(
-              stepX + (Math.random() - 0.5) * 8,
-              stepY + (Math.random() - 0.5) * 8,
-              getCurrentColorStr(),
-              vx,
-              vy,
-            ),
-          );
+    <div class="rail" id="brushes">
+      <div class="row">
+        <button id="wet" aria-pressed="true">水中</button><button id="dry" aria-pressed="false"
+          >纸上</button
+        >
+      </div>
+      <div class="row">
+        {
+          (['ink', 'ochre', 'bamboo'] as const).map((color, i) => (
+            <button
+              class="color-btn"
+              id={['colorInk', 'colorOchre', 'colorBamboo'][i]}
+              aria-pressed={i === 0 ? 'true' : 'false'}
+              data-color={light[color]}
+            >
+              <i style={'background:' + light[color]} />
+              {['黛墨', '赭石', '竹青'][i]}
+            </button>
+          ))
         }
-      }
-
-      // 保证最大粒子上限，防止内存泄露
-      if (particles.length > maxParticles) {
-        particles.splice(0, particles.length - maxParticles);
-      }
-
-      lastX = x;
-      lastY = y;
-    }
-
-    // 鼠标事件绑定
-    canvas.addEventListener('mousedown', (e) => handleStart(e.clientX, e.clientY));
-    canvas.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
-    window.addEventListener('mouseup', () => (isDrawing = false));
-
-    // 移动端 Touch 支持
-    canvas.addEventListener('touchstart', (e) => {
-      const touch = e.touches[0];
-      handleStart(touch.clientX, touch.clientY);
-    });
-    canvas.addEventListener('touchmove', (e) => {
-      const touch = e.touches[0];
-      handleMove(touch.clientX, touch.clientY);
-    });
-    window.addEventListener('touchend', () => (isDrawing = false));
-
-    // 宣纸的特殊残留效果：不直接 clearRect，而是每次绘制一层极薄纸底色，实现水墨浸染的轻微残影
-    function applyPaperWash() {
-      ctx.fillStyle = getThemeColor('--paper') + '0c'; // 0.05 左右的不透明度产生晕染滞留感
-      ctx.fillRect(0, 0, width, height);
-    }
-
-    function initPaper() {
-      ctx.fillStyle = getThemeColor('--paper');
-      ctx.fillRect(0, 0, width, height);
-    }
-
-    // 渲染主循环
-    function loop() {
-      applyPaperWash();
-
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.update();
-        p.draw();
-
-        // 彻底稀释淡出的粒子剔除
-        if (p.opacity <= 0) {
-          particles.splice(i, 1);
-        }
-      }
-
-      requestAnimationFrame(loop);
-    }
-
-    // 控件监听绑定
-    document.getElementById('clearBtn').addEventListener('click', () => {
-      particles.length = 0;
-      initPaper();
-    });
-
-    document.getElementById('sizeSlider').addEventListener('input', (e) => {
-      brushSize = parseInt(e.target.value);
-    });
-
-    document.getElementById('spreadSlider').addEventListener('input', (e) => {
-      brushSpread = parseInt(e.target.value);
-    });
-
-    // 墨色按扭绑定
-    const colorBtns = document.querySelectorAll('.color-btn');
-    colorBtns.forEach((btn) => {
-      btn.addEventListener('click', function () {
-        colorBtns.forEach((b) => b.classList.remove('active'));
-        this.classList.add('active');
-        if (this.id === 'colorOchre') inkColorType = 'ochre';
-        else if (this.id === 'colorBamboo') inkColorType = 'bamboo';
-        else inkColorType = 'ink';
-      });
-    });
-
-    // 空格键一键清空 (仅当页面主体获得焦点时生效，避免按钮/滑块聚焦时误触)
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && e.target === document.body) {
-        e.preventDefault();
-        particles.length = 0;
-        initPaper();
-      }
-    });
-
-    window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-      initPaper();
-    });
-
-    // 初始化宣纸背景与启动
-    initPaper();
-    loop();
-  </script>
+      </div>
+      <div class="row">
+        <label
+          >大小<input
+            type="range"
+            min="5"
+            max="60"
+            value="25"
+            id="sizeSlider"
+            aria-label="笔刷大小"
+          /></label
+        >
+        <label
+          >扩散<input
+            type="range"
+            min="1"
+            max="100"
+            value="45"
+            id="spreadSlider"
+            aria-label="墨迹扩散度"
+          /></label
+        >
+      </div>
+    </div>
+    <div class="rail" id="ink-actions">
+      <div class="row">
+        <select id="position" aria-label="落墨位置"
+          >{
+            ['左上', '上方', '右上', '左侧', '正中', '右侧', '左下', '下方', '右下'].map(
+              (pos, i) => (
+                <option value={i} selected={i === 4}>
+                  {pos}
+                </option>
+              ),
+            )
+          }</select
+        >
+        <button id="drop">落一滴</button>
+      </div>
+      <div class="row">
+        <button id="undo" disabled>撤回</button><button id="redo" disabled>重做</button><button
+          id="clearBtn">清空</button
+        >
+      </div>
+      <button id="freeze" class="primary">定格</button>
+      <small id="ink-note" role="status"></small>
+    </div>
+    <noscript>请开启 JavaScript 后落墨。{source?.body}</noscript>
+  </main>
+  <dialog id="print-ink" aria-labelledby="print-label">
+    <div class="stack">
+      <h2 id="print-label">带走这张纸</h2>
+      <div class="row">
+        <label
+          >纸幅 <select id="format"
+            ><option value="free">原画</option><option value="cover">A5 竖版封面</option><option
+              value="card">横版卡片</option
+            ></select
+          ></label
+        >
+        <label><input id="transparent" type="checkbox" /> 透明底</label>
+        <label><input id="small" type="checkbox" /> 半尺寸</label>
+      </div>
+      <div class="proof"><img id="proof-image" alt="当前裁切范围的实际 PNG 预览" hidden /></div>
+      <label hidden id="crop-label"
+        >调整裁切位置 <input type="range" id="crop" min="0" max="100" value="50" /></label
+      >
+      <p id="dimensions" role="status"></p>
+      <div class="row">
+        <a class="action" id="save-ink" hidden>下载 PNG</a><button id="return-ink">回到画布</button>
+      </div>
+      <p>
+        下载后，在<a
+          href="https://studio.newmaybe.com/?tab=assets"
+          target="_blank"
+          rel="noopener noreferrer">工坊素材 ↗</a
+        > 选择这张图片。画面只留在此页，离开前请先保存。
+      </p>
+    </div>
+  </dialog>
 </LabLayout>
+<script>
+  import { edition } from '../runtime/edition';
+  import { paint } from '../experiments/ink';
+  const piece = edition('ink');
+  if (piece !== null) paint(piece === 'rain');
+</script>

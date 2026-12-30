@@ -251,7 +251,7 @@ const sections: [string, Tool[]][] = [
   ['图谱', ['graph']],
   ['林下书房', ['library', 'path', 'practice', 'verse']],
   ['创作工坊', ['card', 'poster', 'format', 'inspiration', 'assets']],
-  ['实验田', ['writer', 'sound', 'ink', 'float']],
+  ['实验室', ['writer', 'sound', 'ink', 'float']],
   ['文友雅集', ['club', 'featured', 'archive', 'submit']],
 ];
 export function Directory() {

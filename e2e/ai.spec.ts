@@ -249,15 +249,35 @@ test('AI imports a Lab draft only for editing and hands it back without overridi
 }) => {
   test.skip(!enabled('ai') || !enabled('lab'));
   await mockAI(page);
-  await page.goto(ai + '#draft=' + encodeURIComponent('我的待改草稿'));
+  const writer = 'http://127.0.0.1:4407/zen-writer/';
+  await page.goto(writer);
+  await page.locator('#editor').fill('我的待改草稿');
+  await page.locator('#take').click();
+  await page.locator('#sendToAIBtn').click();
+  await expect(page.locator('#pass-note')).toContainText('由你决定是否发送');
+  await page.context().route('http://localhost:4324/**', (r) => r.fulfill({ body: 'AI' }));
+  const popup = page.waitForEvent('popup');
+  await page.locator('#send').click();
+  const tab = await popup;
+  const outgoing = new URL(tab.url());
+  expect(outgoing.origin).toBe('http://localhost:4324');
+  expect(outgoing.search).toBe('');
+  await tab.close();
+  await page.locator('#editor').fill('本地原稿');
+  await expect(page.locator('#saveStatus')).toHaveText('已保存于本机');
+  await page.goto(ai + outgoing.hash);
   await expect(page.getByLabel('消息', { exact: true })).toHaveValue('我的待改草稿');
   await expect(page.getByRole('log')).toHaveCount(0);
   await click(page, '带着文字继续');
   const href = new URL((await page.getByRole('link', { name: '禅意写作' }).getAttribute('href'))!);
   expect(href.search).toBe('');
-  await page.addInitScript(() => localStorage.setItem('newmaybe_zen_draft', '本地原稿'));
-  page.on('dialog', (d) => d.dismiss());
   await page.goto('http://127.0.0.1:4407' + href.pathname + href.hash);
+  await expect(page).toHaveURL(writer);
+  await expect(page.locator('#arrival-text')).toHaveText('我的待改草稿');
+  await expect(page.locator('#editor')).toHaveValue('本地原稿');
+  await page.locator('#cancel-arrival').click();
+  await page.reload();
+  await expect(page.locator('#arrival')).toBeHidden();
   await expect(page.locator('#editor')).toHaveValue('本地原稿');
 });
 

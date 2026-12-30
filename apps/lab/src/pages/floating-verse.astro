@@ -1,295 +1,261 @@
 ---
+import { getEntry } from 'astro:content';
 import LabLayout from '../layouts/LabLayout.astro';
+import Train from '../components/Train.astro';
+import Transfer from '../components/Transfer.astro';
+import Missing from '../components/Missing.astro';
+import { publish, refrains } from '../lib/catalog';
+import { snowy, train } from '../data/pieces';
+import { resolveSubdomain } from '@newmaybe/content/utils';
+const snow = snowy.enabled ? publish(snowy, await getEntry('posts', snowy.id.split('/')[1])) : null;
+const repeat = snow && refrains(snow.body, snowy.refrain);
+const alley = [
+  '撑着油纸伞，独自',
+  '彷徨在悠长、悠长',
+  '又寂寥的雨巷',
+  '我希望逢着',
+  '一个丁香一样地',
+  '结着愁怨的姑娘',
+  '她是有',
+  '丁香一样的颜色',
+  '丁香一样的芬芳',
+].join('\n');
 ---
 
 <LabLayout
-  title="随风诗词画布 · newmaybe 实验 02"
-  description="随风诗词画布 - newmaybe 实验 02。用物理粒子系统在网页画布上呈现的动态漂浮诗词，感受文字流动的视觉诗意。"
-  canonical="https://lab.newmaybe.com/floating-verse"
+  name="随风诗词"
+  title="随风诗词 · newmaybe 实验室"
+  description="用手指拨开诗行，看文字聚拢。也可以读原文或试试自己的文字。"
+  canonical="https://lab.newmaybe.com/floating-verse/"
 >
-  <Fragment slot="head">
-    <style>
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-      }
-
-      body {
-        background-color: var(--paper);
-        color: var(--ink);
-        font-family: var(--serif-cn), serif;
-        height: 100vh;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        position: relative;
-      }
-
-      header {
-        position: absolute;
-        top: 2rem;
-        left: 3rem;
-        z-index: 100;
-      }
-      .back-link {
-        font-size: var(--fs-sm);
-        color: var(--ink-faint);
-        text-decoration: none;
-        transition: color 0.3s;
-      }
-      .back-link:hover {
-        color: var(--ochre);
-      }
-
-      /* 全屏 Canvas */
-      canvas {
-        width: 100%;
-        height: 100%;
-        display: block;
-        /* 页面本身 overflow: hidden 无需滚动，禁用触摸默认手势以持续追踪 pointermove */
-        touch-action: none;
-      }
-
-      /* 悬浮说明板 */
-      .info-tip {
-        position: absolute;
-        bottom: 2rem;
-        left: 0;
-        right: 0;
-        width: fit-content;
-        margin: 0 auto;
-        background: rgba(239, 233, 222, 0.7);
-        backdrop-filter: blur(12px);
-        border: 1px solid var(--line);
-        border-radius: var(--corner-md);
-        padding: 0.6rem 1.5rem;
-        font-size: var(--fs-xs);
-        color: var(--ink-faint);
-        pointer-events: none;
-        text-align: center;
-        box-shadow: 0 4px 20px rgba(43, 39, 34, 0.02);
-      }
-      :root.dark .info-tip {
-        background: rgba(38, 35, 32, 0.7);
-      }
-    </style>
-  </Fragment>
-  <header>
-    <a href="/#" class="back-link">← 返回实验室</a>
-  </header>
-
-  <!-- 粒子画布 -->
-  <canvas id="canvas"></canvas>
-
-  <div class="info-tip">滑动鼠标抚平涟漪，文字会在离开后静静重组 ── 戴望舒《雨巷》节选</div>
-
-  <script is:inline>
-    // 诗歌数据
-    const verses = [
-      '撑着油纸伞，独自',
-      '彷徨在悠长、悠长',
-      '又寂寥的雨巷',
-      '我希望逢着',
-      '一个丁香一样地',
-      '结着愁怨的姑娘',
-      '她是有',
-      '丁香一样的颜色',
-      '丁香一样的芬芳',
-    ];
-
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
-
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const mouse = { x: -1000, y: -1000, active: false };
-    const particles = [];
-    const springK = 0.025; // 弹性系数 (回弹力)
-    const damping = 0.85; // 摩擦阻尼 (防止简谐振动不停止)
-    const mouseRadius = 90; // 鼠标排斥范围 (像素)
-    const repulsion = 0.22; // 排斥强度
-
-    // 获取主站主题颜色
-    function getThemeColors() {
-      const style = getComputedStyle(document.documentElement);
-      return {
-        ink: style.getPropertyValue('--ink').trim(),
-        line: style.getPropertyValue('--line').trim(),
-        ochre: style.getPropertyValue('--ochre').trim(),
-      };
+  <Missing />
+  <main class="desk" id="verse-root">
+    {
+      train.enabled && (
+        <div id="special" hidden data-piece="train" data-title="车窗实验">
+          <Train />
+        </div>
+      )
     }
-
-    let currentColors = getThemeColors();
-
-    // 粒子结构
-    class Particle {
-      constructor(char, tx, ty) {
-        this.char = char;
-        this.targetX = tx;
-        this.targetY = ty;
-        // 初始位置随机漂移
-        this.x = tx + (Math.random() * 200 - 100);
-        this.y = ty + (Math.random() * 200 - 100);
-        this.vx = 0;
-        this.vy = 0;
-      }
-
-      update() {
-        // 1. 恢复力 (Spring pulling back to target)
-        const ax = (this.targetX - this.x) * springK;
-        const ay = (this.targetY - this.y) * springK;
-
-        this.vx = (this.vx + ax) * damping;
-        this.vy = (this.vy + ay) * damping;
-
-        // 2. 鼠标排斥力 (Mouse Repulsion)
-        if (mouse.active) {
-          const dx = this.x - mouse.x;
-          const dy = this.y - mouse.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-
-          if (dist < mouseRadius) {
-            const force = (mouseRadius - dist) * repulsion;
-            const angle = Math.atan2(dy, dx);
-            this.vx += Math.cos(angle) * force;
-            this.vy += Math.sin(angle) * force;
-          }
+    <div
+      class="studio"
+      id="poems"
+      data-source={JSON.stringify(snow?.citation)}
+      data-echo={JSON.stringify(repeat?.starts)}
+    >
+      <nav aria-label="选诗" class="row" id="titles">
+        <a href="/floating-verse/" aria-current="page" id="alley"
+          ><span>戴望舒 · </span>雨巷（节选）</a
+        >
+        <a
+          href="?piece=snow"
+          id="snow"
+          hidden={!snow}
+          data-piece={snow ? 'snow' : undefined}
+          data-title={snowy.name}><span>newmaybe · </span>雪花谣</a
+        >
+        <button id="enter">试自己的文字</button>
+      </nav>
+      <div class="field" id="poem-stage">
+        <canvas id="canvas" aria-hidden="true" style="touch-action:none"></canvas>
+      </div>
+      <div id="reading" hidden>
+        <pre id="alley-text" class="poem">{alley}</pre>
+        <pre id="snow-text" class="poem" hidden>{snow?.body}</pre>
+        <pre id="private-text" class="poem" hidden></pre>
+      </div>
+      <div id="echo-controls" hidden>
+        <span id="echo-note" role="status"></span>
+        <button id="first-snow">第一次落雪</button>
+        <button id="last-snow">第二次落雪</button>
+        <button id="compare-snow">对照诗节</button>
+      </div>
+      <p id="byline" class="muted">戴望舒《雨巷》节选</p>
+      <div class="rail">
+        <div class="row">
+          <button id="prev">上一页</button><small id="page-count" role="status"></small><button
+            id="next">下一页</button
+          >
+        </div>
+        <div class="row">
+          <button id="scatter">拨开一行</button><button id="gather">收拢</button><button
+            id="still"
+            aria-pressed="false">减少动态</button
+          >
+        </div>
+        <button id="read-verse">读原文</button>
+        <div class="row" id="snow-links" hidden>
+          {
+            snow && (
+              <a href={resolveSubdomain(snow.citation.url, import.meta.env.DEV)}>查看原作 ↗</a>
+            )
+          }<button id="verse-card">用原诗制卡</button>
+        </div>
+      </div>
+    </div>
+    <dialog id="comparison" aria-labelledby="compare-title">
+      <h2 id="compare-title">两场雪之间</h2>
+      <div>
+        {
+          repeat?.parts.map((part, i) => (
+            <section>
+              <>
+                <small>{['第一次落雪', '隔着一段追问', '第二次落雪'][i]}</small>
+                <pre class="poem">{part}</pre>
+              </>
+            </section>
+          ))
         }
-
-        // 3. 位移
-        this.x += this.vx;
-        this.y += this.vy;
-      }
-
-      draw() {
-        ctx.fillText(this.char, this.x, this.y);
-      }
-    }
-
-    // 应用文字绘制样式 (canvas 尺寸变更会重置整个 2D 上下文状态，需每次重新设置)
-    function applyTextStyle() {
-      ctx.font = '20px "Noto Serif SC", "Songti SC", serif';
-      ctx.textAlign = 'center';
-    }
-
-    // 初始化排版粒子
-    function initPoemParticles() {
-      particles.length = 0;
-      applyTextStyle();
-
-      const charSize = 24;
-      const lineSpacing = 42;
-      const totalLines = verses.length;
-
-      // 竖向居中布局起点
-      const startY = (height - totalLines * lineSpacing) / 2 + 10;
-
-      verses.forEach((verse, lineIdx) => {
-        const chars = verse.split('');
-        const lineLen = chars.length;
-        const startX = (width - lineLen * charSize) / 2 + charSize / 2;
-
-        chars.forEach((char, charIdx) => {
-          const tx = startX + charIdx * charSize;
-          const ty = startY + lineIdx * lineSpacing;
-          particles.push(new Particle(char, tx, ty));
-        });
-      });
-    }
-
-    // 绘制循环
-    function loop() {
-      ctx.clearRect(0, 0, width, height);
-
-      // 绘制粒子之间的隐形“细丝连线”，展现想法关联心智
-      ctx.strokeStyle = currentColors.line;
-      ctx.lineWidth = 0.5;
-
-      let prevPart = null;
-      particles.forEach((p) => {
-        p.update();
-
-        // 渲染同行的字与字之间的极淡连接线，像丝线一样
-        // 判断条件：目标Y坐标一致，说明在同一行，且距离较近
-        if (prevPart && prevPart.targetY === p.targetY) {
-          ctx.beginPath();
-          ctx.moveTo(prevPart.x, prevPart.y - 6);
-          ctx.lineTo(p.x, p.y - 6);
-          ctx.stroke();
+      </div>
+      <form method="dialog"><button class="primary">回到诗中</button></form>
+    </dialog>
+    <dialog id="own" aria-labelledby="own-label">
+      <div class="stack">
+        <label id="own-label">试自己的文字<textarea rows="9" id="poem-input"></textarea></label
+        ><small>仅本页试排，分行和空行都会保留。刷新后不保留文字。</small><div class="row">
+          <button class="primary" id="preview-verse">试排</button><button id="close-verse"
+            >取消</button
+          >
+        </div>
+      </div>
+    </dialog>
+    <noscript
+      ><style is:global>
+        #poems {
+          display: none;
         }
-        prevPart = p;
-
-        ctx.fillStyle = currentColors.ink;
-        p.draw();
-      });
-
-      requestAnimationFrame(loop);
-    }
-
-    // 自适应视口 (平滑更新粒子目标位置而非直接清除重建)
-    window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-      // 尺寸重置后 ctx 状态被清空，恢复文字样式
-      applyTextStyle();
-
-      const charSize = 24;
-      const lineSpacing = 42;
-      const totalLines = verses.length;
-      const startY = (height - totalLines * lineSpacing) / 2 + 10;
-
-      let pIdx = 0;
-      verses.forEach((verse, lineIdx) => {
-        const chars = verse.split('');
-        const lineLen = chars.length;
-        const startX = (width - lineLen * charSize) / 2 + charSize / 2;
-
-        chars.forEach((_char, charIdx) => {
-          const tx = startX + charIdx * charSize;
-          const ty = startY + lineIdx * lineSpacing;
-          if (particles[pIdx]) {
-            particles[pIdx].targetX = tx;
-            particles[pIdx].targetY = ty;
-          }
-          pIdx++;
-        });
-      });
-    });
-
-    // 监听指针轨迹 (Pointer Events 同时覆盖鼠标与触摸)
-    window.addEventListener('pointermove', (e) => {
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-      mouse.active = true;
-    });
-
-    // 指针移出窗口时关闭排斥 (relatedTarget 为空说明已离开文档)
-    document.addEventListener('pointerout', (e) => {
-      if (!e.relatedTarget) {
-        mouse.active = false;
-      }
-    });
-
-    // 触摸抬起/取消后停止排斥，让文字静静重组
-    window.addEventListener('pointerup', (e) => {
-      if (e.pointerType !== 'mouse') {
-        mouse.active = false;
-      }
-    });
-    window.addEventListener('pointercancel', () => {
-      mouse.active = false;
-    });
-
-    // 监听暗色模式变化
-    const observer = new MutationObserver(() => {
-      currentColors = getThemeColors();
-    });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-
-    // 启动
-    initPoemParticles();
-    loop();
-  </script>
+        #special[hidden] {
+          display: block !important;
+        }
+      </style><h2>戴望舒 · 雨巷（节选）</h2><pre class="poem">{alley}</pre>{
+        snow && (
+          <section>
+            <h2>newmaybe · 雪花谣</h2>
+            <pre class="poem">{snow.body}</pre>
+          </section>
+        )
+      }<a href="/">返回实验目录</a></noscript
+    >
+  </main>
+  <Transfer />
 </LabLayout>
+<style>
+  #titles {
+    justify-content: center;
+    padding: 0.6rem 0;
+    gap: 0.15rem 1.5rem;
+    font-size: var(--fs-sm);
+  }
+  #titles a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink-soft);
+  }
+  #titles a[aria-current] {
+    color: var(--ochre-deep);
+    text-decoration: underline;
+    text-underline-offset: 0.5rem;
+  }
+  .poem {
+    font: var(--fs-md)/2 var(--serif-cn);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #reading {
+    width: min(100%, 35rem);
+    margin: auto;
+    padding-block: 1rem;
+  }
+  #byline {
+    text-align: center;
+    padding: 0.5rem 0;
+  }
+  #echo-controls {
+    font-size: var(--fs-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem 0.45rem;
+    flex-wrap: wrap;
+    color: var(--ochre-deep);
+  }
+  #echo-note {
+    color: var(--ink-soft);
+    font-size: var(--fs-xs);
+  }
+  #comparison {
+    width: min(62rem, 94vw);
+  }
+  #comparison :global(mark) {
+    color: var(--ochre-deep);
+    background: transparent;
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+  #comparison > div {
+    display: grid;
+    gap: 1.3rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    margin: 1.5rem 0;
+  }
+  #comparison section {
+    border-top: 1px solid var(--line);
+    padding-top: 0.5rem;
+  }
+  #comparison small {
+    color: var(--ochre-deep);
+  }
+  #comparison pre {
+    font-size: var(--fs-base);
+    margin-bottom: 0;
+  }
+  @media (max-width: 840px) {
+    #comparison > div {
+      grid-template-columns: 1fr;
+    }
+    #echo-controls button {
+      font-size: var(--fs-xs);
+      padding-inline: 0.3rem;
+    }
+  }
+  @media (max-height: 480px) {
+    #poems:has(#echo-controls:not([hidden])) #titles {
+      padding: 0;
+    }
+    #poems:has(#echo-controls:not([hidden])) #byline {
+      padding: 0.1rem;
+    }
+  }
+  @media (max-width: 600px) {
+    #echo-note {
+      flex-basis: 100%;
+      text-align: center;
+    }
+    #poems:has(#echo-controls:not([hidden])) #titles {
+      padding: 0;
+    }
+    #poems:has(#echo-controls:not([hidden])) #byline {
+      padding: 0.15rem;
+    }
+    #titles span {
+      display: none;
+    }
+    #titles {
+      gap: 0 0.8rem;
+    }
+    #titles a,
+    #titles button {
+      font-size: var(--fs-xs);
+    }
+  }
+</style>
+<script>
+  import { edition } from '../runtime/edition';
+  const piece = edition('verse-root');
+  if (piece === 'train') {
+    document.getElementById('poems')!.hidden = true;
+    void import('../experiments/train').then((m) => m.startTrain());
+  } else if (piece !== null)
+    void import('../experiments/verse').then((m) => m.verse(piece === 'snow'));
+</script>

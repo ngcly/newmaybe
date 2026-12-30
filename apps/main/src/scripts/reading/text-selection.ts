@@ -1,3 +1,6 @@
+import { resolveSubdomainBrowser } from '@newmaybe/content/utils';
+import type { Citation } from '@newmaybe/content/citation';
+
 export function setupTextSelection() {
   const prose = document.querySelector('.prose');
   if (!prose) return;
@@ -85,13 +88,19 @@ export function setupTextSelection() {
   const cardBtn = document.getElementById('selCardBtn');
 
   if (copyBtn) {
-    copyBtn.onclick = (e) => {
+    copyBtn.onclick = async (e) => {
       e.preventDefault();
       e.stopPropagation();
       const titleEl = document.querySelector('h1');
       const title = titleEl ? titleEl.textContent?.trim() : '随笔';
       const quoteStr = `“${selectedQuote}” —— 《${title}》· newmaybe（${window.location.href}）`;
-      void navigator.clipboard.writeText(quoteStr);
+      try {
+        await navigator.clipboard.writeText(quoteStr);
+      } catch {
+        window.prompt('自动复制失败，请手动复制摘录。', quoteStr);
+        hidePopover();
+        return;
+      }
 
       const textSpan = copyBtn.querySelector('.sel-text');
       if (textSpan) textSpan.textContent = '已复制';
@@ -106,10 +115,27 @@ export function setupTextSelection() {
     cardBtn.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const isDev =
-        window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-      const studioBase = isDev ? 'http://localhost:4326' : 'https://studio.newmaybe.com';
-      const targetUrl = `${studioBase}?tab=card&content=${encodeURIComponent(selectedQuote)}`;
+      const article = prose.closest<HTMLElement>('article[data-work-date]');
+      const title = article?.dataset.workTitle,
+        date = article?.dataset.workDate;
+      const fragment = new URLSearchParams({ draft: selectedQuote });
+      if (title && date) {
+        const citation: Citation = {
+          version: 1,
+          title,
+          author: 'newmaybe',
+          source: '《' + title + '》',
+          date,
+          url: resolveSubdomainBrowser('https://newmaybe.com' + location.pathname),
+        };
+        fragment.set('citation', JSON.stringify(citation));
+      }
+      const targetUrl =
+        resolveSubdomainBrowser('https://studio.newmaybe.com/?tab=card') + '#' + fragment;
+      if (targetUrl.length > 16000) {
+        window.prompt('选文过长，请复制后粘贴到工坊。', selectedQuote);
+        return;
+      }
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
       hidePopover();
     };

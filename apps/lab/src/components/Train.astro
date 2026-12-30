@@ -1,0 +1,74 @@
+---
+import { getEntry } from 'astro:content';
+import { resolveSubdomain } from '@newmaybe/content/utils';
+import { labNight } from '@newmaybe/design-tokens';
+import { train } from '../data/pieces';
+import { publish } from '../lib/catalog';
+import '../styles/train.css';
+const article = await getEntry('fragments', train.id.split('/')[1]);
+const { citation, body, lines } = publish(train, article);
+const prompt = '/zen-writer/#' + new URLSearchParams({ prompt: train.question });
+const source = resolveSubdomain(citation.url, import.meta.env.DEV);
+const graph =
+  resolveSubdomain('https://graph.newmaybe.com/', import.meta.env.DEV) +
+  '?focus=' +
+  encodeURIComponent(train.id);
+---
+
+<article
+  id="train"
+  data-citation={JSON.stringify(citation)}
+  style={'--sky:' + labNight.sky[0] + ';--moon:' + labNight.moon + ';--verse:' + labNight.text}
+>
+  <div class="issue">
+    <div><small>本期实验 ／ 念头</small><h1>{train.name}</h1></div>
+    <a href={source}>newmaybe · {citation.date} 原文 ↗</a>
+  </div>
+  <div class="window" id="view" style="background-image:url(/train/sky.svg)">
+    <div class="moon"></div>
+    {
+      ['hills', 'town', 'rail'].map((name) => (
+        <div
+          class={'plane ' + name + '-plane'}
+          style={'background-image:url(/train/' + name + '.svg)'}
+          aria-hidden="true"
+        />
+      ))
+    }
+    <div class="caption">
+      <span>{article!.data.mood} · {article!.data.location}</span><span
+        id="ride-state"
+        aria-live="polite">停靠</span
+      >
+    </div>
+    <div class="verse" aria-live="polite">
+      {
+        lines!.map((line, i) => (
+          <span id={i ? 'last-line' : 'first-line'} hidden={i === 1}>
+            {line.slice(0, i ? 13 : 10)}
+            <br />
+            {line.slice(i ? 13 : 10)}
+          </span>
+        ))
+      }
+    </div>
+    <button class="surface" type="button" id="window-button" aria-label="让车开起来"></button>
+  </div>
+  <section class="train-copy" id="train-copy" hidden>
+    <p id="original">{body}</p>
+    <div class="row">
+      <small>newmaybe · 念头 · {citation.date}</small>
+      <button id="quote-card" title="可先选中一段原文">取原句制卡</button>
+      <a href={graph} target="_blank" rel="noopener noreferrer">去图谱读 ↗</a>
+    </div>
+  </section>
+  <div class="ride-actions">
+    <button class="primary" id="ride">让车开起来</button>
+    <div class="row">
+      <button id="read" aria-expanded="false" aria-controls="train-copy">只读文字</button>
+      <a href={prompt} id="reply">写一句 →</a>
+    </div>
+  </div>
+  <p id="invite" hidden>{train.question}</p>
+  <noscript><p>{body}</p></noscript>
+</article>

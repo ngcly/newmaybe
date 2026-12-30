@@ -26,9 +26,9 @@ export const ECOSYSTEM_APPS: readonly EcosystemApp[] = [
   },
   {
     id: 'lab',
-    name: '实验田',
+    name: '实验室',
     enName: 'lab',
-    description: '声音、粒子、水墨与专注写作的交互实验',
+    description: '读一则念头，拨开诗句、听雨、落墨或写作',
     url: 'https://lab.newmaybe.com',
     devUrl: 'http://localhost:4325',
   },

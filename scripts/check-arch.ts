@@ -30,7 +30,7 @@ interface ArchCheckResult {
 const STYLE_BASELINES = {
   hexColors: 0,
   fontSizes: 61,
-  rgbColors: 67,
+  rgbColors: 42,
   borderRadii: 6,
 } as const;
 
@@ -49,13 +49,10 @@ const OVERSIZED_FILE_CEILINGS: Record<string, number> = {
   'apps/club/src/components/author-workspace.css': 838,
   'apps/club/src/components/reader.css': 1071,
   'apps/graph/src/styles/graph.css': 609,
-  'apps/lab/src/pages/zen-writer.astro': 530,
   'apps/main/src/components/Header.astro': 608,
   'apps/main/src/pages/about.astro': 645,
   'apps/main/src/pages/garden.astro': 595,
   'apps/main/src/styles/article.css': 1169,
-  'apps/studio/src/components/PosterGenerator.tsx': 506,
-  'apps/studio/src/features/creative/CardExporter.tsx': 564,
   'apps/study/src/data/catalog.ts': 689,
 };
 

@@ -1,0 +1,119 @@
+---
+import { archive } from '../data/pieces';
+---
+
+{
+  archive.length > 0 && (
+    <section class="issues" aria-labelledby="archive-label">
+      <h2 id="archive-label">往期实验</h2>
+      {archive.map((e) => (
+        <a href={e.href}>
+          <svg
+            viewBox="0 0 88 56"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width=".9"
+          >
+            {e.slug === 'quiet' ? (
+              <>
+                {[7, 14, 22].map((r) => (
+                  <circle cx="44" cy="28" r={r} opacity={1 - r / 34} />
+                ))}
+                <circle cx="44" cy="28" r="2" fill="currentColor" />
+              </>
+            ) : e.slug === 'snow' ? (
+              <>
+                {Array.from({ length: 23 }, (_, i) => (
+                  <circle
+                    cx={10 + ((i * 21) % 69)}
+                    cy={6 + ((i * i * 7) % 45)}
+                    r={(i % 3) + 0.35}
+                    opacity={0.24 + (i % 6) * 0.12}
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                ))}
+              </>
+            ) : (
+              <>
+                {[33, 44, 52, 58].map((x, i) => (
+                  <ellipse
+                    cx={x}
+                    cy={34 - i * 3}
+                    rx={18 - i * 4}
+                    ry={12 - i * 2}
+                    opacity={0.16 + i * 0.19}
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                ))}
+              </>
+            )}
+          </svg>
+          <span>
+            {e.name}
+            <small>{e.source}</small>
+          </span>
+          <span class="verb">{e.action}</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      ))}
+    </section>
+  )
+}
+<style>
+  .issues {
+    margin-block: 2.5rem;
+  }
+  h2 {
+    letter-spacing: 0.16em;
+    color: var(--ink-soft);
+    font-size: var(--fs-sm);
+    padding-bottom: 0.8rem;
+  }
+  .issues a {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 6rem 1fr 1fr auto;
+    gap: 1.5rem;
+    padding: 1rem 0;
+    color: var(--ink);
+    border-top: 1px solid var(--line);
+  }
+  .issues a:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .issues a:hover {
+    color: var(--ochre-deep);
+    text-decoration: none;
+  }
+  svg {
+    color: var(--ochre-deep);
+    width: 100%;
+  }
+  small {
+    display: block;
+  }
+  .verb {
+    font-size: var(--fs-sm);
+    color: var(--ink-soft);
+  }
+  @media (max-width: 620px) {
+    .issues a {
+      grid-template-columns: 3.5rem 1fr auto;
+      gap: 0 0.7rem;
+    }
+    svg {
+      grid-row: span 2;
+    }
+    .verb {
+      grid-column: 2;
+      grid-row: 2;
+      font-size: var(--fs-xs);
+    }
+    small {
+      display: none;
+    }
+  }
+</style>

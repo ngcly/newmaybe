@@ -1,0 +1,53 @@
+---
+import { experimentFor } from '@newmaybe/content/lab';
+import { resolveSubdomain } from '../config';
+interface Props {
+  work: string;
+}
+const { work } = Astro.props;
+const experiment = experimentFor(work);
+---
+
+<a
+  class="graph-link"
+  href={resolveSubdomain('https://graph.newmaybe.com/?focus=' + encodeURIComponent(work))}
+  data-pagefind-ignore>在图谱中看 <span aria-hidden="true">↗</span></a
+>
+{
+  experiment && (
+    <a class="graph-link lab-link" data-pagefind-ignore href={resolveSubdomain(experiment.url)}>
+      来做这个实验 · {experiment.name} <span aria-hidden="true">↗</span>
+    </a>
+  )
+}
+<script>
+  import { resolveSubdomainBrowser } from '@newmaybe/content/utils';
+  document.addEventListener('astro:page-load', () => {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('a.lab-link'))
+      link.href = resolveSubdomainBrowser(link.href);
+  });
+</script>
+<style>
+  .lab-link {
+    margin-inline-start: 1em;
+  }
+  @media (max-width: 680px) {
+    .lab-link {
+      display: flex;
+      margin: 0;
+    }
+  }
+  .graph-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    color: var(--ochre-deep);
+    font-size: var(--fs-sm);
+    text-decoration: none;
+    min-height: 2.75rem;
+  }
+  .graph-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+</style>

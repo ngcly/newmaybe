@@ -1,226 +1,112 @@
-import type { Selection } from 'd3';
-import { setupGraphExport } from './graph-export';
-import { parseGardenData } from './graph-data';
-import {
-  findNearestNodeInDirection,
-  linkEndpointId,
-  type GardenData,
-  type GraphLink,
-  type GraphNode,
-} from './graph-types';
-import { announceToScreenReader, typeLabels } from './graph-ui';
-
-export interface GraphController {
-  getNodes: () => GraphNode[];
-  getLinks: () => GraphLink[];
-  getSelectedNode: () => GraphNode | null;
-  getSelectedLink: () => GraphLink | null;
-  resolveSubdomain: (url: string) => string;
-  switchToView: () => void;
-  switchToSandbox: () => void;
-  addSandboxNode: (title: string, group: string) => GraphNode;
-  setLinkSource: () => void;
-  setLinkTarget: () => void;
-  createLink: () => void;
-  deleteSelectedNode: () => void;
-  deleteSelectedLink: () => void;
-  loadOriginalGarden: () => void;
-  clearAll: () => void;
-  importGarden: (data: GardenData) => void;
-  applySearchFilter: (query: string) => void;
-  focusOnNode: (node: GraphNode) => void;
-  setLinkDistance: (value: number) => void;
-  setChargeStrength: (value: number) => void;
-  setCollisionPadding: (value: number) => void;
-  refreshThemeColors: () => void;
-}
-
-export function setupGraphControls(controller: GraphController): void {
-  document.getElementById('btn-mode-view')?.addEventListener('click', () => {
-    controller.switchToView();
-  });
-  document.getElementById('btn-mode-sandbox')?.addEventListener('click', () => {
-    controller.switchToSandbox();
-  });
-
-  document.getElementById('btn-add-node')?.addEventListener('click', () => {
-    const titleInput = document.getElementById('node-title-input') as HTMLInputElement | null;
-    const groupInput = document.getElementById('node-group-input') as HTMLSelectElement | null;
-    const title = titleInput?.value.trim();
-    const group = groupInput?.value || 'notes';
-    if (!title) return alert('请输入想法或节点名称');
-
-    const created = controller.addSandboxNode(title, group);
-    if (titleInput) titleInput.value = '';
-    setTimeout(() => controller.focusOnNode(created), 100);
-  });
-
-  document.getElementById('btn-set-source')?.addEventListener('click', () => {
-    controller.setLinkSource();
-  });
-  document.getElementById('btn-set-target')?.addEventListener('click', () => {
-    controller.setLinkTarget();
-  });
-  document.getElementById('btn-create-link')?.addEventListener('click', () => {
-    controller.createLink();
-  });
-  document.getElementById('btn-delete-selected')?.addEventListener('click', () => {
-    controller.deleteSelectedNode();
-  });
-  document.getElementById('btn-delete-link')?.addEventListener('click', () => {
-    controller.deleteSelectedLink();
-  });
-  document.getElementById('btn-load-garden')?.addEventListener('click', () => {
-    controller.loadOriginalGarden();
-  });
-  document.getElementById('btn-clear-all')?.addEventListener('click', () => {
-    controller.clearAll();
-  });
-
-  document.getElementById('btn-export-json')?.addEventListener('click', () => {
-    const cleanNodes = controller.getNodes().map((n) => ({
-      id: n.id,
-      title: n.title,
-      group: n.group,
-      url: n.url || '',
-    }));
-    const cleanLinks = controller.getLinks().map((l) => ({
-      source: linkEndpointId(l.source),
-      target: linkEndpointId(l.target),
-    }));
-
-    const dataStr =
-      'data:text/json;charset=utf-8,' +
-      encodeURIComponent(JSON.stringify({ nodes: cleanNodes, links: cleanLinks }, null, 2));
-    const dlAnchor = document.createElement('a');
-    dlAnchor.setAttribute('href', dataStr);
-    dlAnchor.setAttribute('download', `newmaybe-mindmap-${Date.now()}.json`);
-    dlAnchor.click();
-  });
-
-  document.getElementById('import-json-file')?.addEventListener('change', (event) => {
-    const input = event.target as HTMLInputElement | null;
-    const file = input?.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
+import type { Citation } from '@newmaybe/content/citation';
+import { resolveSubdomain } from '@newmaybe/content/utils';
+import { button, copy, element, label, show, status } from './graph-ui';
+import type { Work } from '../lib/graph-index';
+type Transfer = 'card' | 'poster' | 'ai';
+const titles = { card: '制作卡片', poster: '制作海报', ai: '交给 AI 园丁' };
+const resolve = (origin: string) => resolveSubdomain(origin, import.meta.env.DEV);
+export function draftDialog(
+  value: string,
+  dest: Transfer | 'sandbox',
+  add?: (value: string) => Promise<boolean>,
+  citation?: Citation,
+) {
+  const dialog = element<HTMLDialogElement>('handoff'),
+    input = element<HTMLTextAreaElement>('draft-text');
+  const incoming = dest === 'sandbox';
+  const info = incoming
+    ? '将追加到私人沙盒。若已开启本机保存，草稿也会自动保存。'
+    : '确认后，在新标签页打开' + (dest === 'ai' ? ' AI 园丁' : '创作工坊') + '，文字将交给该页面。';
+  label('destination', incoming ? '收到一段草稿' : titles[dest]);
+  input.value = value;
+  show('citation', !!citation);
+  label(
+    'citation',
+    citation ? '来源　' + citation.author + ' ' + citation.source + ' · ' + citation.date : '',
+  );
+  label('accept', incoming ? '添加到沙盒' : '确认打开 ↗');
+  const url = () =>
+    resolve(
+      dest === 'ai' ? 'https://ai.newmaybe.com/' : 'https://studio.newmaybe.com/?tab=' + dest,
+    ) +
+    '#' +
+    new URLSearchParams({
+      draft: input.value,
+      ...(citation ? { citation: JSON.stringify(citation) } : {}),
+    });
+  const validate = () => {
+    const long = incoming ? input.value.length > 100000 : url().length > 16000;
+    label('draft-info', long ? '文字过长，请缩短后继续，或复制完整文字。' : info);
+    button('accept').disabled = long || !input.value.trim();
+  };
+  input.oninput = validate;
+  validate();
+  button('cancel').onclick = () => dialog.close();
+  button('draft-copy').onclick = async () => {
+    const ok = await copy(input.value);
+    label('draft-info', ok ? '已复制' : '请手动复制选中的文字');
+    if (!ok) input.select();
+  };
+  button('accept').onclick = async () => {
+    if (incoming) {
+      button('accept').disabled = true;
+      input.readOnly = true;
       try {
-        const raw = typeof e.target?.result === 'string' ? e.target.result : '';
-        const data = parseGardenData(JSON.parse(raw));
-        controller.importGarden(data);
-        alert('沙盒网络导入成功！');
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err);
-        alert('解析 JSON 失败: ' + message);
+        if (!(await add?.(input.value))) {
+          label('draft-info', '画布已满，请先复制草稿，整理节点后再添加。');
+          return;
+        }
+      } finally {
+        input.readOnly = false;
       }
-    };
-    reader.readAsText(file);
-  });
-
-  const searchInput = document.getElementById('graph-search') as HTMLInputElement | null;
-  const clearSearchBtn = document.getElementById('search-clear-btn');
-
-  searchInput?.addEventListener('input', (event) => {
-    const target = event.target as HTMLInputElement;
-    const query = target.value.trim().toLowerCase();
-    if (clearSearchBtn) clearSearchBtn.style.display = query ? 'block' : 'none';
-    controller.applySearchFilter(query);
-  });
-
-  clearSearchBtn?.addEventListener('click', () => {
-    if (searchInput) searchInput.value = '';
-    clearSearchBtn.style.display = 'none';
-    controller.applySearchFilter('');
-  });
-
-  searchInput?.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      const query = (e.target as HTMLInputElement).value.trim().toLowerCase();
-      if (!query) return;
-      const match = controller.getNodes().find((n) => n.title.toLowerCase().includes(query));
-      if (match) controller.focusOnNode(match);
-    }
-  });
-
-  document.getElementById('slider-link-dist')?.addEventListener('input', (event) => {
-    const val = parseInt((event.target as HTMLInputElement).value, 10);
-    const valEl = document.getElementById('val-link-dist');
-    if (valEl) valEl.innerText = String(val);
-    controller.setLinkDistance(val);
-  });
-
-  document.getElementById('slider-charge')?.addEventListener('input', (event) => {
-    const val = parseInt((event.target as HTMLInputElement).value, 10);
-    const valEl = document.getElementById('val-charge');
-    if (valEl) valEl.innerText = String(val);
-    controller.setChargeStrength(val);
-  });
-
-  document.getElementById('slider-collision')?.addEventListener('input', (event) => {
-    const val = parseInt((event.target as HTMLInputElement).value, 10);
-    const valEl = document.getElementById('val-collision');
-    if (valEl) valEl.innerText = String(val);
-    controller.setCollisionPadding(val);
-  });
-
-  setupGraphExport();
-
-  document.getElementById('btn-send-to-card')?.addEventListener('click', () => {
-    const selected = controller.getSelectedNode();
-    if (!selected) return;
-    window.open(
-      `${controller.resolveSubdomain('https://studio.newmaybe.com')}?content=${encodeURIComponent(selected.title)}`,
-      '_blank',
-    );
-  });
-
-  document.getElementById('btn-send-to-studio')?.addEventListener('click', () => {
-    const selected = controller.getSelectedNode();
-    if (!selected) return;
-    window.open(
-      `${controller.resolveSubdomain('https://studio.newmaybe.com')}?quote=${encodeURIComponent(selected.title)}`,
-      '_blank',
-    );
-  });
-
-  const observer = new MutationObserver(() => {
-    controller.refreshThemeColors();
-  });
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['class'],
-  });
+    } else window.open(url(), '_blank', 'noopener,noreferrer');
+    dialog.close();
+  };
+  dialog.onclose = () => {
+    input.value = '';
+    button('accept').onclick = null;
+  };
+  dialog.showModal();
 }
-
-export function setupGraphKeyboard(
-  svg: Selection<SVGSVGElement, unknown, HTMLElement, unknown>,
-  getState: () => {
-    selectedNode: GraphNode | null;
-    selectedLink: GraphLink | null;
-    getVisibleNodes: () => GraphNode[];
-    clearSelection: () => void;
-    focusOnNode: (node: GraphNode) => void;
-  },
-): void {
-  svg.on('keydown', (event: KeyboardEvent) => {
-    const { selectedNode, selectedLink, getVisibleNodes, clearSelection, focusOnNode } = getState();
-    if (!selectedNode && !selectedLink) return;
-    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(event.key)) return;
-
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      clearSelection();
-      announceToScreenReader('已取消选择节点');
-      return;
-    }
-
-    event.preventDefault();
-    if (!selectedNode) return;
-    const nearest = findNearestNodeInDirection(selectedNode, getVisibleNodes(), event.key);
-    if (!nearest) return;
-
-    focusOnNode(nearest);
-    announceToScreenReader(`${nearest.title}，${typeLabels[nearest.group] || '想法'}`);
-  });
+export function citationOf(n: Work): Citation {
+  return {
+    version: 1,
+    title: n.title,
+    author: n.author || 'newmaybe',
+    source: n.source || (n.author ? '' : '《' + n.title + '》'),
+    url: n.url,
+    date: n.date,
+  };
+}
+function studioText(n: Work) {
+  const byline = n.author
+    ? [n.author, n.source].filter(Boolean).join(' ')
+    : 'newmaybe《' + n.title + '》';
+  return n.preview + '\n\n—— ' + byline;
+}
+export function setupActions(n: Work, permalink: string) {
+  element<HTMLAnchorElement>('original').href = n.url;
+  element<HTMLAnchorElement>('node-ai').href =
+    resolve('https://ai.newmaybe.com/') + '?read=' + encodeURIComponent(n.id);
+  show('read-more', false);
+  button('more').setAttribute('aria-expanded', 'false');
+  label('more', '更多 ＋');
+  button('more').onclick = () => {
+    const open = element('read-more').hidden;
+    show('read-more', open);
+    button('more').setAttribute('aria-expanded', String(open));
+    label('more', open ? '收起 −' : '更多 ＋');
+  };
+  const citation = citationOf(n);
+  button('btn-send-to-card').onclick = () => draftDialog(n.preview, 'card', undefined, citation);
+  button('btn-send-to-studio').onclick = () =>
+    draftDialog(n.preview, 'poster', undefined, citation);
+  button('copy-text').onclick = async () =>
+    status((await copy(studioText(n))) ? '原句和出处已复制' : '无法访问剪贴板，请手动选择原文。');
+  button('copy-link').onclick = async () =>
+    status(
+      (await copy(location.origin + permalink))
+        ? '位置链接已复制'
+        : '无法访问剪贴板，请复制浏览器地址。',
+    );
 }

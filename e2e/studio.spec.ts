@@ -27,7 +27,7 @@ test('Poster title stays inside the canvas and warns about truncation', async ({
       else draw.call(this, text, x, y, maxWidth);
     };
   });
-  await page.goto('http://127.0.0.1:4404/');
+  await page.goto('http://127.0.0.1:4404/?tab=poster');
   await page.getByPlaceholder('海报大标题...').fill('长标题'.repeat(40));
   for (const ratio of ['1:1', '9:16']) {
     await page.getByRole('button', { name: new RegExp(`^${ratio} `) }).click();
@@ -45,7 +45,7 @@ test('Poster title stays inside the canvas and warns about truncation', async ({
 test('Studio compact tools and preview remain reachable on mobile', async ({ page }, testInfo) => {
   test.skip(!enabled('studio'));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('http://127.0.0.1:4404/');
+  await page.goto('http://127.0.0.1:4404/?tab=poster');
   await expect(page.getByRole('combobox', { name: '创作工具' })).toBeInViewport();
   // Preview-first layout: the poster sits above the controls, no jump link needed.
   await expect(page.locator('#poster-preview')).toBeInViewport();
@@ -82,6 +82,7 @@ for (const tool of ['card', 'poster'] as const) {
       })
       .click();
     await expect(editor).toHaveValue('修改后必须保留的草稿');
+    await expect(page.getByText('已保存到本机', { exact: true })).toBeVisible();
     await page.reload();
     if (tool === 'card')
       await page.getByRole('button', { name: '念头/拾遗卡片生成器', exact: true }).click();
@@ -99,7 +100,7 @@ for (const [tab, label] of [
   }) => {
     test.skip(!enabled('studio'));
     await page.addInitScript(() => {
-      Storage.prototype.setItem = () => {
+      IDBObjectStore.prototype.put = () => {
         throw new DOMException('full', 'QuotaExceededError');
       };
     });

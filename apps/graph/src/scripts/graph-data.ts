@@ -1,6 +1,6 @@
 import type { GardenData, GraphNode, GraphLink } from './graph-types';
 
-// Imported files and network data cross a runtime boundary before reaching D3.
+// Private JSON is an exchange format, independent of the public reading index.
 export function parseGardenData(value: unknown): GardenData {
   if (!value || typeof value !== 'object') throw new Error('图谱必须为对象');
   const data = value as Record<string, unknown>;
@@ -13,21 +13,26 @@ export function parseGardenData(value: unknown): GardenData {
     const n = raw as Record<string, unknown>;
     if (
       typeof n.id !== 'string' ||
-      !n.id ||
+      !n.id.trim() ||
+      n.id.length > 512 ||
       typeof n.title !== 'string' ||
-      !n.title ||
+      !n.title.trim() ||
+      n.title.length > 100000 ||
       typeof n.group !== 'string' ||
-      !n.group ||
+      !n.group.trim() ||
+      n.group.length > 80 ||
       ids.has(n.id)
     )
       throw new Error('节点字段缺失或 ID 重复');
     ids.add(n.id);
     let url = '';
     if (typeof n.url === 'string' && n.url) {
-      const parsed = new URL(n.url, 'https://newmaybe.com');
+      if (n.url.length > 4096) throw new Error('链接过长');
+      const parsed = new URL(n.url);
       if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
         throw new Error('节点链接必须为 HTTP(S)');
       url = parsed.href;
+      if (url.length > 4096) throw new Error('链接过长');
     }
     return { id: n.id, title: n.title, group: n.group, url };
   });

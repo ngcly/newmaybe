@@ -3,14 +3,17 @@ import '@newmaybe/shared-styles/base.css';
 import ThemeChrome from '@newmaybe/design-tokens/theme-chrome';
 import FontStylesheet from '@newmaybe/shared-styles/FontStylesheet.astro';
 
+import '@newmaybe/shared-styles/brand.css';
+import '../styles/lab.css';
+import { resolveSubdomain } from '@newmaybe/content/utils';
 interface Props {
   title: string;
   description: string;
   canonical: string;
-  showThemeToggle?: boolean;
+  name?: string;
 }
 
-const { title, description, canonical, showThemeToggle = true } = Astro.props;
+const { title, description, canonical, name } = Astro.props;
 ---
 
 <!doctype html>
@@ -19,7 +22,7 @@ const { title, description, canonical, showThemeToggle = true } = Astro.props;
     <meta charset="UTF-8" />
     <ThemeChrome />
     <FontStylesheet />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="index, follow" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -49,18 +52,50 @@ const { title, description, canonical, showThemeToggle = true } = Astro.props;
     <slot name="head" />
   </head>
   <body>
-    {
-      showThemeToggle && (
-        <button
-          type="button"
-          id="lab-theme-toggle"
-          aria-label="切换明暗主题"
-          style="position:fixed;bottom:1rem;right:1rem;z-index:40;padding:0.35rem 0.7rem;border:1px solid var(--line);border-radius:var(--corner-sm);background:var(--paper-blur);backdrop-filter:blur(8px);color:var(--ink-soft);font-family:var(--serif-cn);font-size:var(--fs-xs);cursor:pointer;"
-        >
-          夜读
-        </button>
-      )
-    }
+    <slot name="mast">
+      <header class="mast">
+        {
+          name ? (
+            <a href="/" class="back-link">
+              ← 实验室
+            </a>
+          ) : (
+            <a href="/" class="nm-brand" aria-label="newmaybe 实验室">
+              <span class="nm-brand-seal" aria-hidden="true">
+                验
+              </span>
+              <span class="nm-brand-text">
+                <>
+                  <span class="nm-brand-word">
+                    newmaybe
+                    <>
+                      <span class="nm-brand-dot">.</span>
+                      <span class="nm-brand-sub">lab</span>
+                    </>
+                  </span>
+                  <span class="nm-brand-name">实验室</span>
+                </>
+              </span>
+            </a>
+          )
+        }
+        {name && <h1 id="lab-name">{name}</h1>}
+        <nav aria-label="实验室导航">
+          <slot name="actions" />
+          <button type="button" id="lab-theme-toggle" aria-label="切换明暗主题">夜读</button>
+          {
+            !name && (
+              <a
+                class="to-main"
+                href={resolveSubdomain('https://newmaybe.com', import.meta.env.DEV)}
+              >
+                主站 ↗
+              </a>
+            )
+          }
+        </nav>
+      </header>
+    </slot>
     <slot />
     <script>
       import {
@@ -68,6 +103,10 @@ const { title, description, canonical, showThemeToggle = true } = Astro.props;
         subscribeTheme,
         toggleSiteTheme,
       } from '@newmaybe/design-tokens/browser-theme';
+      import { resolveSubdomainBrowser } from '@newmaybe/content/utils';
+      for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="https://"]')) {
+        link.href = resolveSubdomainBrowser(link.href);
+      }
       const btn = document.getElementById('lab-theme-toggle');
       if (btn) {
         const syncLabel = () => {

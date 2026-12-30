@@ -1,499 +1,397 @@
-import {
-  drag as d3Drag,
-  forceCenter,
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  select,
-  zoom as d3Zoom,
-  zoomIdentity,
-  type D3DragEvent,
-  type D3ZoomEvent,
-  type ForceLink,
-  type ForceManyBody,
-  type Simulation,
-} from 'd3';
-import { parseGardenData } from './graph-data';
-import { resolveSubdomain as resolveSubdomainUrl } from '@newmaybe/content/utils';
-import {
-  cloneGardenData,
-  linkEndpointCoord,
-  linkEndpointId,
-  hasLinkBetween,
-  removeNodeAndLinks,
-  removeSingleLink,
-  type GardenData,
-  type GraphLink,
-  type GraphMode,
-  type GraphNode,
-} from './graph-types';
-import {
-  announceToScreenReader,
-  getNodeColor,
-  getNodeRadius,
-  hideDetailCard,
-  populateNodeList,
-  renderHoverNodeCard,
-  renderSelectedLinkCard,
-  renderSelectedNodeCard,
-  resetLinkEndpointLabels,
-  setModeUI,
-  typeLabels,
-} from './graph-ui';
-import { setupGraphControls, setupGraphKeyboard } from './graph-controls';
+import { parsePublicGarden, type GardenIndex } from '../lib/graph-index';
+import { button, element, label, show, status } from './graph-ui';
+import { setupGraphPanel, panel } from './graph-panel';
+import { setupWalk } from './trail-layout';
+import { setupReader } from './reader';
+import { setupDirectory } from './directory';
+import { locate, publicPath, trailPosition, follow, type Position } from './navigation';
+import { setupPeriod } from './period';
+import { setupNetwork } from './network';
+import { setupSandbox } from './sandbox';
+import { draftDialog } from './graph-controls';
 
-const svg = select<SVGSVGElement, unknown>('#graph');
-const width = window.innerWidth;
-const height = window.innerHeight;
+// Note: see .agents/notes/implemented/2026-12-30-graph-reading.md
+let index: GardenIndex | undefined;
+let pos: Position = { view: 'catalog' };
+let editing = false;
+let open = true;
+let initialDraft = new URLSearchParams(location.hash.slice(1)).get('draft');
+if (initialDraft !== null || new URLSearchParams(location.search).has('add_node')) {
+  const url = new URL(location.href);
+  url.hash = '';
+  url.searchParams.delete('add_node');
+  history.replaceState(null, '', url);
+}
+let drawWalk: ReturnType<typeof setupWalk>;
+let reader: ReturnType<typeof setupReader>;
+let directory: ReturnType<typeof setupDirectory>;
+let period: ReturnType<typeof setupPeriod>;
 
-// 配置信息（由服务端 Astro 模板根据 import.meta.env.DEV 注入，避免生产预览在 127.0.0.1 上被误判为开发模式）
-const configEl = document.getElementById('subdomain-config');
-const isDev = configEl?.getAttribute('data-dev') === 'true';
-const resolveSubdomain = (url: string) => resolveSubdomainUrl(url, isDev);
-
-let originalGardenData: GardenData = { nodes: [], links: [] };
-let sandboxData: GardenData | null = null;
-let nodes: GraphNode[] = [];
-let links: GraphLink[] = [];
-let currentMode: GraphMode = 'view';
-let selectedNode: GraphNode | null = null;
-let selectedLink: GraphLink | null = null;
-let linkSourceNode: GraphNode | null = null;
-let linkTargetNode: GraphNode | null = null;
-let simulation: Simulation<GraphNode, GraphLink> | null = null;
-
-const g = svg.append('g');
-const linkGroup = g.append('g').attr('class', 'links-group');
-const nodeGroup = g.append('g').attr('class', 'nodes-group');
-
-const zoom = d3Zoom<SVGSVGElement, unknown>()
-  .scaleExtent([0.1, 4])
-  .on('zoom', (event: D3ZoomEvent<SVGSVGElement, unknown>) => {
-    g.attr('transform', event.transform.toString());
+let lastTrail: Position | undefined;
+const network = setupNetwork({
+  pick(id) {
+    if (editing) {
+      sandbox.select(id);
+      if (id) setPanel(true);
+    } else if (pos.focus !== id) go({ ...pos, focus: id }, false);
+  },
+  compare(a, b) {
+    if (editing) {
+      sandbox.connect(a, b);
+      setPanel(true);
+    } else reader.pair(a, b);
+  },
+});
+const sandbox = setupSandbox(network, () => index);
+const unsubscribe = setupGraphPanel(network.refresh);
+const workspace = element('workspace');
+const smallScreen = matchMedia('(max-width: 800px)');
+smallScreen.onchange = () => {
+  if (!editing && pos.view === 'trail' && smallScreen.matches) setPanel(true);
+};
+function setPanel(value: boolean) {
+  open = value;
+  panel(value, editing);
+  workspace.classList.toggle('full', !value);
+  show('connections', !editing && value && !!pos.focus);
+}
+button('graph-controls-toggle').onclick = () => setPanel(!open);
+function chrome() {
+  show('workspace', true);
+  show('fallback', !index && !editing);
+  label('empty-sandbox', editing ? '返回文字阅读' : '使用空白沙盒');
+  show('modes', true);
+  const view = editing ? 'sandbox' : pos.view;
+  workspace.dataset.view = view;
+  for (const [id, mode] of [
+    ['btn-trail', 'trail'],
+    ['btn-mode-view', 'map'],
+    ['btn-catalog', 'catalog'],
+    ['btn-mode-sandbox', 'sandbox'],
+  ]) {
+    button(id).setAttribute('aria-pressed', String(mode === view));
+    button(id).disabled =
+      mode !== 'sandbox' && (!index || (mode === 'trail' && !index.trails.length));
+  }
+  show('open-search', !editing && !!index);
+  if (editing) {
+    show('period', false);
+    show('resume-view', false);
+  }
+  show('walk', view === 'trail');
+  show('trails', view === 'trail');
+  show('steps', view === 'trail');
+  show('network', view === 'sandbox' || view === 'map');
+  show('catalog', view === 'catalog');
+  show('return-trail', !!pos.back && !editing);
+  show('view-caption', editing || (view !== 'trail' && !pos.back));
+  if (editing) label('view-caption', '私人沙盒 · 不同步到云端');
+  else if (view === 'map') label('view-caption', '选择作品读原句，选择连线对读');
+  else if (view === 'catalog') label('view-caption', '全部作品 · 按日期倒序');
+  if (pos.back && !editing) {
+    const back = pos.back;
+    label('return-trail', '← 回到漫游 · ' + index!.works.get(back.focus)!.title);
+    button('return-trail').onclick = () => go({ ...back, view: 'trail' });
+  }
+  setPanel(true);
+}
+function render(center = true) {
+  if (!index) return;
+  editing = false;
+  if (history.state?.gardenOpen) history.replaceState({ ...history.state, gardenOpen: false }, '');
+  chrome();
+  const { map, subset } = period.update(pos);
+  directory.update(subset, pos.view === 'trail');
+  const t = index.trails.find((t) => t.slug === pos.trail);
+  if (pos.view === 'map') {
+    network.setData(map, false);
+    network.focus(pos.focus || '', center);
+  } else network.stop();
+  if (t && pos.focus) {
+    lastTrail = pos;
+    drawWalk(t, pos.focus);
+  }
+  if (pos.view === 'catalog') directory.highlight(pos.focus);
+  reader.render(pos, t, subset);
+}
+function remember() {
+  if (editing || !index) return;
+  history.replaceState(
+    {
+      back: pos.back,
+      resume: pos.resume,
+      hiddenFocus: pos.hiddenFocus,
+      from: pos.from,
+      filters: directory.filters(),
+      scroll: element('catalog-list').scrollTop,
+      y: window.scrollY,
+      focusId: document.activeElement?.id,
+      workId: (document.activeElement as HTMLElement | null)?.dataset?.id,
+    },
+    '',
+  );
+}
+function go(next: Position, center = true) {
+  if (!index) return;
+  remember();
+  status('');
+  if (next.view === 'trail') {
+    next = {
+      ...next,
+      resume:
+        pos.view === 'trail' ? pos.resume : { view: pos.view, year: pos.year, focus: pos.focus },
+    };
+  } else if (pos.year && !next.year) next = { ...next, year: pos.year };
+  if (next.focus) next.hiddenFocus = undefined;
+  const adjacent =
+    pos.focus &&
+    next.focus &&
+    (!next.year || index.works.get(pos.focus)!.date.slice(0, 4) <= next.year) &&
+    index.neighbors.get(next.focus)?.has(pos.focus);
+  pos = { ...next, from: adjacent ? pos.focus : undefined };
+  history.pushState(
+    { back: pos.back, resume: pos.resume, from: pos.from, filters: directory.filters() },
+    '',
+    publicPath(pos),
+  );
+  render(center);
+  const narrow = smallScreen.matches;
+  if (narrow && pos.focus && (pos.view !== 'map' || center)) {
+    element('read-title').focus({ preventScroll: true });
+    element('reader').scrollIntoView({ block: 'nearest' });
+  } else if (!narrow && window.scrollY > workspace.offsetTop + 50) {
+    workspace.scrollIntoView({ block: 'start' });
+  }
+}
+async function enterSandbox(empty = false) {
+  if (editing) return;
+  // The public graph must not remain interactive while the private index opens.
+  network.stop();
+  await sandbox.init();
+  if (editing) return;
+  remember();
+  editing = true;
+  history.replaceState({ ...history.state, gardenOpen: true }, '');
+  chrome();
+  network.stop();
+  status('');
+  sandbox.open(empty);
+}
+function restore(preserveSandbox = false) {
+  if (!index) return;
+  const found = locate(index, new URLSearchParams(location.search));
+  pos = found.position;
+  const saved = history.state;
+  if (
+    saved?.back &&
+    index.works.has(saved.back.focus) &&
+    index.trails.some((t) => t.slug === saved.back.trail)
+  )
+    pos.back = saved.back;
+  if (
+    saved?.resume &&
+    pos.view === 'trail' &&
+    (!saved.resume.focus || index.works.has(saved.resume.focus))
+  )
+    pos.resume = saved.resume;
+  if (saved?.hiddenFocus && pos.year && index.works.has(saved.hiddenFocus))
+    pos.hiddenFocus = saved.hiddenFocus;
+  if (saved?.filters) directory.restore(saved.filters);
+  if (
+    pos.focus &&
+    saved?.from &&
+    (!pos.year || (index.works.get(saved.from)?.date.slice(0, 4) || '9999') <= pos.year) &&
+    index.neighbors.get(pos.focus)?.has(saved.from)
+  )
+    pos.from = saved.from;
+  if (preserveSandbox) return;
+  status(found.message || '');
+  render();
+  if (saved) {
+    element('catalog-list').scrollTop = saved.scroll || 0;
+    const trigger = saved.workId
+      ? [...workspace.querySelectorAll<HTMLElement>('[data-id]')].find(
+          (el) => el.dataset.id === saved.workId && el.getClientRects().length,
+        )
+      : saved.focusId && document.getElementById(saved.focusId);
+    if (trigger) trigger.focus({ preventScroll: true });
+    if (typeof saved.y === 'number') window.scrollTo(0, saved.y);
+  }
+}
+button('btn-mode-sandbox').onclick = () => enterSandbox();
+button('collect-work').onclick = async () => {
+  const id = pos.focus;
+  if (!id || editing) return;
+  await enterSandbox(true);
+  sandbox.collect(id);
+  element('annotation').focus();
+};
+button('empty-sandbox').onclick = () => {
+  if (!editing) return enterSandbox();
+  editing = false;
+  network.stop();
+  show('workspace', false);
+  show('modes', false);
+  show('fallback', true);
+  label('empty-sandbox', '返回我的沙盒');
+};
+button('btn-trail').onclick = () => {
+  if (!index) return;
+  if (editing && pos.view === 'trail') {
+    restore();
+    return;
+  }
+  const t = index.trails[0];
+  go(lastTrail || trailPosition(t));
+};
+button('resume-period').onclick = () => {
+  if (pos.resume) go(pos.resume);
+};
+button('btn-mode-view').onclick = () => {
+  if (pos.resume?.view === 'map') {
+    go(pos.resume);
+    return;
+  }
+  if (editing && pos.view === 'map') {
+    editing = false;
+    render(false);
+    return;
+  }
+  go(
+    {
+      view: 'map',
+      focus: pos.focus,
+      back: pos.view === 'trail' ? { trail: pos.trail!, focus: pos.focus! } : pos.back,
+    },
+    false,
+  );
+};
+function browseAll() {
+  if (pos.resume?.view === 'catalog') {
+    go(pos.resume);
+    return;
+  }
+  if (editing && pos.view === 'catalog') {
+    restore();
+    return;
+  }
+  go({ view: 'catalog', focus: pos.focus });
+  directory.clear();
+  directory.highlight(pos.focus);
+  remember();
+}
+button('btn-catalog').onclick = browseAll;
+window.addEventListener('popstate', () => {
+  for (const d of document.querySelectorAll('dialog[open]')) (d as HTMLDialogElement).close();
+  restore();
+});
+window.addEventListener('keydown', (e) => {
+  if (
+    document.querySelector('dialog[open]') ||
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLTextAreaElement ||
+    e.target instanceof HTMLSelectElement
+  )
+    return;
+  if (e.key === '/' && !editing && index) {
+    e.preventDefault();
+    button('open-search').click();
+  }
+  if (e.key !== 'Escape') return;
+  const layout = element<HTMLDetailsElement>('physics-panel');
+  if (layout.open) {
+    layout.open = false;
+    layout.querySelector('summary')?.focus();
+    return;
+  }
+  if (!editing && pos.focus && !element('read-more').hidden) {
+    button('more').click();
+    button('more').focus();
+    return;
+  }
+  if (editing) sandbox.select();
+  else if (pos.view !== 'trail' && pos.focus) go({ ...pos, focus: undefined }, false);
+});
+function receiveDraft() {
+  if (!initialDraft) return;
+  draftDialog(initialDraft, 'sandbox', async (body) => {
+    await enterSandbox(true);
+    return sandbox.add(body);
   });
-svg.call(zoom);
+  initialDraft = null;
+}
+function attach(data: GardenIndex) {
+  index = data;
 
-window.addEventListener('resize', () => {
-  if (simulation) {
-    simulation.force('center', forceCenter(window.innerWidth / 2, window.innerHeight / 2));
-    simulation.alpha(0.3).restart();
+  period = setupPeriod(
+    data,
+    (year, id) => {
+      const focus = id || pos.focus || pos.hiddenFocus;
+      const hidden = !!(focus && year && data.works.get(focus)!.date.slice(0, 4) > year);
+      pos = {
+        view: pos.view,
+        year,
+        focus: hidden ? undefined : focus,
+        hiddenFocus: hidden ? focus : undefined,
+        back: pos.back,
+      };
+      status('');
+      history.replaceState(null, '', publicPath(pos));
+      render();
+      remember();
+    },
+    (a, b) => reader.pair(a, b),
+  );
+
+  reader = setupReader(data, () => pos, go);
+  drawWalk = setupWalk(data, go);
+  directory = setupDirectory(
+    data,
+    (id) => go({ ...pos, focus: id || undefined }),
+    (id) => go(follow(data, pos, id)),
+    browseAll,
+    (hideSelection) => {
+      if (hideSelection) {
+        pos = { view: 'catalog', year: pos.year };
+        history.replaceState(null, '', publicPath(pos));
+        render();
+      }
+      remember();
+    },
+  );
+  if (editing) {
+    restore(true);
+    chrome();
+    sandbox.open();
+  } else restore();
+}
+async function load() {
+  button('retry').disabled = true;
+  try {
+    const response = await fetch('/graph-data.json', { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error('图谱加载失败');
+    const garden = parsePublicGarden(await response.json());
+    show('error', false);
+    attach(garden);
+  } catch (error) {
+    console.error('图谱加载失败', error);
+    show('error', true);
+    show('fallback', !editing);
+  } finally {
+    button('retry').disabled = false;
+  }
+}
+button('retry').onclick = load;
+if (history.state?.gardenOpen && !initialDraft) {
+  void sandbox.init().then(() => {
+    if (sandbox.saved()) return enterSandbox();
+  });
+}
+receiveDraft();
+void load();
+window.addEventListener('pagehide', (e) => {
+  if (!e.persisted) {
+    network.destroy();
+    unsubscribe();
   }
 });
-
-function resetLinkEndpoints() {
-  linkSourceNode = null;
-  linkTargetNode = null;
-  resetLinkEndpointLabels();
-}
-
-function clearSelection() {
-  selectedNode = null;
-  selectedLink = null;
-  nodeGroup.selectAll<SVGGElement, GraphNode>('.node').classed('active-selected', false);
-  linkGroup.selectAll<SVGLineElement, GraphLink>('line').classed('active-selected-link', false);
-  hideDetailCard();
-  announceToScreenReader('已取消选择');
-}
-
-function selectNode(d: GraphNode) {
-  selectedNode = d;
-  selectedLink = null;
-  nodeGroup
-    .selectAll<SVGGElement, GraphNode>('.node')
-    .classed('active-selected', (n) => n.id === d.id);
-  linkGroup.selectAll<SVGLineElement, GraphLink>('line').classed('active-selected-link', false);
-  renderSelectedNodeCard(d, currentMode);
-  announceToScreenReader(`已选中：${d.title}，${typeLabels[d.group] || '想法'}`);
-}
-
-function selectLink(l: GraphLink) {
-  selectedLink = l;
-  selectedNode = null;
-  nodeGroup.selectAll<SVGGElement, GraphNode>('.node').classed('active-selected', false);
-
-  const sId = linkEndpointId(l.source);
-  const tId = linkEndpointId(l.target);
-  linkGroup.selectAll<SVGLineElement, GraphLink>('line').classed('active-selected-link', (d) => {
-    return linkEndpointId(d.source) === sId && linkEndpointId(d.target) === tId;
-  });
-
-  const { sTitle, tTitle } = renderSelectedLinkCard(l);
-  announceToScreenReader(`已选中连线：${sTitle} 到 ${tTitle}`);
-}
-
-function focusOnNode(d: GraphNode) {
-  const scale = 1.3;
-  const x = width / 2 - (d.x ?? 0) * scale;
-  const y = height / 2 - (d.y ?? 0) * scale;
-  svg.transition().duration(750).call(zoom.transform, zoomIdentity.translate(x, y).scale(scale));
-  selectNode(d);
-}
-
-function handleMouseOver(event: MouseEvent, d: GraphNode) {
-  const searchInput = document.getElementById('graph-search') as HTMLInputElement | null;
-  if (currentMode !== 'view' && !searchInput?.value) return;
-
-  const adjacentNodeIds = new Set<string>([d.id]);
-  linkGroup.selectAll<SVGLineElement, GraphLink>('line').classed('highlighted', (l) => {
-    const sId = linkEndpointId(l.source);
-    const tId = linkEndpointId(l.target);
-    if (sId === d.id || tId === d.id) {
-      adjacentNodeIds.add(sId);
-      adjacentNodeIds.add(tId);
-      return true;
-    }
-    return false;
-  });
-
-  nodeGroup
-    .selectAll<SVGGElement, GraphNode>('.node')
-    .classed('dimmed', (n) => !adjacentNodeIds.has(n.id));
-  const parent = (event.currentTarget as Element | null)?.parentElement;
-  if (parent) select(parent).classed('active', true);
-
-  if (selectedNode === null && selectedLink === null) {
-    renderHoverNodeCard(d);
-  }
-}
-
-function handleMouseOut(event: MouseEvent) {
-  const searchInput = document.getElementById('graph-search') as HTMLInputElement | null;
-  if (currentMode !== 'view' && !searchInput?.value) return;
-
-  linkGroup.selectAll<SVGLineElement, GraphLink>('line').classed('highlighted', false);
-  nodeGroup.selectAll<SVGGElement, GraphNode>('.node').classed('dimmed', false);
-  const parent = (event.currentTarget as Element | null)?.parentElement;
-  if (parent) select(parent).classed('active', false);
-
-  if (selectedNode === null && selectedLink === null) {
-    hideDetailCard();
-  }
-}
-
-function dragstarted(event: D3DragEvent<SVGGElement, GraphNode, GraphNode>, d: GraphNode) {
-  if (!event.active) simulation?.alphaTarget(0.3).restart();
-  d.fx = d.x;
-  d.fy = d.y;
-}
-
-function dragged(event: D3DragEvent<SVGGElement, GraphNode, GraphNode>, d: GraphNode) {
-  d.fx = event.x;
-  d.fy = event.y;
-}
-
-function dragended(event: D3DragEvent<SVGGElement, GraphNode, GraphNode>, d: GraphNode) {
-  if (!event.active) simulation?.alphaTarget(0);
-  d.fx = null;
-  d.fy = null;
-}
-
-function updateGraph() {
-  if (
-    (linkSourceNode && !nodes.includes(linkSourceNode)) ||
-    (linkTargetNode && !nodes.includes(linkTargetNode))
-  ) {
-    resetLinkEndpoints();
-  }
-
-  const linkSel = linkGroup
-    .selectAll<SVGLineElement, GraphLink>('line')
-    .data(links, (d) => `${linkEndpointId(d.source)}-${linkEndpointId(d.target)}`);
-  linkSel.exit().remove();
-
-  const linkEnter = linkSel
-    .enter()
-    .append('line')
-    .attr('class', 'link')
-    .attr('role', 'presentation')
-    .on('click', (event: MouseEvent, d: GraphLink) => {
-      if (currentMode === 'sandbox') {
-        event.stopPropagation();
-        selectLink(d);
-      }
-    });
-  const link = linkEnter.merge(linkSel);
-
-  const nodeSel = nodeGroup.selectAll<SVGGElement, GraphNode>('.node').data(nodes, (d) => d.id);
-  nodeSel.exit().remove();
-
-  const nodeEnter = nodeSel
-    .enter()
-    .append('g')
-    .attr('class', 'node')
-    .call(
-      d3Drag<SVGGElement, GraphNode>()
-        .on('start', dragstarted)
-        .on('drag', dragged)
-        .on('end', dragended),
-    );
-
-  nodeEnter
-    .append('circle')
-    .attr('r', (d) => getNodeRadius(d.group))
-    .attr('fill', (d) => getNodeColor(d.group))
-    .attr('role', 'button')
-    .attr('tabindex', 0)
-    .attr('aria-label', (d) => `${d.title} (${typeLabels[d.group] || '想法'})`)
-    .on('mouseover', handleMouseOver)
-    .on('mouseout', handleMouseOut)
-    .on('click', (event: MouseEvent, d: GraphNode) => {
-      event.stopPropagation();
-      selectNode(d);
-    })
-    .on('dblclick', (_event: MouseEvent, d: GraphNode) => {
-      if (d.url) window.open(resolveSubdomain(d.url), '_blank');
-    });
-
-  nodeEnter
-    .append('text')
-    .attr('dx', (d) => getNodeRadius(d.group) + 6)
-    .attr('dy', 4)
-    .text((d) => d.title);
-
-  const node = nodeEnter.merge(nodeSel);
-  // select propagates the new parent datum to reused children after a keyed import.
-  node
-    .select<SVGCircleElement>('circle')
-    .attr('r', (d) => getNodeRadius(d.group))
-    .attr('fill', (d) => getNodeColor(d.group))
-    .attr('aria-label', (d) => `${d.title} (${typeLabels[d.group] || '想法'})`);
-  node
-    .select<SVGTextElement>('text')
-    .attr('dx', (d) => getNodeRadius(d.group) + 6)
-    .text((d) => d.title);
-
-  svg.on('click', () => clearSelection());
-
-  if (simulation) {
-    simulation.nodes(nodes);
-    simulation.force<ForceLink<GraphNode, GraphLink>>('link')?.links(links);
-    simulation.on('tick', () => {
-      link
-        .attr('x1', (d) => linkEndpointCoord(d.source, 'x'))
-        .attr('y1', (d) => linkEndpointCoord(d.source, 'y'))
-        .attr('x2', (d) => linkEndpointCoord(d.target, 'x'))
-        .attr('y2', (d) => linkEndpointCoord(d.target, 'y'));
-      node.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`);
-    });
-    simulation.alpha(0.3).restart();
-  }
-
-  populateNodeList(nodes, focusOnNode);
-}
-
-setupGraphKeyboard(svg, () => ({
-  selectedNode,
-  selectedLink,
-  getVisibleNodes: () =>
-    nodeGroup
-      .selectAll<SVGGElement, GraphNode>('.node')
-      .filter(function () {
-        return !this.classList.contains('dimmed');
-      })
-      .data(),
-  clearSelection,
-  focusOnNode,
-}));
-
-function switchToSandbox() {
-  if (currentMode === 'sandbox') return;
-  const next = sandboxData ? sandboxData : cloneGardenData(originalGardenData);
-  nodes = next.nodes;
-  links = next.links;
-  clearSelection();
-  currentMode = 'sandbox';
-  setModeUI('sandbox', Boolean(selectedNode));
-  updateGraph();
-}
-
-function switchToView() {
-  if (currentMode === 'view') return;
-  sandboxData = { nodes, links };
-  currentMode = 'view';
-  setModeUI('view', false);
-  const copy = cloneGardenData(originalGardenData);
-  nodes = copy.nodes;
-  links = copy.links;
-  clearSelection();
-  updateGraph();
-}
-
-const centerPosition = () => ({ x: width / 2, y: height / 2, vx: 0, vy: 0 });
-function checkUrlParams() {
-  const params = new URLSearchParams(window.location.search);
-  const focus = nodes.find((node) => node.id === params.get('focus'));
-  if (focus) return setTimeout(() => focusOnNode(focus), 150);
-  const addNodeParam =
-    new URLSearchParams(location.hash.slice(1)).get('draft') || params.get('add_node');
-  if (!addNodeParam) return;
-
-  currentMode = 'sandbox';
-  setModeUI('sandbox', Boolean(selectedNode));
-  const id = `sandbox-notes-${Date.now()}`;
-  const created: GraphNode = {
-    id,
-    title: addNodeParam,
-    group: 'notes',
-    ...centerPosition(),
-  };
-  nodes.push(created);
-  window.history.replaceState({}, document.title, window.location.pathname);
-  setTimeout(() => focusOnNode(created), 150);
-}
-
-fetch('/graph-data.json')
-  .then((res) => {
-    if (!res.ok) throw new Error(`Failed to fetch graph data (${res.status})`);
-    return res.json() as Promise<unknown>;
-  })
-  .then((raw: unknown) => {
-    const data = parseGardenData(raw);
-    originalGardenData = cloneGardenData(data);
-    const initial = cloneGardenData(data);
-    nodes = initial.nodes;
-    links = initial.links;
-
-    simulation = forceSimulation<GraphNode, GraphLink>(nodes)
-      .force(
-        'link',
-        forceLink<GraphNode, GraphLink>(links)
-          .id((d) => d.id)
-          .distance(120),
-      )
-      .force('charge', forceManyBody<GraphNode>().strength(-240))
-      .force('center', forceCenter(width / 2, height / 2))
-      .force(
-        'collision',
-        forceCollide<GraphNode>().radius((d) => getNodeRadius(d.group) + 25),
-      );
-
-    populateNodeList(nodes, focusOnNode);
-    checkUrlParams();
-    updateGraph();
-    setupGraphControls({
-      getNodes: () => nodes,
-      getLinks: () => links,
-      getSelectedNode: () => selectedNode,
-      getSelectedLink: () => selectedLink,
-      resolveSubdomain,
-      switchToView,
-      switchToSandbox,
-      addSandboxNode: (title, group) => {
-        const created: GraphNode = {
-          id: `sandbox-${group}-${Date.now()}`,
-          title,
-          group,
-          x: width / 2 + (Math.random() - 0.5) * 50,
-          y: height / 2 + (Math.random() - 0.5) * 50,
-          vx: 0,
-          vy: 0,
-        };
-        nodes.push(created);
-        updateGraph();
-        return created;
-      },
-      setLinkSource: () => {
-        if (!selectedNode) return alert('请在图谱中选中一个节点作为连线起点');
-        linkSourceNode = selectedNode;
-        const lbl = document.getElementById('link-source-label');
-        if (lbl) lbl.innerText = `起点: ${selectedNode.title}`;
-      },
-      setLinkTarget: () => {
-        if (!selectedNode) return alert('请在图谱中选中一个节点作为连线终点');
-        linkTargetNode = selectedNode;
-        const lbl = document.getElementById('link-target-label');
-        if (lbl) lbl.innerText = `终点: ${selectedNode.title}`;
-      },
-      createLink: () => {
-        if (
-          (linkSourceNode && !nodes.includes(linkSourceNode)) ||
-          (linkTargetNode && !nodes.includes(linkTargetNode))
-        ) {
-          resetLinkEndpoints();
-        }
-        if (!linkSourceNode || !linkTargetNode) return alert('需要同时设置连线的起点和终点端点');
-        if (linkSourceNode.id === linkTargetNode.id) return alert('同一个节点不能自我循环连接');
-        const sId = linkSourceNode.id;
-        const tId = linkTargetNode.id;
-        if (hasLinkBetween(links, sId, tId)) return alert('这两个想法之间已存在连线');
-        links.push({ source: sId, target: tId });
-        resetLinkEndpoints();
-        updateGraph();
-      },
-      deleteSelectedNode: () => {
-        if (!selectedNode) return;
-        if (!confirm(`确定要在思维沙盒中删除节点「${selectedNode.title}」及其关联的全部线段吗？`)) {
-          return;
-        }
-        const next = removeNodeAndLinks(nodes, links, selectedNode.id);
-        nodes = next.nodes;
-        links = next.links;
-        clearSelection();
-        updateGraph();
-      },
-      deleteSelectedLink: () => {
-        if (!selectedLink) return;
-        if (!confirm('确定要断开此关联吗？')) return;
-        links = removeSingleLink(links, selectedLink);
-        clearSelection();
-        updateGraph();
-      },
-      loadOriginalGarden: () => {
-        if (!confirm('这会清空沙盒当前的修改，并重新导入思维花园的默认模版，是否继续？')) return;
-        const copy = cloneGardenData(originalGardenData);
-        nodes = copy.nodes;
-        links = copy.links;
-        clearSelection();
-        updateGraph();
-      },
-      clearAll: () => {
-        if (!confirm('确定要清除画布上全部的想法和连线，从空白网格开始构建吗？')) return;
-        nodes = [];
-        links = [];
-        clearSelection();
-        updateGraph();
-      },
-      importGarden: (imported) => {
-        nodes = imported.nodes.map((node) => ({
-          ...node,
-          x: width / 2 + (Math.random() - 0.5) * 120,
-          y: height / 2 + (Math.random() - 0.5) * 120,
-        }));
-        links = imported.links;
-        clearSelection();
-        updateGraph();
-      },
-      applySearchFilter: (query) => {
-        if (query) {
-          nodeGroup
-            .selectAll<SVGGElement, GraphNode>('.node')
-            .classed('dimmed', (n) => !n.title.toLowerCase().includes(query));
-          linkGroup.selectAll<SVGLineElement, GraphLink>('line').classed('highlighted', false);
-        } else {
-          nodeGroup.selectAll<SVGGElement, GraphNode>('.node').classed('dimmed', false);
-        }
-      },
-      focusOnNode,
-      setLinkDistance: (val) => {
-        simulation?.force<ForceLink<GraphNode, GraphLink>>('link')?.distance(val);
-        simulation?.alpha(0.1).restart();
-      },
-      setChargeStrength: (val) => {
-        simulation?.force<ForceManyBody<GraphNode>>('charge')?.strength(-val);
-        simulation?.alpha(0.1).restart();
-      },
-      setCollisionPadding: (val) => {
-        simulation?.force(
-          'collision',
-          forceCollide<GraphNode>().radius((d) => getNodeRadius(d.group) + val - 25),
-        );
-        simulation?.alpha(0.1).restart();
-      },
-      refreshThemeColors: () => {
-        nodeGroup
-          .selectAll<SVGCircleElement, GraphNode>('circle')
-          .attr('fill', (d) => getNodeColor(d.group));
-      },
-    });
-  });

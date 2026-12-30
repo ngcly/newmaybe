@@ -1,0 +1,19 @@
+<section id="period" aria-label="按年份回看" hidden>
+  <div class="time-line">
+    <h2>那时的我</h2>
+    <div class="time-picker">
+      <button id="earlier" aria-label="上一记录年">←</button>
+      <select aria-label="截至年份" id="through-year"><option value="">全部年份</option></select>
+      <button id="later" aria-label="下一记录年">→</button>
+    </div>
+    <button id="all-years">全部年份</button>
+    <p id="period-count" aria-live="polite"></p>
+  </div>
+  <p class="meta">按发表或收录日期回看，关联按今日内容整理。<span id="year-gaps"></span></p>
+  <p id="future-work" hidden>
+    <span id="future-caption"></span>
+    <button id="find-future">恢复全时段并阅读 →</button>
+  </p>
+  <div id="held" hidden><span id="held-title"></span><button id="release">取消对读</button></div>
+</section>
+<div id="resume-view" hidden><button id="resume-period"></button></div>

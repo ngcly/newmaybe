@@ -1,8 +1,6 @@
 const getThemeColor = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export function setupGraphExport() {
-  // cloneNode/XMLSerializer 不携带文档样式表：导出前把 .link/.node 关键样式
-  // 按当前主题色注入克隆节点，否则导出图连线全部丢失、文字回退为默认黑色
   function serializeGraphSvg({ withBackground = false } = {}) {
     const graphEl = document.getElementById('graph');
     if (!graphEl) return '';
@@ -12,17 +10,30 @@ export function setupGraphExport() {
     clonedSvg.setAttribute('height', String(height));
     clonedSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
-    const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-    styleEl.textContent = `
-      .link { stroke: ${getThemeColor('--line')}; stroke-opacity: 0.45; stroke-width: 1px; }
-      .link.highlighted, .link.active-selected-link { stroke: ${getThemeColor('--ochre')}; stroke-opacity: 0.9; stroke-width: 2px; }
-      .node circle { stroke: ${getThemeColor('--paper')}; stroke-width: 2px; }
-      .node.active circle, .node.active-selected circle { stroke: ${getThemeColor('--ochre')}; stroke-width: 3px; }
-      .node.dimmed circle, .node.dimmed text { opacity: 0.22; }
-      .node text { font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 11px; fill: ${getThemeColor('--ink-soft')}; opacity: 0.85; }
-      .node.active text, .node.active-selected text { fill: ${getThemeColor('--ink')}; font-size: 13px; font-weight: 500; opacity: 1; }
-    `;
-    clonedSvg.insertBefore(styleEl, clonedSvg.firstChild);
+    // An external SVG has no access to the page stylesheet or its theme variables.
+    const selector = 'g.node, line.link, circle, text';
+    const copies = clonedSvg.querySelectorAll(selector);
+    graphEl.querySelectorAll(selector).forEach((original, i) => {
+      const style = getComputedStyle(original);
+      const copy = copies[i];
+      for (const key of [
+        'opacity',
+        'fill',
+        'stroke',
+        'stroke-width',
+        'stroke-opacity',
+        'vector-effect',
+        'paint-order',
+        'font-family',
+        'font-size',
+        'font-weight',
+      ]) {
+        copy.setAttribute(key, style.getPropertyValue(key));
+      }
+      copy.removeAttribute('tabindex');
+      copy.removeAttribute('role');
+    });
+    clonedSvg.querySelectorAll('.edge-target,.node-target').forEach((el) => el.remove());
 
     if (withBackground) {
       const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');

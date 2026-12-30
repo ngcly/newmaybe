@@ -1,0 +1,128 @@
+.paper-base {
+  position: absolute;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+#ink-field {
+  background: var(--paper-deep);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+#ink-field canvas:focus-visible {
+  outline-offset: -3px;
+}
+#ink-field .hint {
+  color: var(--soot);
+}
+#ink .color-btn i {
+  display: inline-block;
+  vertical-align: middle;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+}
+#ink .rail {
+  gap: 0 1.25rem;
+  padding: 0.35rem 0;
+}
+#ink .rail label {
+  gap: 0.4rem;
+}
+#ink .rail .row {
+  gap: 0.2rem;
+}
+#ink-note:empty {
+  display: none;
+}
+#ink-note:not(:empty) {
+  flex-basis: 100%;
+  text-align: center;
+}
+#ink-actions select {
+  padding: 0.2rem;
+}
+#ink .rain-copy {
+  text-wrap: balance;
+  text-align: center;
+  padding: 0.9rem 0;
+  line-height: 1.9;
+}
+.rain-copy a {
+  font-size: var(--fs-xs);
+}
+#ink:has(.rain-copy:not([hidden])) .field {
+  min-height: 13rem;
+}
+.proof {
+  height: clamp(8rem, 35dvh, 24rem);
+  display: grid;
+  place-items: center;
+  background: var(--paper-deep);
+  overflow: hidden;
+}
+.proof img {
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  max-width: 100%;
+  grid-area: 1/1;
+  background: repeating-conic-gradient(var(--paper) 0 25%, var(--line) 0 50%) 0 /16px 16px;
+}
+#crop-label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: var(--fs-sm);
+}
+#print-ink label {
+  font-size: var(--fs-sm);
+}
+@media (max-height: 480px) {
+  #ink .rain-copy {
+    padding: 0.25rem 0;
+    line-height: 1.55;
+    font-size: var(--fs-xs);
+  }
+  #ink:has(.rain-copy:not([hidden])) .field {
+    min-height: 8rem;
+  }
+}
+@media (max-width: 720px), (max-height: 480px) {
+  #ink .rail {
+    gap: 0 0.55rem;
+    padding: 0.1rem 0;
+  }
+  #ink .rail button {
+    padding: 0 0.3rem;
+  }
+  #ink .rail .primary {
+    padding: 0 0.6rem;
+  }
+  #ink .rail input {
+    width: min(6.6rem, 26vw);
+  }
+  #ink .rail .row {
+    gap: 0.15rem;
+  }
+  .rain-copy {
+    font-size: var(--fs-sm);
+  }
+}
+@media (max-width: 376px) {
+  #ink .rail button:not(.primary),
+  #ink .rail select {
+    font-size: var(--fs-xs);
+    padding-inline: 0.15rem;
+  }
+  #ink .rail input {
+    width: 23vw;
+  }
+  #ink .color-btn i {
+    margin-right: 0.15rem;
+  }
+  #ink .rail {
+    gap: 0 0.28rem;
+  }
+}

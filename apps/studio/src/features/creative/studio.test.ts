@@ -1,11 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { convertToNotionJSON, formatCjkText, formatForExport } from './text-formatter';
 import { fitHeading } from './canvas-text';
-import { loadDraft, saveDraft } from '../../lib/draft-storage';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe('formatCjkText', () => {
   it('returns empty output and null stats for whitespace-only text', () => {
@@ -80,31 +75,5 @@ describe('fitHeading', () => {
     expect(res.truncated).toBe(true);
     expect(res.text.endsWith('…')).toBe(true);
     expect(Array.from(res.text).length).toBeLessThanOrEqual(10);
-  });
-});
-
-describe('draft-storage', () => {
-  it('saves and loads drafts and reports graceful error on QuotaExceededError', () => {
-    const store = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, val: string) => store.set(key, val),
-    });
-
-    expect(loadDraft('missing', { a: 1 })).toEqual({ a: 1 });
-    const ok = saveDraft('k', { a: 2 });
-    expect(ok.saved).toBe(true);
-    expect(loadDraft('k', { a: 1 })).toEqual({ a: 2 });
-
-    vi.stubGlobal('localStorage', {
-      getItem: () => '{bad json',
-      setItem: () => {
-        throw new Error('QuotaExceededError');
-      },
-    });
-    expect(loadDraft('k', { a: 1 })).toEqual({ a: 1 });
-    const fail = saveDraft('k', { a: 3 });
-    expect(fail.saved).toBe(false);
-    expect(fail.message).toContain('暂存失败');
   });
 });

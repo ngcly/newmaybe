@@ -7,6 +7,9 @@ export interface GraphNode extends SimulationNodeDatum {
   title: string;
   group: GraphGroup;
   url?: string;
+  day?: string;
+  sourceId?: string;
+  annotation?: string;
 }
 
 export interface GraphLink extends SimulationLinkDatum<GraphNode> {
@@ -19,14 +22,8 @@ export interface GardenData {
   links: GraphLink[];
 }
 
-export type GraphMode = 'view' | 'sandbox';
-
 export function linkEndpointId(endpoint: string | GraphNode): string {
   return typeof endpoint === 'string' ? endpoint : endpoint.id;
-}
-
-export function linkEndpointTitle(endpoint: string | GraphNode): string {
-  return typeof endpoint === 'string' ? endpoint : endpoint.title || endpoint.id;
 }
 
 export function linkEndpointCoord(endpoint: string | GraphNode, axis: 'x' | 'y'): number {
@@ -48,25 +45,23 @@ export function findNearestNodeInDirection(
   visibleNodes: GraphNode[],
   key: string,
 ): GraphNode | null {
-  const others = visibleNodes.filter((n) => n.id !== current.id);
-  if (others.length === 0) return null;
-
-  const angleMap: Record<string, number> = {
-    ArrowUp: -Math.PI / 2,
-    ArrowDown: Math.PI / 2,
-    ArrowLeft: Math.PI,
-    ArrowRight: 0,
+  const axes: Record<string, [number, number]> = {
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
   };
-  const angle = angleMap[key];
-  const targetX = (current.x ?? 0) + Math.cos(angle) * 200;
-  const targetY = (current.y ?? 0) + Math.sin(angle) * 200;
-
-  let nearest = others[0];
+  if (!axes[key]) return null;
+  const [x, y] = axes[key];
+  let nearest: GraphNode | null = null;
   let minDist = Infinity;
-  for (const n of others) {
-    const dx = (n.x ?? 0) - targetX;
-    const dy = (n.y ?? 0) - targetY;
-    const dist = dx * dx + dy * dy;
+  for (const n of visibleNodes) {
+    const dx = (n.x ?? 0) - (current.x ?? 0);
+    const dy = (n.y ?? 0) - (current.y ?? 0);
+    const forward = dx * x + dy * y;
+    if (forward <= 0) continue;
+    const sideways = dx * y - dy * x;
+    const dist = forward * forward + 3 * sideways * sideways;
     if (dist < minDist) {
       minDist = dist;
       nearest = n;

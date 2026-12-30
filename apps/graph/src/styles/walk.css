@@ -1,0 +1,242 @@
+#trails,
+#steps,
+.walk-foot,
+.walk-foot span {
+  display: flex;
+  align-items: center;
+}
+#trails {
+  gap: clamp(1.5rem, 3.5vw, 3.3rem);
+}
+#trails button {
+  position: relative;
+  letter-spacing: 0.04em;
+}
+#trails [aria-pressed='true'] {
+  color: var(--ochre-deep);
+  font-weight: 600;
+}
+#trails [aria-pressed='true']:before {
+  content: '卷';
+  display: inline-grid;
+  place-items: center;
+  margin-right: 0.75rem;
+  width: 1.6em;
+  height: 1.75em;
+  border: 1px solid currentColor;
+  border-radius: var(--corner-sm);
+  font: var(--fs-xs) var(--serif-kai);
+}
+#walk {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  min-height: clamp(39rem, 71vh, 44rem);
+  min-width: 0;
+}
+.prologue {
+  padding: clamp(1.8rem, 3.2vw, 3.4rem) 7% 0;
+}
+.prologue h2 {
+  margin-top: 0.85rem;
+  font-size: clamp(var(--fs-md), 2.1vw, var(--fs-xl));
+  line-height: 1.7;
+  max-width: 24em;
+  text-wrap: balance;
+}
+#walk-map {
+  position: relative;
+  flex: 1;
+  min-height: 340px;
+  overflow: hidden;
+  container-type: inline-size;
+}
+#walk-map svg,
+#stations {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#walk-map path {
+  stroke: var(--line-strong);
+  stroke-width: 1.15;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+#walk-map path.hot {
+  stroke: var(--ochre);
+  stroke-width: 1.8;
+}
+#walk-map .ripples {
+  opacity: 0.22;
+}
+#walk-map .ripples path {
+  stroke-width: 0.65;
+}
+#stations button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+}
+#stations .number {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  font: 500 var(--fs-sm)/1 var(--serif-cn);
+}
+#stations [aria-current='step'] .number {
+  background: var(--ochre-deep);
+  color: var(--paper);
+  width: 32px;
+  height: 32px;
+  outline: 1px solid var(--ochre);
+  outline-offset: 4px;
+  border-color: transparent;
+}
+#stations [aria-current='step'] .caption {
+  color: var(--ochre-deep);
+  font-weight: 600;
+}
+#stations button:hover .number {
+  border-color: var(--ochre);
+}
+#stations .caption {
+  position: absolute;
+  white-space: nowrap;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(var(--fs-xs), 3.35cqw, var(--fs-base));
+  letter-spacing: 0.025em;
+  background: var(--paper);
+  padding: 0 0.1rem;
+}
+#stations .above {
+  bottom: calc(50% + 24px);
+}
+#stations .below {
+  top: calc(50% + 24px);
+}
+#stations .right {
+  top: 50%;
+  left: calc(50% + 24px);
+  transform: translateY(-50%);
+}
+.walk-foot {
+  padding: 0 7% 0.8rem;
+  gap: 1.2rem;
+  color: var(--ink-faint);
+  font-size: var(--fs-xs);
+}
+.walk-foot span {
+  gap: 0.5rem;
+}
+.walk-foot span:before {
+  content: '';
+  width: 22px;
+  border-top: 1px solid var(--line-strong);
+}
+.walk-foot span:nth-child(2):before {
+  border-top-style: dashed;
+}
+.walk-foot button {
+  color: var(--ochre-deep);
+  font-size: var(--fs-sm);
+}
+#walk-list {
+  margin-left: auto;
+}
+#walk-map.as-list {
+  min-height: 0;
+  padding: 1.25rem 7%;
+}
+#walk-map.as-list svg {
+  display: none;
+}
+.as-list #stations {
+  position: static;
+}
+.as-list #stations button {
+  width: 100%;
+  height: auto;
+  position: static;
+  transform: none;
+  gap: 1rem;
+  justify-content: flex-start;
+  padding: 0.4rem 0 0.4rem 0.5rem;
+}
+.as-list #stations .caption {
+  transform: none;
+  position: static;
+  white-space: normal;
+}
+#steps {
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 2%;
+  border-bottom: 1px solid var(--line);
+  color: var(--ochre-deep);
+}
+#steps #prev {
+  text-align: left;
+}
+#steps #next {
+  margin-left: auto;
+  text-align: right;
+}
+@media (max-width: 800px) {
+  #trails {
+    width: 100%;
+    gap: 0.35rem;
+    justify-content: space-between;
+    padding: 0.4rem 0;
+    font-size: var(--fs-sm);
+  }
+  #trails [aria-pressed='true']:before {
+    display: none;
+  }
+  #walk {
+    min-height: 0;
+  }
+  #walk-map {
+    min-height: clamp(268px, 51vw, 330px);
+  }
+  .prologue {
+    padding: 1.2rem 4% 0;
+  }
+  .prologue h2 {
+    font-size: var(--fs-base);
+    margin-top: 0.4rem;
+    max-width: none;
+  }
+  .walk-foot {
+    padding: 0 3% 0.2rem;
+    gap: 0.8rem;
+  }
+  #steps {
+    font-size: var(--fs-sm);
+  }
+}
+@media (max-width: 380px) {
+  #trails {
+    font-size: var(--fs-xs);
+  }
+  #stations .caption {
+    letter-spacing: 0;
+  }
+  .walk-foot span {
+    gap: 0.28rem;
+  }
+  .walk-foot {
+    gap: 0.65rem;
+  }
+}

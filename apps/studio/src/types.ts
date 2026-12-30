@@ -1,5 +1,3 @@
-export type Tab = 'poster' | 'card' | 'formatter' | 'inspiration' | 'assets';
-
 export type ThemeType = 'paper' | 'dark' | 'ochre' | 'bamboo' | 'sunset' | 'cinnabar' | 'withered';
 export type RatioType = '9:16' | '4:3' | '1:1' | '1.91:1';
 export type AlignType = 'left' | 'center';

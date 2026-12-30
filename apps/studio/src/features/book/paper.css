@@ -1,0 +1,349 @@
+.sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: 559px;
+  height: 793px;
+  flex: none;
+  padding: 56px 68px;
+  background: var(--leaf);
+  color: var(--type);
+  --leaf: var(--sheet);
+  font-family: var(--serif-cn);
+  font-size: var(--fs-base);
+  letter-spacing: normal;
+  line-height: 1.6;
+  text-align: left;
+  overflow: hidden;
+  isolation: isolate;
+  color-scheme: light;
+}
+.sheet[data-paper='杏笺'] {
+  --leaf: color-mix(in srgb, var(--sheet), var(--warm) 9%);
+}
+.sheet[data-paper='竹纸'],
+.sheet.brief {
+  --leaf: color-mix(in srgb, var(--sheet), var(--tint) 10%);
+}
+.sheet[data-paper='松烟'] {
+  --leaf: color-mix(in srgb, var(--sheet), var(--type) 11%);
+}
+.sheet.plate {
+  background: linear-gradient(
+    157deg,
+    color-mix(in srgb, var(--leaf), var(--tint) 32%),
+    var(--leaf) 80%
+  );
+}
+.sheet .rain-print,
+.cover-photo,
+.sheet .veil {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -1;
+  object-fit: cover;
+  color: color-mix(in srgb, var(--tint), var(--type) 43%);
+}
+.sheet .veil {
+  background: linear-gradient(
+    195deg,
+    color-mix(in srgb, var(--leaf) 88%, transparent),
+    color-mix(in srgb, var(--leaf) 45%, transparent) 58%,
+    transparent 80%,
+    color-mix(in srgb, var(--leaf) 70%, transparent)
+  );
+}
+.sheet .series,
+.sheet .running,
+.sheet .continued,
+.binding-foot,
+.sheet .year {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.15em;
+  color: var(--warm);
+  white-space: pre;
+  overflow: hidden;
+}
+.sheet .series {
+  position: absolute;
+  left: 48px;
+  top: 50px;
+  width: 450px;
+}
+.sheet .upright {
+  position: absolute;
+  right: 85px;
+  top: 104px;
+  writing-mode: vertical-rl;
+  height: 442px;
+}
+.upright strong,
+.across strong {
+  display: block;
+  font-size: calc(var(--fs-2xl) * 1.22);
+  letter-spacing: 0.12em;
+  white-space: pre;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.upright strong {
+  height: 392px;
+  max-width: 75px;
+}
+.sheet .upright div,
+.sheet .across div {
+  margin: 12px;
+  font-size: var(--fs-md);
+  letter-spacing: 0.08em;
+  white-space: pre;
+}
+.sheet .upright div {
+  height: 380px;
+}
+.sheet .across {
+  margin-top: 118px;
+  text-align: center;
+}
+.sheet .across strong {
+  white-space: pre-wrap;
+  max-height: 245px;
+  overflow-wrap: anywhere;
+}
+.sheet .across div {
+  max-height: 64px;
+}
+.sheet .upright i,
+.sheet .across i {
+  display: block;
+  background: var(--verm);
+  color: var(--sheet);
+  padding: 6px;
+  line-height: 1.2;
+  text-align: center;
+  transform: rotate(2deg);
+  font-style: normal;
+  letter-spacing: 0.1em;
+  white-space: pre;
+}
+.sheet .upright i {
+  position: absolute;
+  top: 406px;
+  right: 10px;
+  max-height: 120px;
+}
+.sheet .across i {
+  margin: 24px auto;
+  width: fit-content;
+  max-width: 180px;
+}
+.sheet .year {
+  position: absolute;
+  bottom: 44px;
+  left: 48px;
+}
+.book-end {
+  text-align: center;
+  margin-top: 244px;
+}
+.book-end span {
+  display: block;
+  transform: rotate(-3deg);
+  font-size: var(--fs-lg);
+  border: 1px solid;
+  width: 44px;
+  line-height: 48px;
+  color: var(--warm);
+  margin: 0 auto 19px;
+}
+.book-end div {
+  max-height: 128px;
+  letter-spacing: 0.16em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sheet [data-fit] {
+  overflow: hidden;
+}
+.sheet-title {
+  margin-top: 10px;
+  font-size: var(--fs-xl);
+  letter-spacing: 0.09em;
+  white-space: pre;
+  font-weight: 500;
+}
+.continued {
+  margin-top: 4px;
+}
+.sheet .book-text {
+  position: absolute;
+  left: 68px;
+  top: 151px;
+  width: 423px;
+}
+.sheet .book-text.more {
+  top: 112px;
+}
+.sheet .print-line {
+  white-space: pre;
+  letter-spacing: normal;
+}
+.sheet .columns {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+.columns .print-line {
+  writing-mode: vertical-rl;
+  height: 539px;
+  text-orientation: mixed;
+}
+.columns span {
+  text-combine-upright: all;
+}
+.sheet.brief .book-text {
+  top: 232px;
+}
+.ripple {
+  position: absolute;
+  bottom: 125px;
+  left: 72px;
+  display: grid;
+  place-items: center;
+  width: 226px;
+}
+.ripple i {
+  grid-area: 1/1;
+  border: 1px solid var(--tint);
+  width: 100%;
+  height: 32px;
+  border-radius: 50%;
+}
+.ripple i:nth-child(2) {
+  width: 66%;
+  height: 21px;
+}
+.ripple i:last-child {
+  width: 32%;
+  height: 11px;
+}
+.binding-foot {
+  position: absolute;
+  bottom: 42px;
+  left: 68px;
+  right: 68px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 18px;
+}
+.sheet.recto .binding-foot {
+  flex-direction: row-reverse;
+}
+.binding-foot i {
+  font-family: var(--serif-en);
+  font-size: var(--fs-md);
+}
+.sheet .sheet-toc,
+.sheet .source-list {
+  margin-top: 36px;
+}
+.sheet .sheet-index {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  height: 44px;
+  font-size: var(--fs-base);
+  letter-spacing: 0.04em;
+  white-space: pre;
+  color: var(--warm);
+}
+.sheet-index span {
+  max-width: 350px;
+  color: var(--type);
+}
+.sheet-index i {
+  height: 1px;
+  background: var(--hair);
+  flex: 1;
+}
+.sheet .editor-note {
+  position: absolute;
+  left: 68px;
+  top: 526px;
+  width: 395px;
+  height: 176px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+.sheet .editor-note b {
+  display: block;
+  font-size: var(--fs-sm);
+  margin-bottom: 9px;
+  color: var(--warm);
+}
+.sheet .source-list section {
+  height: 106px;
+  padding-top: 15px;
+  border-top: 1px solid var(--hair);
+  white-space: pre;
+}
+.sheet .source-list section div + div {
+  font-size: var(--fs-xs);
+  margin-top: 5px;
+}
+.sheet .source-list a {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: var(--hair);
+}
+.sheet .journal {
+  margin-top: 38px;
+  max-height: 88px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sheet .lines {
+  margin-top: 20px;
+  background: repeating-linear-gradient(to bottom, transparent 0 47px, var(--hair) 47px 48px);
+  height: 432px;
+}
+
+.print-book {
+  position: fixed;
+  left: -200vw;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media print {
+  @page {
+    size: 148mm 210mm;
+    margin: 0;
+  }
+  html:has(.print-book),
+  body:has(.print-book) {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+    min-height: 0 !important;
+  }
+  body:has(.print-book) > :not(.print-book) {
+    display: none !important;
+  }
+  .print-book {
+    position: static;
+    visibility: visible;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-book .sheet {
+    break-inside: avoid;
+    break-after: page;
+  }
+  .print-book .sheet:last-child {
+    break-after: auto;
+  }
+}

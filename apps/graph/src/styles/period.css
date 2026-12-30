@@ -1,0 +1,78 @@
+#period {
+  padding: 1.1rem 0 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+.time-line,
+.time-picker,
+#held:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.time-line h2 {
+  font-size: var(--fs-md);
+  letter-spacing: 0.1em;
+}
+.time-picker {
+  gap: 0;
+}
+.time-picker button {
+  min-width: 44px;
+}
+.time-picker select {
+  background: var(--sheet);
+}
+#period button,
+#resume-view button {
+  color: var(--ochre-deep);
+  font-size: var(--fs-sm);
+}
+#period button:disabled {
+  color: var(--ink-faint);
+}
+#period-count {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+}
+#period .meta {
+  margin-top: 0.45rem;
+}
+#held,
+#future-work {
+  margin-top: 0.65rem;
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-sm);
+}
+#workspace:is([data-view='catalog'], [data-view='map']) .view-heading {
+  min-height: 3.1rem;
+}
+#resume-view {
+  border-bottom: 1px solid var(--line);
+}
+#choose-pair {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .time-line {
+    gap: 0.3rem 0.5rem;
+    font-size: var(--fs-sm);
+  }
+  .time-line h2 {
+    font-size: var(--fs-base);
+  }
+  #period-count {
+    margin-left: 0;
+  }
+  #period {
+    padding: 0.8rem 0;
+  }
+  #workspace .view-heading {
+    gap: 0.65rem;
+  }
+  #graph-controls-toggle {
+    white-space: nowrap;
+  }
+}

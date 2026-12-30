@@ -7,6 +7,12 @@ import GraphDetailCard from '../components/GraphDetailCard.astro';
 import ThemeChrome from '@newmaybe/design-tokens/theme-chrome';
 import FontStylesheet from '@newmaybe/shared-styles/FontStylesheet.astro';
 
+import Directory from '../components/Directory.astro';
+import Period from '../components/Period.astro';
+import Network from '../components/Network.astro';
+import { loadGarden } from '../lib/load-garden';
+const garden = await loadGarden();
+const first = garden.trails[0];
 const isDev = import.meta.env.DEV;
 const mainSiteUrl = isDev ? 'http://localhost:4321' : 'https://newmaybe.com';
 ---
@@ -26,10 +32,7 @@ const mainSiteUrl = isDev ? 'http://localhost:4321' : 'https://newmaybe.com';
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <title>思考的经纬 · newmaybe 知识网络</title>
-    <meta
-      name="description"
-      content="思考的经纬 - newmaybe 知识网络。一个可视化展示概念笔记、文章连接和念头关联的数字化双向链接知识图谱。"
-    />
+    <meta name="description" content="沿着一场雨、一封信、一条旧路，在诗歌、随笔和念头之间漫游。" />
     <link rel="canonical" href="https://graph.newmaybe.com/" />
 
     <!-- Open Graph -->
@@ -37,7 +40,7 @@ const mainSiteUrl = isDev ? 'http://localhost:4321' : 'https://newmaybe.com';
     <meta property="og:title" content="思考的经纬 · newmaybe 知识网络" />
     <meta
       property="og:description"
-      content="思考的经纬 - newmaybe 知识网络。一个可视化展示概念笔记、文章连接和念头关联的数字化双向链接知识图谱。"
+      content="沿着一场雨、一封信、一条旧路，在诗歌、随笔和念头之间漫游。"
     />
     <meta property="og:url" content="https://graph.newmaybe.com/" />
     <meta property="og:image" content="https://newmaybe.com/og-default.png" />
@@ -49,27 +52,125 @@ const mainSiteUrl = isDev ? 'http://localhost:4321' : 'https://newmaybe.com';
     <meta name="twitter:title" content="思考的经纬 · newmaybe 知识网络" />
     <meta
       name="twitter:description"
-      content="思考的经纬 - newmaybe 知识网络。一个可视化展示概念笔记、文章连接和念头关联的数字化双向链接知识图谱。"
+      content="沿着一场雨、一封信、一条旧路，在诗歌、随笔和念头之间漫游。"
     />
     <meta name="twitter:image" content="https://newmaybe.com/og-default.png" />
   </head>
   <body>
-    <!-- 用于传递环境变量给客户端 D3 脚本 -->
-    <div id="subdomain-config" data-dev={isDev ? 'true' : 'false'} style="display: none;"></div>
-
-    <!-- 控制台面板 -->
     <GraphHeader mainSiteUrl={mainSiteUrl} />
-
-    <!-- 关系网图容器 -->
-    <svg id="graph" role="group" aria-label="思考的经纬 - 知识图谱可视化" tabindex="0"></svg>
-
-    <!-- ARIA live region 用于屏幕阅读器播报 -->
+    <main>
+      <div id="notice" role="status" hidden></div>
+      <div id="error" hidden role="alert">
+        暂时无法打开互动图谱，仍可阅读下方文字。<button id="retry">重试加载图谱</button><button
+          id="empty-sandbox">使用空白沙盒</button
+        >
+      </div>
+      <div id="fallback">
+        {
+          first && (
+            <section>
+              <p class="eyebrow">主题漫游</p>
+              <h2>{first.title}</h2>
+              <p>{first.question}</p>
+              {first.stops.map(({ id, guide }) => {
+                const w = garden.nodes.find((n) => n.id === id)!;
+                return (
+                  <article>
+                    <h3>
+                      <a href={w.url}>{w.title} ↗</a>
+                    </h3>
+                    <blockquote>{w.preview}</blockquote>
+                    <p>{guide}</p>
+                  </article>
+                );
+              })}
+            </section>
+          )
+        }
+        <section>
+          <h2>作品目录</h2>{
+            garden.nodes.map((n) => (
+              <a class="fallback-row" href={n.url}>
+                {n.title} · {n.date} ↗
+              </a>
+            ))
+          }
+        </section>
+      </div>
+      <div id="workspace" hidden>
+        <Period />
+        <div class="view-heading">
+          <div id="trails" role="group" aria-label="选择阅读路线"></div>
+          <button id="return-trail" hidden></button>
+          <p id="view-caption" class="meta" hidden></p>
+          <button id="graph-controls-toggle" aria-controls="graph-controls" aria-expanded="true"
+            >收起面板</button
+          >
+        </div>
+        <div class="spread">
+          <section id="walk" aria-label="主题漫游" hidden>
+            <div class="prologue">
+              <p class="eyebrow" id="range"></p>
+              <h2 id="question"></h2>
+            </div>
+            <div id="walk-map">
+              <svg
+                class="ripples"
+                aria-hidden="true"
+                viewBox="0 0 500 310"
+                preserveAspectRatio="none"
+              >
+                {
+                  Array.from({ length: 17 }, (_, i) => (
+                    <path
+                      d={`M-10 ${212 + i * 5} C 40 ${184 + i * 5} 85 ${199 + i * 3} 126 ${222 + i * 4} S 320 ${320 + i * 2} 525 ${161 + i * 8}`}
+                    />
+                  ))
+                }
+              </svg>
+              <svg id="paths" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"
+              ></svg>
+              <div id="stations" role="group" aria-label="路线站点"></div>
+            </div>
+            <div class="walk-foot">
+              <span>主线</span><span>岔路</span><button id="walk-list">列表</button><button
+                id="first">从头读</button
+              >
+            </div>
+          </section>
+          <Network />
+          <Directory />
+          <div id="graph-controls">
+            <GraphDetailCard />
+            <div id="explore"></div>
+          </div>
+        </div>
+        <nav aria-label="沿路线阅读" id="steps">
+          <button id="prev"></button><button id="next"></button>
+        </nav>
+        <details id="connections">
+          <summary>更多关联</summary><div id="connections-list"></div>
+        </details>
+      </div>
+    </main>
+    <dialog id="parallel" aria-labelledby="comparison-heading">
+      <div class="dialog-head">
+        <h2 id="comparison-heading">对读</h2><button id="close-pair">收起对读</button>
+      </div>
+      <div id="pair-content"></div>
+    </dialog>
+    <dialog id="handoff" aria-labelledby="destination">
+      <h2 id="destination"></h2>
+      <textarea id="draft-text" aria-label="待交接的文字" rows="6"></textarea>
+      <p id="citation" class="meta" hidden></p>
+      <p id="draft-info" class="meta"></p>
+      <div class="actions">
+        <button id="cancel">取消</button><button id="draft-copy">复制文字</button><button
+          id="accept"
+          class="primary"></button>
+      </div>
+    </dialog>
     <div id="aria-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-
-    <!-- 浮动详情面板 -->
-    <GraphDetailCard />
-
-    <!-- D3 全局动态运行代码 -->
     <script src="../scripts/graph-app.ts"></script>
   </body>
 </html>

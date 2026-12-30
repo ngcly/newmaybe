@@ -70,6 +70,20 @@ export const corners = {
   'corner-round': '999px', // pill toolbars and segmented controls
 } as const;
 
+// Night train artwork stays at 3 a.m. independently of the surrounding reading theme.
+export const labNight = {
+  sky: ['#081427', '#1f3850', '#576b78', '#d49b7d', '#9d796e', '#142838'],
+  moon: '#f9e9bf',
+  light: '#ffdba0',
+  warm: '#d99868',
+  cool: '#99acb0',
+  hills: ['#465972', '#32485d', '#23384c'],
+  town: ['#263849', '#112536'],
+  lake: ['#435669', '#142c3d', '#0b1a2a'],
+  rail: '#0a1522',
+  text: '#fff3dc',
+} as const;
+
 // Club reading surfaces override the shared semantic colors inside the reader.
 // The ink palette stays dark even when the rest of the site uses the light theme.
 export const clubReaderLight = {

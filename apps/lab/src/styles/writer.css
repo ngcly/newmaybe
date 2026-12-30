@@ -1,0 +1,381 @@
+/* The writing column stays still when the edges fade. */
+body:has(.paper) {
+  --available: min(100dvh, var(--visible, 100dvh));
+  --gutter: 3rem;
+  --pencil: var(--ink-faint);
+  --panel-ink: var(--ink-soft);
+  height: var(--available);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+:root.dark body:has(.paper) {
+  --pencil: color-mix(in srgb, var(--ink-faint) 75%, var(--paper));
+  --panel-ink: color-mix(in srgb, var(--ink-soft) 93%, var(--paper));
+}
+.writer-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-top: 2rem;
+  margin-bottom: 0.9rem;
+}
+.writer-head h1 {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.writer-head .back-link {
+  color: var(--ink-faint);
+  font-size: var(--fs-sm);
+  line-height: 1.8;
+  white-space: nowrap;
+}
+.writer-head .back-link:hover {
+  color: var(--ochre);
+}
+.control-panel,
+.panel-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.control-panel {
+  gap: 1.2rem;
+  padding: 0.6rem 0.6rem 0.6rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--corner-md);
+  background: color-mix(in srgb, var(--paper-deep) 60%, var(--paper));
+  color: var(--panel-ink);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+#fontSizeSlider {
+  width: 5rem;
+  min-height: 1.8rem;
+  cursor: pointer;
+}
+.control-panel button {
+  font: inherit;
+  min-height: 1.8rem;
+  line-height: 1.45;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--line);
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    border-color 0.25s;
+}
+.control-panel button:hover,
+.control-panel button[aria-pressed='true'] {
+  background: var(--ochre);
+  border-color: var(--ochre);
+  color: var(--paper);
+  text-decoration: none;
+}
+.exports {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--line);
+}
+#take,
+#writer-tools {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  gap: 0.25rem;
+  background: none;
+  border: 0;
+  color: var(--ink-faint);
+}
+#take svg {
+  width: 0.55rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+#writer-tools {
+  width: 1.7rem;
+  margin-inline-start: -1rem;
+}
+#writer-tools svg {
+  width: 1rem;
+  fill: currentColor;
+}
+#take:hover,
+#writer-tools:hover,
+#writer-tools[aria-expanded='true'] {
+  color: var(--ochre-deep);
+}
+.paper {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.paper > :not(footer) {
+  width: min(100%, 45rem);
+}
+#editor {
+  flex: 1 0 auto;
+  min-height: clamp(2.5rem, var(--available) - 15.5rem, 6rem);
+  height: 0;
+  padding: 0;
+  line-height: 1.9;
+  font-size: 1.2rem;
+  font-weight: 300;
+  text-align: justify;
+  resize: none;
+  border: 0;
+  background: transparent;
+  caret-color: var(--ochre);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+#editor:focus {
+  outline: none;
+}
+#editor::selection {
+  background: color-mix(in srgb, var(--ochre) 18%, transparent);
+}
+#editor::placeholder {
+  color: var(--pencil);
+  opacity: 0.5;
+}
+.paper footer,
+#draft-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.8rem;
+}
+.paper footer {
+  width: 100%;
+  justify-content: space-between;
+  padding: 0.75rem 0 1.75rem;
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.paper footer button {
+  color: var(--ochre-deep);
+  font-size: inherit;
+}
+#draft-state {
+  margin-inline-start: auto;
+}
+#stopSound {
+  margin-inline-start: auto;
+  /* Keep the 44px touch target without shortening the sheet when sound starts. */
+  margin-block: calc((1lh - 44px) / 2);
+}
+.writer-head,
+.paper footer,
+#prompt,
+#show-prompt {
+  transition: opacity 1.2s ease-in-out;
+}
+body.typing .writer-head:not(:focus-within),
+body.typing .paper footer:not(:focus-within, :has([role='alert'], #mode)),
+body.typing :is(#prompt, #show-prompt):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.paper footer:has([role='alert']),
+.writer-head:focus-within,
+.paper footer:focus-within {
+  transition: none;
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  #editor::placeholder,
+  .writer-head .back-link,
+  .paper footer {
+    color: var(--ink-soft);
+    opacity: 1;
+  }
+}
+#tools {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  width: min(100%, 20rem);
+  max-height: calc(var(--available) - 6.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.65rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--corner-md);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+#tools label,
+#draft-actions,
+#tools #weather {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.8rem;
+}
+#tools label {
+  width: 100%;
+}
+#tools input {
+  flex: 1;
+  min-width: 0;
+}
+#tools #volumeValue {
+  min-width: 3.2em;
+  text-align: end;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#tools #preset {
+  border: none;
+  padding-left: 0;
+}
+#tools #preset:focus-visible {
+  outline-color: transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 -2px var(--ochre-deep);
+}
+#soundTip {
+  flex: 1;
+}
+#forward-sound {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ochre-deep);
+}
+#draft-actions {
+  border-top: 1px solid var(--line);
+}
+#draft-actions button {
+  padding-inline: 0;
+}
+#tools details {
+  font-size: var(--fs-xs);
+}
+#tools summary {
+  padding-block: 0.6rem;
+  cursor: pointer;
+}
+#tools details[open] {
+  padding-bottom: 0.5rem;
+}
+.paper .slip {
+  background: var(--paper-deep);
+  padding: 1rem;
+  max-height: 42dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 0.25rem 0;
+  font-size: var(--fs-sm);
+}
+.slip pre {
+  padding: 0.25rem 0;
+  max-height: 8rem;
+  line-height: 1.65;
+}
+.slip .row {
+  gap: 0.25rem;
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.7rem;
+}
+#question {
+  white-space: pre-wrap;
+  font-size: var(--fs-base);
+  margin: 0.3rem 0;
+}
+
+@media (max-width: 800px) {
+  body:has(.paper) {
+    --gutter: 1.5rem;
+  }
+  .writer-head {
+    margin: 0.75rem -1rem 1rem;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .writer-head .back-link {
+    margin-inline-start: 1rem;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .control-panel {
+    flex-wrap: wrap;
+    justify-content: center;
+    align-self: center;
+    gap: 0.5rem 0.9rem;
+    padding: 0.5rem;
+  }
+  #writer-tools {
+    position: absolute;
+    top: 0;
+    right: 0.5rem;
+    margin: 0;
+    width: 44px;
+    height: 44px;
+  }
+  #tools {
+    top: 3rem;
+    width: min(100%, 26rem);
+    max-height: calc(var(--available) - 5rem);
+  }
+  .exports {
+    border: none;
+    padding: 0;
+  }
+  .paper footer {
+    padding: 0.7rem 0 1rem;
+  }
+}
+@media (max-width: 400px) {
+  .control-panel {
+    column-gap: 0.75rem;
+  }
+  .panel-item {
+    gap: 0.35rem;
+  }
+  #fontSizeSlider {
+    width: clamp(3.2rem, 18vw, 4.5rem);
+  }
+}
+@media (pointer: coarse) {
+  .control-panel button,
+  #fontSizeSlider {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (min-width: 801px) and (max-width: 870px) {
+  body:has(.paper) {
+    --gutter: 1.5rem;
+  }
+}
+@media (max-height: 520px) {
+  .writer-head {
+    margin-block: 0.25rem 0.5rem;
+  }
+  .paper footer {
+    padding-block: 0.25rem;
+  }
+  #tools {
+    max-height: calc(var(--available) - 4.5rem);
+  }
+}

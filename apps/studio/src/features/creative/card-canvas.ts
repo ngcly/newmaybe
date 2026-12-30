@@ -1,207 +1,155 @@
-import { CARD_THEMES } from '@newmaybe/design-tokens';
-import type { CardTheme, CardType, FragmentForm, ExcerptForm } from './types';
-import { loadCanvasFonts } from '../../lib/canvas-fonts';
-
-const SERIF = '"Noto Serif SC", "Songti SC", serif';
-const LATIN = '"Cormorant Garamond", Georgia, serif';
-
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const lines: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    if (!paragraph) {
-      lines.push('');
-      continue;
-    }
-    let line = '';
-    for (const character of paragraph) {
-      const candidate = line + character;
-      if (line && ctx.measureText(candidate).width > maxWidth) {
-        lines.push(line);
-        line = character;
-      } else {
-        line = candidate;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
+import { CARD_THEMES, POSTER_THEMES, light } from '@newmaybe/design-tokens';
+import { ratios, selectedText, type Work } from '../../lib/works';
+import { chars, fitHeading, splitPages, wrapLines } from './canvas-text';
+const serif = '"Noto Serif SC", "Songti SC", serif';
+export function layout(ctx: CanvasRenderingContext2D, w: Work) {
+  const poster = w.kind === 'poster',
+    excerpt = w.card === 'excerpt';
+  const [width, height] = poster ? ratios[w.ratio] : [800, 500];
+  const maxWidth = width - (poster ? 160 : 120);
+  const top = poster ? (w.title || w.subtitle ? height * 0.22 + 210 : 192) : excerpt ? 110 : 120;
+  const limit = poster ? height - 160 : excerpt ? 295 : 350;
+  const line = poster ? 50 : !excerpt && w.genre === '诗歌' ? 32 : 38;
+  const size = poster ? 32 : 22;
+  ctx.font = size + 'px ' + serif;
+  const lines = wrapLines(ctx, selectedText(w), maxWidth);
+  const pages = splitPages(lines, Math.max(1, Math.floor((limit - top) / line) + 1));
+  return { width, height, top, line, size, pages, lines, poster, excerpt, maxWidth };
 }
-
-function fitEllipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  let result = text;
-  while (result && ctx.measureText(`${result}…`).width > maxWidth) result = result.slice(0, -1);
-  return `${result}…`;
-}
-
-function drawWrappedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  lineHeight: number,
-  maxY: number,
-): number {
-  const lines = wrapLines(ctx, text, maxWidth);
-  const maxLines = Math.max(1, Math.floor((maxY - y) / lineHeight) + 1);
-  const visibleLines = lines.slice(0, maxLines);
-  if (lines.length > maxLines && visibleLines.length > 0) {
-    visibleLines[visibleLines.length - 1] = fitEllipsis(
-      ctx,
-      visibleLines[visibleLines.length - 1],
-      maxWidth,
-    );
-  }
-  visibleLines.forEach((line, index) => ctx.fillText(line, x, y + index * lineHeight));
-  return y + visibleLines.length * lineHeight;
-}
-
-// Line pin matching the main site's location icon; an emoji would render in the system colour font.
-function drawPin(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  const r = size * 0.3;
-  const cy = y - size * 0.12;
-  ctx.save();
-  ctx.strokeStyle = ctx.fillStyle;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.arc(x, cy, r, Math.PI * 0.8, Math.PI * 2.2);
-  ctx.lineTo(x, y + size * 0.42);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, cy, r * 0.35, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-}
-
-export async function downloadCard(
-  cardType: CardType,
-  cardTheme: CardTheme,
-  scale: number,
-  fragForm: FragmentForm,
-  excForm: ExcerptForm,
+export type Layout = ReturnType<typeof layout>;
+export function paint(
+  canvas: HTMLCanvasElement,
+  w: Work,
+  plan: Layout,
+  page: number,
+  photo?: HTMLImageElement | null,
 ) {
-  // 「…」 ends a line that had to be cut short.
-  await loadCanvasFonts(
-    cardType === 'fragment'
-      ? [
-          [`italic 16px ${LATIN}`, fragForm.pubDate],
-          [`22px ${SERIF}`, `${fragForm.content}…${fragForm.location}${fragForm.mood}`],
-        ]
-      : [
-          [`normal 90px ${LATIN}`, '"'],
-          [
-            `22px ${SERIF}`,
-            `${excForm.content}…— ${excForm.author}${excForm.source}${excForm.comment}`,
-          ],
-          [`bold 11px ${SERIF}`, '随感'],
-        ],
-  );
-
-  const width = 800;
-  const height = 500;
-  const canvas = document.createElement('canvas');
+  const { width, height, top, line, size, pages, poster, excerpt, maxWidth } = plan;
+  const scale = poster ? 1 : w.scale;
   canvas.width = width * scale;
   canvas.height = height * scale;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  ctx.scale(scale, scale);
-
-  const themeColors = CARD_THEMES[cardTheme];
-
-  ctx.fillStyle = themeColors.bg;
-  ctx.fillRect(0, 0, width, height);
-
-  ctx.strokeStyle = themeColors.line;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(30, 30, width - 60, height - 60);
-
-  if (cardType === 'fragment') {
-    ctx.fillStyle = themeColors.textFaint;
-    ctx.font = `italic 16px ${LATIN}`;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'top';
-    ctx.fillText(fragForm.pubDate, width - 60, 60);
-
-    ctx.fillStyle = themeColors.textSoft;
-    ctx.font = `22px ${SERIF}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-
-    drawWrappedText(ctx, fragForm.content, 60, 120, width - 120, 38, 350);
-
-    ctx.strokeStyle = themeColors.line + '99';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(60, height - 90);
-    ctx.lineTo(width - 60, height - 90);
-    ctx.stroke();
-
-    ctx.fillStyle = themeColors.textFaint;
-    ctx.font = `14px ${SERIF}`;
-    ctx.textBaseline = 'middle';
-    if (fragForm.location) {
-      drawPin(ctx, 66, height - 65, 14);
-      ctx.textAlign = 'left';
-      ctx.fillText(fragForm.location, 80, height - 65);
+  const c = canvas.getContext('2d')!;
+  c.scale(scale, scale);
+  c.textBaseline = 'top';
+  const p = poster ? POSTER_THEMES[w.style] : CARD_THEMES[w.style === 'sunset' ? 'paper' : w.style];
+  c.fillStyle = p.bg;
+  c.fillRect(0, 0, width, height);
+  if (photo) {
+    const f = Math.max(width / photo.naturalWidth, height / photo.naturalHeight);
+    const x = photo.naturalWidth * f,
+      y = photo.naturalHeight * f;
+    c.globalAlpha = 0.22;
+    c.drawImage(photo, (width - x) / 2, (height - y) / 2, x, y);
+    c.globalAlpha = 1;
+  }
+  c.strokeStyle = p.line;
+  c.lineWidth = 1;
+  const edge = poster ? 40 : 30;
+  c.strokeRect(edge, edge, width - edge * 2, height - edge * 2);
+  const warnings: string[] = [];
+  const rule = (y: number, x: number, end: number) => {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(end, y);
+    c.stroke();
+  };
+  const draw = (
+    value: string,
+    x: number,
+    y: number,
+    font: number,
+    color: string,
+    align: CanvasTextAlign = 'left',
+    space = maxWidth,
+  ) => {
+    c.fillStyle = color;
+    c.textAlign = align;
+    c.font = font + 'px ' + serif;
+    if (c.measureText(value).width > space) warnings.push('文字超宽，请缩短或换版式');
+    c.fillText(value, x, y, space);
+  };
+  const center = poster && w.align === 'center';
+  const align = center ? 'center' : 'left';
+  const x = center ? width / 2 : poster ? 80 : 60;
+  let adjusted = false;
+  if (poster) {
+    const accent = POSTER_THEMES[w.style];
+    if (w.watermark)
+      draw(
+        chars(w.watermark)[0],
+        width / 2,
+        height * 0.24,
+        Math.min(width, height) * 0.5,
+        accent.watermark,
+        'center',
+        width,
+      );
+    c.fillStyle = p.accent;
+    c.font = 'italic 20px "Cormorant Garamond", Georgia, serif';
+    c.textAlign = align;
+    c.fillText('newmaybe.com · Editorial Studio', x, 80);
+    for (const [title, y, px, min] of [
+      [w.title, height * 0.22, 64, 28],
+      [w.subtitle, height * 0.22 + 90, 24, 16],
+    ] as const) {
+      const fit = fitHeading(c, title, maxWidth, px, min);
+      if (fit.truncated) warnings.push('标题已缩小仍超宽，请缩短标题或换版式');
+      if (fit.adjusted) adjusted = true;
+      c.fillStyle = p.text;
+      c.textAlign = align;
+      c.fillText(fit.text, x, y);
     }
-    if (fragForm.mood) {
-      ctx.textAlign = 'right';
-      ctx.fillText(fragForm.mood, width - 60, height - 65);
+    rule(top - 60, center ? x - 160 : 80, center ? x + 160 : 400);
+    if (w.stamp) {
+      c.fillStyle = w.style === 'ochre' || w.style === 'sunset' ? light.ink : p.accent;
+      c.fillRect(width - 130, height - 130, 50, 50);
+      draw(chars(w.stamp)[0], width - 105, height - 119, 24, light.paper, 'center', 45);
+    }
+  } else if (excerpt) {
+    c.globalAlpha = 0.24;
+    draw('“', 48, 42, 80, p.accent);
+    c.globalAlpha = 1;
+    draw(w.author ? '— ' + w.author : '', 740, 313, 16, p.text, 'right');
+    draw(w.source, 740, 341, 14, p.accent, 'right');
+    if (w.comment && w.showComment) {
+      rule(385, 60, 740);
+      draw('随感', 60, 408, 13, p.accent);
+      c.font = '14px ' + serif;
+      const notes = wrapLines(c, w.comment, 628);
+      if (notes.length > 2) warnings.push('随感超过两行，请缩短或关闭随感');
+      notes.slice(0, 2).forEach((l, i) => draw(l, 112, 408 + i * 22, 14, p.text, 'left', 628));
     }
   } else {
-    ctx.fillStyle = themeColors.accent;
-    ctx.globalAlpha = 0.15;
-    ctx.font = `normal 90px ${LATIN}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('"', 50, 45);
-    ctx.globalAlpha = 1.0;
-
-    ctx.fillStyle = themeColors.text;
-    ctx.font = `22px ${SERIF}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-
-    const endY = drawWrappedText(ctx, excForm.content, 60, 110, width - 120, 38, height - 205);
-
-    ctx.fillStyle = themeColors.textSoft;
-    ctx.font = `16px ${SERIF}`;
-    ctx.textAlign = 'right';
-    const authorY = endY + 15 > height - 180 ? height - 170 : endY + 15;
-    ctx.fillText(`— ${excForm.author}`, width - 60, authorY);
-    if (excForm.source) {
-      ctx.fillStyle = themeColors.textFaint;
-      ctx.font = `14px ${SERIF}`;
-      ctx.fillText(excForm.source, width - 60, authorY + 22);
+    if (w.genre === '诗歌') {
+      draw(w.title, 60, 60, 16, p.accent, 'left', 510);
+      c.font = size + 'px ' + serif;
+      if (pages[page].every((l) => c.measureText(l).width < 400)) {
+        c.save();
+        c.strokeStyle = p.accent;
+        for (let i = 1; i <= 5; i++) {
+          c.globalAlpha = 0.4 - i * 0.055;
+          c.beginPath();
+          c.ellipse(615, 315, i * 22, i * 4, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.restore();
+      }
     }
-
-    if (excForm.comment) {
-      const commentStartY = height - 110;
-      ctx.strokeStyle = themeColors.line;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(60, commentStartY);
-      ctx.lineTo(width - 60, commentStartY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = themeColors.accent;
-      ctx.font = `bold 11px ${SERIF}`;
-      ctx.textAlign = 'left';
-      ctx.fillText('随感', 60, commentStartY + 15);
-
-      ctx.fillStyle = themeColors.textSoft;
-      ctx.font = `14px ${SERIF}`;
-      drawWrappedText(ctx, excForm.comment, 60, commentStartY + 35, width - 120, 22, height - 50);
-    }
+    draw(w.date, 740, 60, 16, p.accent, 'right');
+    rule(410, 60, 740);
+    draw(w.location, 60, 432, 14, p.text, 'left', 292);
+    draw(w.mood, 740, 432, 14, p.text, 'right', 292);
   }
-
-  const url = canvas.toDataURL('image/png');
-  const link = document.createElement('a');
-  link.download = `newmaybe-card-${cardType}-${cardTheme}-${scale}x.png`;
-  link.href = url;
-  link.click();
+  pages[page].forEach((l, i) => draw(l, x, top + i * line, size, p.text, align));
+  if (pages.length > 1)
+    draw(
+      page + 1 + ' / ' + pages.length,
+      poster ? width / 2 : 400,
+      poster ? height - 100 : 432,
+      14,
+      p.accent,
+      'center',
+      72,
+    );
+  return { warning: [...new Set(warnings)].join('。'), adjusted };
 }

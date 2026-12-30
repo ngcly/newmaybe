@@ -8,8 +8,9 @@ export type CanvasText = readonly [font: string, text: string];
  * `document.fonts.ready` alone only waits for what the page itself already uses.
  * Never rejects: offline, the export goes ahead in the fallback fonts.
  */
-export async function loadCanvasFonts(texts: readonly CanvasText[]): Promise<void> {
-  await Promise.allSettled(
+export async function loadCanvasFonts(texts: readonly CanvasText[]): Promise<boolean> {
+  const done = await Promise.allSettled(
     texts.filter(([, text]) => text).map(([font, text]) => document.fonts.load(font, text)),
   );
+  return done.every((r) => r.status === 'fulfilled' && r.value.length > 0);
 }

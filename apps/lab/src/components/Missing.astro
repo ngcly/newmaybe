@@ -1,0 +1,33 @@
+---
+import { editions } from '@newmaybe/content/lab';
+const disabled = Object.values(editions).filter((e) => !e.enabled);
+---
+
+<section id="unknown" class="desk" hidden>
+  <h2>这一期暂时找不到</h2>
+  <p>可以回到实验目录，换一篇读。</p>
+  {
+    disabled.map((e) => (
+      <a
+        hidden
+        data-retired={e.slug}
+        href={
+          'https://newmaybe.com/' +
+          (e.id.startsWith('posts/')
+            ? 'writing/' + e.id.split('/')[1] + '/'
+            : 'fragments/#' + e.id.split('/')[1])
+        }
+      >
+        回到原作 ↗
+      </a>
+    ))
+  }
+  <a href="/">返回实验目录</a>
+</section>
+<style>
+  #unknown {
+    padding-block: 3rem;
+    display: grid;
+    gap: 1rem;
+  }
+</style>

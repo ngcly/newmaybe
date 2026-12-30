@@ -1,0 +1,35 @@
+<section id="catalog" hidden aria-label="全部作品">
+  <h2>作品目录</h2>
+  <div class="filters actions">
+    <select id="filter-kind" aria-label="体裁"><option value="">全部体裁</option></select>
+    <select id="filter-year" aria-label="单独筛选发表年"
+      ><option value="">不限发表年</option></select
+    >
+    <select id="filter-scope" aria-label="关联范围"
+      ><option value="">全部关系</option><option value="linked">已关联</option><option
+        value="single">独立篇目</option
+      ><option value="double">双篇对读</option></select
+    >
+    <button id="filters-clear">清除筛选</button>
+  </div>
+  <p class="meta" id="catalog-count" role="status"></p>
+  <div id="catalog-list"></div>
+</section>
+<dialog id="finder" aria-labelledby="finder-label">
+  <div class="dialog-head">
+    <h2 id="finder-label">搜索作品</h2><button id="close-search">关闭</button>
+  </div>
+  <form id="search-form" class="actions">
+    <input
+      id="graph-search"
+      type="search"
+      placeholder="标题、原句、作者、书名或标签"
+      aria-label="搜索公开内容"
+      autofocus
+    />
+    <button type="button" id="search-clear-btn">清除</button>
+  </form>
+  <div class="meta" id="search-summary" role="status"></div>
+  <div id="search-results"></div>
+  <button id="browse-all">浏览全部目录 →</button>
+</dialog>
