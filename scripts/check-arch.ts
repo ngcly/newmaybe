@@ -2,7 +2,7 @@
 // Turns core architectural invariants into fast, deterministic CI checks so AI-driven edits
 // cannot silently erode boundaries, design tokens, file modularity, docs, or decision notes.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, normalize, relative, sep } from 'node:path';
+import { basename, dirname, join, normalize, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readWorkspaces } from './workspaces';
 
@@ -58,11 +58,11 @@ const OVERSIZED_FILE_CEILINGS: Record<string, number> = {
 
 // Doc size budgets keep AI rules focused and prevent context dilution.
 const DOC_BUDGETS: Record<string, { maxLines: number; maxChars: number }> = {
-  'CLAUDE.md': { maxLines: 130, maxChars: 4800 },
-  'apps/main/CLAUDE.md': { maxLines: 140, maxChars: 5500 },
-  'apps/club/CLAUDE.md': { maxLines: 140, maxChars: 5500 },
-  'apps/study/CLAUDE.md': { maxLines: 140, maxChars: 5500 },
-  'packages/CLAUDE.md': { maxLines: 140, maxChars: 5500 },
+  'AGENTS.md': { maxLines: 130, maxChars: 4800 },
+  'apps/main/AGENTS.md': { maxLines: 140, maxChars: 5500 },
+  'apps/club/AGENTS.md': { maxLines: 140, maxChars: 5500 },
+  'apps/study/AGENTS.md': { maxLines: 140, maxChars: 5500 },
+  'packages/AGENTS.md': { maxLines: 140, maxChars: 5500 },
   'docs/architecture.md': { maxLines: 140, maxChars: 5500 },
 };
 
@@ -389,8 +389,28 @@ export function checkDocsAndNotes(
   };
   const validScripts = new Set(Object.keys(rootPkg.scripts ?? {}));
 
-  // 1. Check CLAUDE.md budgets & drift (scripts + referenced repo paths)
+  // 1. Check guide imports, budgets, scripts and referenced repo paths.
+  // Note: see .agents/notes/implemented/2026-12-30-agent-instructions.md
   for (const [docPath, budget] of Object.entries(DOC_BUDGETS)) {
+    const isGuide = basename(docPath) === 'AGENTS.md';
+    if (isGuide) {
+      const wrapper = toPosix(join(dirname(docPath), 'CLAUDE.md'));
+      const wrapperPath = join(root, wrapper);
+      if (!existsSync(wrapperPath)) {
+        issues.push({
+          rule: 'doc-missing',
+          file: wrapper,
+          message: `Create ${wrapper} with the single line "@AGENTS.md".`,
+        });
+      } else if (!/^@AGENTS\.md(?:\r?\n)?$/.test(readFileSync(wrapperPath, 'utf8'))) {
+        issues.push({
+          rule: 'doc-invalid-import',
+          file: wrapper,
+          message: `Keep only "@AGENTS.md" in ${wrapper}. Edit instructions in ${docPath}.`,
+        });
+      }
+    }
+
     const absPath = join(root, docPath);
     if (!existsSync(absPath)) {
       issues.push({
@@ -402,6 +422,16 @@ export function checkDocsAndNotes(
     }
 
     const content = readFileSync(absPath, 'utf8');
+    if (
+      isGuide &&
+      (!content.trim() || /^@(?:\.\/)?CLAUDE\.md\s*$|\]\((?:\.\/)?CLAUDE\.md\)/m.test(content))
+    ) {
+      issues.push({
+        rule: 'doc-invalid-guide',
+        file: docPath,
+        message: `Write the instructions in ${docPath}. Redirecting to CLAUDE.md creates a loop.`,
+      });
+    }
     const lines = countLines(content);
     const chars = content.length;
     if (lines > budget.maxLines || chars > budget.maxChars) {
@@ -466,7 +496,7 @@ export function checkDocsAndNotes(
   let anchorsCount = 0;
   for (const relPath of allCodeFiles) {
     if (!/\.(?:ts|tsx|astro|js|mjs|css)$/.test(relPath)) continue;
-    if (relPath === 'scripts/check-arch.ts' || relPath === 'scripts/check-arch.test.ts') continue;
+    if (relPath === 'scripts/check-arch.test.ts') continue;
     const content = readFileSync(join(root, relPath), 'utf8');
     for (const match of content.matchAll(anchorRe)) {
       anchorsCount += 1;

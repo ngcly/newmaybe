@@ -25,6 +25,17 @@ function writeRel(root: string, rel: string, content: string): void {
   writeFileSync(full, content, 'utf8');
 }
 
+function createGuides(): string {
+  const root = createTempRepo();
+  writeRel(root, 'package.json', JSON.stringify({ scripts: { lint: 'eslint .' } }));
+  for (const dir of ['.', 'apps/main', 'apps/club', 'apps/study', 'packages']) {
+    writeRel(root, join(dir, 'AGENTS.md'), 'Run `npm run lint`.\n');
+    writeRel(root, join(dir, 'CLAUDE.md'), '@AGENTS.md\n');
+  }
+  writeRel(root, 'docs/architecture.md', '# Architecture\n');
+  return root;
+}
+
 afterEach(() => {
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true });
@@ -125,15 +136,55 @@ y
     expect(issues.some((i) => i.rule === 'note-no-proposal-heading')).toBe(true);
   });
 
+  it('accepts local imports at every scope without requiring one beside architecture.md', () => {
+    const root = createGuides();
+    writeRel(root, 'apps/main/CLAUDE.md', '@AGENTS.md\r\n');
+    expect(checkDocsAndNotes(root, []).issues).toEqual([]);
+  });
+
+  it('requires both files and checks the size of the shared guide', () => {
+    const root = createGuides();
+    rmSync(join(root, 'apps/club/AGENTS.md'));
+    rmSync(join(root, 'packages/CLAUDE.md'));
+    writeRel(root, 'AGENTS.md', 'x'.repeat(4801));
+    writeRel(root, 'apps/study/AGENTS.md', 'line\n'.repeat(141));
+    const { issues } = checkDocsAndNotes(root, []);
+    expect(issues.map(({ rule, file }) => [rule, file])).toEqual(
+      expect.arrayContaining([
+        ['doc-missing', 'apps/club/AGENTS.md'],
+        ['doc-missing', 'packages/CLAUDE.md'],
+        ['doc-budget', 'AGENTS.md'],
+        ['doc-budget', 'apps/study/AGENTS.md'],
+      ]),
+    );
+  });
+
+  it.each(['', '@../AGENTS.md', '[AGENTS.md](./AGENTS.md)', '@AGENTS.md\nExtra rule'])(
+    'rejects a Claude entry point containing %j',
+    (content) => {
+      const root = createGuides();
+      writeRel(root, 'apps/main/CLAUDE.md', content);
+      expect(checkDocsAndNotes(root, []).issues).toMatchObject([
+        { rule: 'doc-invalid-import', file: 'apps/main/CLAUDE.md' },
+      ]);
+    },
+  );
+
+  it.each(['  \n', '@CLAUDE.md\n', 'Read [CLAUDE.md](./CLAUDE.md).'])(
+    'rejects an empty or circular shared guide containing %j',
+    (content) => {
+      const root = createGuides();
+      writeRel(root, 'AGENTS.md', content);
+      expect(checkDocsAndNotes(root, []).issues).toMatchObject([
+        { rule: 'doc-invalid-guide', file: 'AGENTS.md' },
+      ]);
+    },
+  );
+
   it('catches stale scripts, missing paths, INDEX.md, and broken code anchors', () => {
-    const root = createTempRepo();
-    writeRel(root, 'package.json', JSON.stringify({ scripts: { lint: 'eslint .' } }));
-    writeRel(root, 'CLAUDE.md', 'Run `npm run ghost-script` and inspect `apps/missing/file.ts`.\n');
-    writeRel(root, 'apps/main/CLAUDE.md', '# main\n');
-    writeRel(root, 'apps/club/CLAUDE.md', '# club\n');
-    writeRel(root, 'apps/study/CLAUDE.md', '# study\n');
-    writeRel(root, 'packages/CLAUDE.md', '# packages\n');
-    writeRel(root, 'docs/architecture.md', '# arch\n');
+    const root = createGuides();
+    writeRel(root, 'AGENTS.md', 'Run `npm run ghost-script`.\n');
+    writeRel(root, 'apps/main/AGENTS.md', 'Inspect `apps/missing/file.ts`.\n');
     writeRel(root, '.agents/notes/INDEX.md', '# Forbidden\n');
     writeRel(root, 'apps/main/src/app.ts', '// Note: .agents/notes/implemented/missing.md\n');
 

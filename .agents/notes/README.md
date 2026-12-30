@@ -4,7 +4,7 @@ Short decision records capturing **why** the repository is shaped the way it is,
 
 ## Rules
 
-- **Facts vs. rationale**: `CLAUDE.md` and `DEPLOY.md` describe how the system works _today_. Notes here record causal decisions and trade-offs.
+- **Facts vs. rationale**: `AGENTS.md` and `DEPLOY.md` describe how the system works _today_. Notes here record causal decisions and trade-offs.
 - **No central `INDEX.md`**: Lifecycle is expressed by folder:
   - `implemented/` — active settled decisions (update facts if scope narrows; never leave `## Proposal` / `## Plan` headings).
   - `archived/` — superseded decisions, frozen permanently (point to the superseding note at the top).
