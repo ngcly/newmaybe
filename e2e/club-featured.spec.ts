@@ -165,6 +165,40 @@ test('the first edition follows the crossing, water and inscription in both dire
   await expect(stage).toHaveAttribute('data-state', 'title');
 });
 
+test('the rain alley completes the encounter even if the distant sheet fails', async ({ page }) => {
+  test.skip(!enabled('club'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/issue-001/assets/mist.webp', (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://127.0.0.1:4406/featured/issue-001');
+  const scroll = (progress: number) =>
+    page.locator('.journey').evaluate((journey: HTMLElement, p) => {
+      window.scrollTo({ top: (journey.offsetHeight - innerHeight) * p, behavior: 'instant' });
+    }, progress);
+  // The scenery and poem are outside the transparent effects canvas.
+  // Stay below the reader's umbrella and ignore translucent rain and ripples.
+  const opaquePixels = () =>
+    page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const { width, height } = canvas;
+      const pixels = canvas
+        .getContext('2d')!
+        .getImageData(0, height * 0.22, width / 2, height * 0.7);
+      let count = 0;
+      for (let i = 3; i < pixels.data.length; i += 4) if (pixels.data[i] > 240) count++;
+      return count;
+    });
+  await scroll(0.308);
+  await expect(page.locator('.outside .wet').first()).toHaveText('青石路，灰砖墙，');
+  await expect.poll(opaquePixels).toBeGreaterThan(10000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await scroll(0.3839);
+  await expect(page.locator('.outside .wet')).toHaveCount(1);
+  await expect.poll(opaquePixels).toBeLessThan(100);
+  await expect(page.locator('.stage')).toHaveAttribute('data-view', 'crossing');
+  await scroll(0.34);
+  await expect.poll(opaquePixels).toBeGreaterThan(10000);
+});
+
 test('the complete first edition remains readable without JavaScript', async ({ browser }) => {
   test.skip(!enabled('club'));
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -361,6 +395,42 @@ test('the farewell follows the verse in both directions and waits for the reader
   await expect(autumn).toHaveCSS('opacity', '0');
   await expect(dusk).toHaveCSS('opacity', '0');
   await readAt(0, 'facing');
+});
+
+test('the farewell plants the same foot after a fast jump and a return scroll', async ({
+  page,
+}) => {
+  test.skip(!enabled('club'));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.install();
+  await page.goto('http://127.0.0.1:4406/featured/issue-002');
+  await expect(page.locator('.stage')).toHaveClass(/illustrated/);
+  const canvas = page.locator('.stage canvas');
+  // Observe the actual atlas tile and its projected position, excluding the
+  // independently animated leaves and the offscreen shadow.
+  await canvas.evaluate((element: HTMLCanvasElement) => {
+    const ctx = element.getContext('2d')!;
+    ctx.drawImage = new Proxy(ctx.drawImage, {
+      apply(draw, target, args) {
+        const [sheet, sx, sy, w, h] = args;
+        if (sheet instanceof HTMLImageElement && sheet.src.endsWith('/farewell.webp')) {
+          const { e, f } = ctx.getTransform();
+          const tile = (sy / h) * (sheet.naturalWidth / w) + sx / w;
+          element.dataset.footfall = [tile, Math.round(e), Math.round(f)].join(',');
+        }
+        return Reflect.apply(draw, target, args);
+      },
+    });
+  });
+  const jump = async (id: string) => {
+    await page.locator(id).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+    await page.clock.runFor(4300);
+    return canvas.getAttribute('data-footfall');
+  };
+  const outbound = await jump('#stanza-road');
+  expect(outbound).toMatch(/^120,/);
+  expect(await jump('#stanza-person')).toMatch(/^152,/);
+  expect(await jump('#stanza-road')).toBe(outbound);
 });
 
 test('the second edition remains readable without JavaScript', async ({ browser }) => {

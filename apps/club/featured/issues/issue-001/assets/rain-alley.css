@@ -531,7 +531,7 @@ html:not(.js) .last {
   }
   .js .outside {
     top: 22%;
-    right: 24vw;
+    right: 21vw;
     font-size: min(5.6vw, 3svh);
   }
   .js .outside p:first-child {

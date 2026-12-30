@@ -158,7 +158,7 @@ function readPosition() {
 // They never affect where the reader is on the road.
 const tileWidth = 192;
 const tileHeight = 276;
-const soleY = 264;
+const soleY = 264.48;
 // The path uses the original photograph's coordinates, before viewport cropping.
 const sheet = new window.Image();
 const landscape = document.querySelector('.landscape');
@@ -202,9 +202,11 @@ const pathTall = [
 let shot;
 let targetFrame = 0;
 let position = 0;
-let stride = 0;
 let restPhase = 0;
-let settledFor = 0;
+let lastTarget = 0;
+let pause = 0;
+let direction = 1;
+let landing = 0;
 let ready = false;
 
 // Cubic interpolation preserves velocity through each surveyed point on the bend.
@@ -227,28 +229,188 @@ function roadPoint(f) {
   });
 }
 
+// Local coordinates in metres. The offline mesh renderer reads this same rig.
+// Positive z points back towards the reader. Heel strikes alternate every 16 poses.
+function shoeAt(pose, side) {
+  const f = pose >= 216 ? 0 : pose;
+  const age = (f - 120 + (side < 0 ? 16 : 0) + 128) % 32;
+  const turn = ramp(152, 184, f);
+  const yaw = -0.32 + turn * 1.11;
+  const swing = clamp((age - 19) / 13);
+  const reach = 0.54 - 0.065 * turn;
+  const z = reach * ((age - 9) / 16 - 2 * ramp(0, 1, swing));
+  const x = side * (0.055 + 0.014 * Math.sin(Math.PI * swing));
+  const ankle = {
+    x: x * Math.cos(yaw) - z * Math.sin(yaw),
+    z: z * Math.cos(yaw) + x * Math.sin(yaw),
+    yaw: yaw + 0.065 * side,
+    lift: 0.035 * Math.sin(Math.PI * swing) ** 2,
+    pitch:
+      0.22 * ramp(16, 21, age) * (1 - ramp(21, 28, age)) -
+      0.06 * (1 - ramp(0, 3, age) + ramp(28, 32, age)),
+  };
+  if (f >= 120) return ankle;
+
+  // Plant the leading shoe diagonally, transfer weight, bring the other around.
+  const lead = side > 0;
+  const pivot = lead ? ramp(75, 90, f) : ramp(89, 104, f);
+  const push = ramp(104, 120, f);
+  const step = lead ? ramp(107, 120, f) : push;
+  const targetX = lead ? -0.211 : -0.055;
+  const targetZ = lead ? -0.163 : 0.052;
+  const startYaw = -Math.PI + side * 0.154 + 0.27;
+  const landing = lead ? -0.84 : -0.385;
+  return {
+    x:
+      (0.002 - 0.082 * side) * (1 - pivot) +
+      targetX * pivot +
+      step * ((lead ? -0.043 : 0.022) - targetX),
+    z: 0.101 * side * (1 - pivot) + targetZ * pivot + step * ((lead ? -0.306 : 0.242) - targetZ),
+    yaw: startYaw + (landing - startYaw) * pivot + (lead ? 0.585 * step : 0),
+    lift: 0.043 * Math.sin(Math.PI * pivot) + (lead ? 0.036 * Math.sin(Math.PI * step) : 0),
+    pitch:
+      0.09 * Math.sin(Math.PI * pivot) + (lead ? 0.12 * Math.sin(Math.PI * step) - 0.06 * step : 0),
+  };
+}
+
+// The rig is rendered at 144 px per metre, with the road foreshortened in depth.
+const depthScale = 0.18;
+function ground(f) {
+  const [u, v, size] = roadPoint(f);
+  const scale = (shot.height * size) / 244;
+  return { x: shot.x + u * shot.width, y: shot.y + v * shot.height, scale };
+}
+
+function sole(pose, side, scale) {
+  const { x, z, yaw, lift, pitch } = shoeAt(pose, side);
+  return {
+    x: (x + 0.05 * Math.sin(yaw)) * 144 * scale,
+    y: (z - 0.05 * Math.cos(yaw)) * 144 * scale * depthScale,
+    air: ramp(0, 0.04, lift + 0.073 * Math.abs(pitch)),
+    yaw,
+  };
+}
+
+const route = [];
+const prints = [];
+function surveyRoad() {
+  // Measure ground distance on each composition before choosing a pose.
+  // Whole cycles at the two stanza boundaries keep the same leading foot.
+  const phases = [];
+  const stops = [];
+  for (let f = 0; f <= endFrame; f++) {
+    route[f] = ground(f);
+    phases[f] = f;
+    stops[f] = f;
+  }
+  for (const [start, end] of [
+    [120, 216],
+    [216, 408],
+    [408, endFrame],
+  ]) {
+    const lengths = [0];
+    for (let f = start + 1; f <= end; f++) {
+      const a = route[f - 1],
+        b = route[f];
+      const distance = Math.hypot(b.x - a.x, (b.y - a.y) / depthScale);
+      lengths.push(lengths[f - start - 1] + distance / (72 * (a.scale + b.scale)));
+    }
+    const length = lengths[end - start];
+    const cycles = Math.max(1, Math.round(length / (start === 408 ? 0.95 : 1.08)));
+    let f = start + 1;
+    for (let i = 1; i <= cycles * 32; i++) {
+      const d = (length * i) / (cycles * 32);
+      while (f < end && lengths[f - start] < d) f++;
+      const a = lengths[f - start - 1],
+        b = lengths[f - start];
+      stops[phases[start] + i] = f - 1 + (d - a) / (b - a);
+    }
+    for (f = start + 1; f <= end; f++) {
+      phases[f] = phases[start] + Math.round((lengths[f - start] / length) * cycles * 32);
+    }
+  }
+
+  function poseAt(n) {
+    if (n < 120) return n;
+    if (n < phases[408]) return 120 + ((n - 120) % 32);
+    const bend = n - phases[408];
+    return bend < 32 ? 152 + bend : 184 + (bend % 32);
+  }
+  // Put the shoe on the surveyed mark at mid-stance. Work backwards from
+  // that fixed point to get the body origin throughout the planted step.
+  prints.length = 0;
+  for (let n = 104; n < phases[endFrame]; n += 16) {
+    const side = (n - 120) % 32 ? -1 : 1;
+    const mid = n === 104 ? n : n + 9;
+    const contact = stops[n];
+    const mark = ground(stops[mid]);
+    const offset = sole(poseAt(mid), side, mark.scale);
+    let x = mark.x + offset.x;
+    let y = mark.y + offset.y;
+    if (contact >= 408) {
+      // Around the bend the feet have different headings. Carry the pivot
+      // forward from the last shoe instead of snapping to the path tangent.
+      const previous = prints[prints.length - 1];
+      const scale = ground(stops[n + 1]).scale;
+      const a = sole(poseAt(n + 1), -side, scale);
+      const b = sole(poseAt(n + 1), side, scale);
+      x = previous.x + b.x - a.x;
+      y = previous.y + b.y - a.y;
+    }
+    prints.push({ x, y, side, size: mark.scale * 244, contact });
+  }
+  for (let f = 0; f < endFrame; f++) {
+    const n = phases[f];
+    const pose = poseAt(n);
+    const point = route[f];
+    point.pose = pose;
+    if (n <= 104) continue;
+    const index = Math.floor((n - 104) / 16);
+    // Transfer the load during the three poses when both shoes touch.
+    const weight = index === 0 ? 1 : ramp(0, 3, (n - 104) % 16);
+    const lock = (mark, amount) => {
+      const offset = sole(pose, mark.side, point.scale);
+      point.x += (mark.x - offset.x) * amount;
+      point.y += (mark.y - offset.y) * amount;
+    };
+    point.x = 0;
+    point.y = 0;
+    if (weight < 1) lock(prints[index - 1], 1 - weight);
+    if (weight > 0) lock(prints[index], weight);
+  }
+}
+
+function contactShadow(pose, side) {
+  const { x, y, air, yaw } = sole(pose, side, 1);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(-depthScale * Math.cos(yaw), Math.sin(yaw)));
+  ctx.scale(13 + 10 * Math.abs(Math.sin(yaw)) + 5 * air, 6.5 + 3 * air);
+  const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  shade.addColorStop(0, 'rgba(48, 30, 17, 0.74)');
+  shade.addColorStop(0.48, 'rgba(48, 30, 17, 0.38)');
+  shade.addColorStop(1, 'rgba(48, 30, 17, 0)');
+  ctx.globalAlpha *= 1 - 0.87 * air;
+  ctx.fillStyle = shade;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
+
 const shadow = document.createElement('canvas');
 shadow.width = tileWidth / 2;
 shadow.height = tileHeight / 2;
 const shade = shadow.getContext('2d');
 let lastPose = -1;
 function paintFigure(f) {
-  // Loop the stride on the straight stretch, play the turn once, then
-  // repeat its last stride facing the new direction until she is out of view.
-  let pose = f;
-  if (f >= 472) pose = 184 + (f - 472);
-  else if (f >= 408) pose = 152 + (f - 408);
-  else if (f >= 120) pose = 120 + Math.floor(stride);
-  else if (f === 0 || f === 53) pose = (f === 0 ? 216 : 248) + (Math.round(restPhase) % 32);
+  const { x, y, scale } = route[f];
+  let pose = route[f].pose;
+  if (f === 0 || f === 53) pose = (f === 0 ? 216 : 248) + (Math.round(restPhase) % 32);
   const sx = (pose % 20) * tileWidth;
   const sy = Math.floor(pose / 20) * tileHeight;
-  const [u, v, size] = roadPoint(position);
-  const h = shot.height * size;
-  const scale = h / 244;
   const distance = ramp(145, 442, f);
   const alpha = 1 - ramp(457, endFrame, f);
   ctx.save();
-  ctx.translate(shot.x + u * shot.width, shot.y + v * shot.height);
+  ctx.translate(x, y);
   ctx.scale(scale, scale);
   // Project this frame's silhouette away from the light, anchored at the soles.
   if (shade) {
@@ -273,8 +435,9 @@ function paintFigure(f) {
     ctx.drawImage(shadow, -tileWidth / 2, -soleY, tileWidth, tileHeight);
     ctx.restore();
   }
-  // The atlas includes a contact shadow for each shoe.
   ctx.globalAlpha = alpha;
+  contactShadow(pose, -1);
+  contactShadow(pose, 1);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     sheet,
@@ -332,16 +495,44 @@ function actionAt(f) {
   return f < endFrame ? 'bend' : 'gone';
 }
 
+// Let a suspended foot finish its step when the reader pauses. On resuming,
+// wait for the text to catch up to that foot, or respond to a reversal at once.
+function walkingTarget(dt) {
+  const movement = targetFrame - lastTarget;
+  lastTarget = targetFrame;
+  if (movement) {
+    pause = 0;
+    if (direction !== Math.sign(movement)) landing = 0;
+    direction = Math.sign(movement);
+  }
+  if (targetFrame < 120 || targetFrame >= 408) {
+    landing = 0;
+    return targetFrame;
+  }
+  if (landing && direction * (landing - targetFrame) > 0) return landing;
+  landing = 0;
+  if (Math.abs(position - targetFrame) > 0.5) return targetFrame;
+  pause += dt;
+  if (pause > 0.14) {
+    const next = prints.findIndex((mark) => mark.contact >= targetFrame);
+    const before = prints[next - 1].contact;
+    const after = prints[next].contact;
+    if (targetFrame - before > 3 && after - targetFrame > 0.5) {
+      landing = direction > 0 ? after : before;
+    }
+  }
+  return landing || targetFrame;
+}
+
 function farewell(dt) {
   if (!ready || !ctx) return;
   if (reduced.matches) {
     restPhase = 0;
-    stride = 0;
     position = { title: 0, year: 48, road: 216, person: 408 }[scene] ?? endFrame;
   } else {
     // Let a tap on the first stanza finish the gesture at a natural pace.
     // A long jump or a backwards scroll catches up without a playback queue.
-    const delta = targetFrame - position;
+    const delta = walkingTarget(dt) - position;
     const resting = Math.round(position) === 0 || Math.round(position) === 53;
     if (resting && Math.abs(delta) < 0.5) {
       restPhase = (restPhase + dt * 8) % 32;
@@ -354,24 +545,18 @@ function farewell(dt) {
     // next stanza is already in view, follow it without a playback backlog.
     const distance = Math.abs(delta);
     const gesture = delta > 0 && targetFrame <= 55;
-    const pace = gesture ? 25 : delta < 0 ? 48 : position < 104 ? 27 : 35;
-    const follow = gesture ? 0 : distance * (1 - Math.exp(-(delta < 0 ? 9 : 6.5) * dt));
+    const pace = gesture || landing ? 25 : delta < 0 ? 48 : position < 104 ? 27 : 35;
+    const follow = gesture || landing ? 0 : distance * (1 - Math.exp(-(delta < 0 ? 9 : 6.5) * dt));
     // Keep the release of her hand legible on a one-stanza flick.
     let step = Math.max(pace * dt, follow);
     if (delta > 0 && position < 104 && targetFrame <= 230) {
       const hesitate = ramp(65, 71, position) * (1 - ramp(76, 81, position));
-      step = Math.min(step, dt * (109 - 68 * hesitate));
+      step = Math.min(step, dt * (64 - 36 * hesitate));
+    } else if (delta > 0 && targetFrame <= 230) {
+      step = Math.min(step, dt * 80);
     }
     const change = restPhase ? 0 : Math.sign(delta) * Math.min(distance, step);
     position += change;
-    // During a fast scroll keep the leg cycle slower than the camera travel.
-    settledFor = change === 0 ? settledFor + dt : 0;
-    if (position < 120 || position >= 408) stride = 0;
-    else if (settledFor > 0.12) {
-      // Finish placing the raised foot before resting, without advancing the path.
-      const phase = stride % 16;
-      if (phase < 8 || phase > 11) stride = (stride + Math.min(19 * dt, (24 - phase) % 16)) % 32;
-    } else stride = (stride + Math.max(-30 * dt, Math.min(30 * dt, change)) + 32) % 32;
   }
   const f = Math.round(position);
   const action = actionAt(f);
@@ -383,7 +568,6 @@ replay.addEventListener('click', () => {
   document.querySelector('#stanza-year').scrollIntoView({ behavior: 'instant' });
   position = 0;
   updateSeason(0);
-  stride = 0;
   restPhase = 0;
   sound.focus({ preventScroll: true });
   readPosition();
@@ -465,16 +649,12 @@ function blade(x, y, size, angle, t, light, alpha, flat = 1) {
 // The same surveyed path drives the soles, the marks they leave and the
 // leaves that come to rest there. Scrubbing back uncovers the same prints.
 function paintTrail(f) {
-  for (let i = 0; i < 18; i++) {
-    const contact = 120 + i * 16;
-    if (f < contact + 4) break;
-    const [u, v, h] = roadPoint(contact);
-    const side = i % 2 ? 1 : -1;
-    const size = h * shot.height;
-    const x = shot.x + shot.width * u + side * size * 0.037;
-    const y = shot.y + shot.height * v - side * size * 0.005;
-    const cover = ramp(388 + i * 3, 460 + i * 2, f);
-    const strength = ramp(contact + 4, contact + 18, f) * (1 - cover);
+  for (let i = 0; i + 2 < prints.length; i++) {
+    const { x, y, size, side } = prints[i + 1];
+    const release = prints[i + 2].contact;
+    if (release > 408 || f < release) break;
+    const cover = ramp(388 + i * 2, 460 + i * 1.5, f);
+    const strength = ramp(release + 2, release + 9, f) * (1 - cover);
     if (strength) {
       ctx.save();
       ctx.translate(x, y);
@@ -484,7 +664,7 @@ function paintTrail(f) {
       ctx.beginPath();
       ctx.ellipse(0, -0.32, 0.37, 0.68, 0, 0, Math.PI * 2);
       ctx.ellipse(0.045 * side, 0.65, 0.27, 0.32, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(63,36,20,.38)';
+      ctx.fillStyle = 'rgba(63,36,20,.27)';
       ctx.fill();
       ctx.lineWidth = 0.086;
       ctx.strokeStyle = 'rgba(255,222,158,.27)';
@@ -679,6 +859,10 @@ function resize() {
   const rect = landscape.getBoundingClientRect();
   const box = stage.getBoundingClientRect();
   shot = { x: rect.left - box.left, y: rect.top - box.top, width: rect.width, height: rect.height };
+  if (!shot.height || !shot.width) return;
+  landing = 0;
+  pause = 0;
+  surveyRoad();
   width = stage.clientWidth;
   height = stage.clientHeight;
   if (ctx) {

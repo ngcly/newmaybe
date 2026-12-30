@@ -153,10 +153,10 @@ function inscribe(p) {
   const writing = p >= arrives.at(-1);
   if (!writing || reduced.matches) inkStart = null;
   else if (inkStart === null) inkStart = clock;
-  const fade = ease(0, 0.058, p);
+  const fade = ease(0, entrance, p);
   header.style.opacity = 1 - fade;
   header.style.translate = '0 ' + -fade * 3 + 'vh';
-  enter.hidden = p > 0.032;
+  enter.hidden = p > entrance;
   columns.forEach((column, i) => {
     const gone = i < departs.length && p > departs[i];
     column.classList.toggle('gone', gone);
@@ -237,13 +237,13 @@ function resize() {
 
 // Each frame is projected at its own distance. The closer views keep the
 // hand, bamboo ribs and folds sharp as the umbrellas pass one another.
-// Frames -64 through -1 approach from the distant bend. Frame 0 starts
-// the original five stride cycles, so the feet keep their phase at the join.
+// The watercolour rig turns into the alley in frames 0..57, meets the
+// reader's eyes in 198..213, and passes on the left in 220..259.
 const walkSheets = [
-  { image: new window.Image(), file: 'mist', start: -64, cols: 8, rows: 8 },
-  { image: new window.Image(), file: 'lilac', start: 0, cols: 10, rows: 8 },
-  { image: new window.Image(), file: 'near', start: 80, cols: 7, rows: 6 },
-  { image: new window.Image(), file: 'passing', start: 120, cols: 7, rows: 6 },
+  { image: new window.Image(), file: 'mist', start: 0, cols: 10, rows: 8 },
+  { image: new window.Image(), file: 'lilac', start: 80, cols: 10, rows: 10 },
+  { image: new window.Image(), file: 'near', start: 180, cols: 7, rows: 6 },
+  { image: new window.Image(), file: 'passing', start: 220, cols: 7, rows: 6 },
 ];
 const pose = document.createElement('canvas');
 pose.width = 560;
@@ -251,139 +251,219 @@ pose.height = 672;
 const brush = pose.getContext('2d');
 let drawnPose;
 
-// Blend adjacent projections on transparent paper. A slow scroll can stop
-// between two poses, with the support shoe still fixed to the same stone.
-function drawPose(position) {
+function drawPose(n) {
   if (!brush) return false;
-  // Avoid a double image in the eyes during the half-second glance.
-  if (position >= 80) position = Math.round(position);
-  if (drawnPose === position) return true;
+  if (drawnPose === n) return true;
+  const { image, start, cols, rows } = walkSheets.findLast((sheet) => n >= sheet.start);
+  if (!image.naturalWidth) return false;
   drawnPose = undefined;
   brush.clearRect(0, 0, pose.width, pose.height);
-  brush.globalCompositeOperation = 'lighter';
-  const first = Math.floor(position);
-  for (let n = first; n <= Math.ceil(position); n++) {
-    const { image, start, cols, rows } = walkSheets.findLast((sheet) => n >= sheet.start);
-    if (!image.naturalWidth) return false;
-    const sw = image.naturalWidth / cols,
-      sh = image.naturalHeight / rows;
-    const index = n - start;
-    brush.globalAlpha = 1 - Math.abs(position - n);
-    brush.drawImage(
-      image,
-      (index % cols) * sw,
-      Math.floor(index / cols) * sh,
-      sw,
-      sh,
-      0,
-      0,
-      pose.width,
-      pose.height,
-    );
-  }
-  // Atmospheric perspective lightens the ink without making the street
-  // visible through the figure. Close up, the original pigments take over.
-  if (position < 72) {
+  brush.globalCompositeOperation = 'source-over';
+  brush.globalAlpha = 1;
+  const sw = image.naturalWidth / cols,
+    sh = image.naturalHeight / rows;
+  const index = n - start;
+  brush.drawImage(
+    image,
+    (index % cols) * sw,
+    Math.floor(index / cols) * sh,
+    sw,
+    sh,
+    0,
+    0,
+    pose.width,
+    pose.height,
+  );
+  // Atmospheric rain-mist softens distant ink contrast without making her translucent.
+  if (n < 168) {
     brush.globalCompositeOperation = 'source-atop';
-    brush.globalAlpha =
-      0.84 * (1 - ease(firstPose, 72, position)) * (1 - 0.38 * ease(-16, 36, position));
-    brush.fillStyle = 'rgba(177, 195, 209, 1)';
+    brush.globalAlpha = 0.54 * (1 - ease(0, 168, n));
+    brush.fillStyle = 'rgb(176, 194, 208)';
     brush.fillRect(0, 0, pose.width, pose.height);
   }
-  drawnPose = position;
+  drawnPose = n;
   return true;
 }
 
+const entrance = 0.026;
 const departure = 0.384;
-const firstPose = walkSheets[0].start;
-const lastPose = 159;
+const lastPose = 259;
+const walkKnots = [
+  [entrance, 0],
+  [0.084, 55],
+  [0.145, 112],
+  [0.25, 180],
+  [0.296, 198],
+  [0.323, 213],
+  [departure, lastPose],
+];
+const knotSlopes = walkKnots.map(([p, n], i, arr) => {
+  if (i === 0) return (arr[1][1] - n) / (arr[1][0] - p);
+  if (i === arr.length - 1) return (n - arr[i - 1][1]) / (p - arr[i - 1][0]);
+  const s0 = (n - arr[i - 1][1]) / (p - arr[i - 1][0]);
+  const s1 = (arr[i + 1][1] - n) / (arr[i + 1][0] - p);
+  return (2 * s0 * s1) / (s0 + s1);
+});
 
-// The distant doorway is a finite distance away. The steps compress
-// beyond the junction, then follow the stone paving towards the reader.
-function perspectiveAt(n) {
-  return 1 / (7.42 - (5.69 * n) / lastPose + 0.00081 * Math.max(0, 85 - n) ** 2);
+function poseAtProgress(p) {
+  if (p <= entrance) return 0;
+  if (p >= departure) return lastPose;
+  let i = 1;
+  while (i < walkKnots.length - 1 && p > walkKnots[i][0]) i++;
+  const [p0, n0] = walkKnots[i - 1];
+  const [p1, n1] = walkKnots[i];
+  const span = p1 - p0;
+  const t = (p - p0) / span;
+  const t2 = t * t,
+    t3 = t2 * t;
+  return (
+    (2 * t3 - 3 * t2 + 1) * n0 +
+    (t3 - 2 * t2 + t) * span * knotSlopes[i - 1] +
+    (-2 * t3 + 3 * t2) * n1 +
+    (t3 - t2) * span * knotSlopes[i]
+  );
 }
-function lateralAt(n) {
-  return (-0.04 * n) / lastPose - 0.835 * ease(-4, 109, n);
+
+// The rig and the stones use the same camera. Each foot stays at its
+// mid-stance world coordinate while the hips move over it. The canvas zoom
+// applies to both, including when scrolling backwards.
+function depth(n) {
+  return 2.96 + 0.033 * (204 - n) + 0.00042 * Math.max(0, 195 - n) ** 2;
 }
-function scaleAt(n) {
-  return perspectiveAt(n) * (1 + 0.48 * ease(89, 170, n));
+function track(n) {
+  return (
+    2.05 * (1 - ease(-6, 57, n)) - 0.74 * ease(47, 181, n) - 0.00044 * Math.max(0, n - 207) ** 2
+  );
+}
+
+// Occlude behind the painted plaster wall at the distant bend so her parasol
+// rim emerges first, followed by her turning figure stepping into the lane.
+const cornerClipWide = [
+  [0, 0],
+  [0.382, 0],
+  [0.395, 0.418],
+  [0.406, 0.428],
+  [0.401, 0.454],
+  [0.4175, 0.463],
+  [0.4175, 0.531],
+  [0.433, 0.558],
+  [1, 0.59],
+  [1, 1],
+  [0, 1],
+];
+const cornerClipTall = [
+  [0, 0],
+  [0.735, 0],
+  [0.738, 0.376],
+  [0.7565, 0.39],
+  [0.7565, 0.478],
+  [0.786, 0.504],
+  [1, 0.54],
+  [1, 1],
+  [0, 1],
+];
+
+function clipDistantCorner(n) {
+  const { x, y, w, h } = street;
+  const poly = tall ? cornerClipTall : cornerClipWide;
+  // Release the far wall only after the umbrella has rounded the corner.
+  const clearance = h * 0.08 * ease(44, 64, n);
+  ctx.beginPath();
+  for (let i = 0; i < poly.length; i++) {
+    const px = x + poly[i][0] * w + (poly[i][0] > 0 ? clearance : 0),
+      py = y + poly[i][1] * h;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.clip();
 }
 
 function passerby(p) {
-  if (p <= 0 || p >= departure) return;
-  const position = mix(firstPose, lastPose, p / departure);
-  if (!drawPose(position)) return;
+  if (p <= entrance || p >= departure) return;
+  const position = poseAtProgress(p);
+  // Advance the projection and the painted joints on the same frame.
+  const n = Math.round(position);
   const { x, y, w, h } = street;
-  const t = position / lastPose;
-  const bend = ease(firstPose, 56, position);
-  const horizon = y + (tall ? mix(0.441, 0.48, bend) : mix(0.51, 0.513, bend)) * h;
-  const vanishingX = x + (tall ? mix(0.744, 0.691, bend) : mix(0.409, 0.399, bend)) * w;
-  const focal = (tall ? 0.594 : 0.758) * h;
-  const ground = focal * scaleAt(position);
-  // The painted doorway gives the figure a larger apparent height at
-  // the cross street. Keep the footfalls on their original paving stones.
-  const junction = ease(-18, 38, position) * (1 - ease(38, 105, position));
-  const unit = ground + h * (tall ? 0.024 : 0.033) * junction;
-  const inset = 0.53 * ease(0.57, 1, t);
-  const across = tall ? Math.min(0.78, (width / height) * 1.54) : 0.94;
-  // She has already yielded the centre of the lane before she looks up.
-  // As she passes the viewer, carry the edge of the parasol out of frame.
-  const exit = Math.max(0, (position - 92) / (lastPose - 92)) ** 4.5;
-  const travel = vanishingX + (0.56 + lateralAt(lastPose) * across) * focal * scaleAt(lastPose);
-  const center = vanishingX + lateralAt(position) * ground * across - exit * travel;
-  const left = center - (640 / 560 + inset) * unit;
-  const feet = horizon + 1.44 * ground;
-  const soleOffset = 2.37 * unit;
-  const top = feet - soleOffset;
-  const dw = (unit * 640) / 280,
-    dh = (unit * 768) / 280;
-  const ripples = ease(-18, 55, position);
+  const origin = x + (tall ? 0.716 : 0.4) * w;
+  const horizon = y + (tall ? 0.432 : 0.488) * h;
+  const unitAt = (at) => ((tall ? 0.69 : 0.76) * h) / depth(at);
+  const unit = unitAt(n);
+  // The original 640 × 768 drawing has 280 units per metre. Its ground
+  // origin is offset to leave room for the left edge of the canopy.
+  const dw = (640 / 280) * unit;
+  const dh = (768 / 280) * unit;
+  const inset = 320 / 280 + 0.19;
+  const overhang = origin + (track(lastPose) + 640 / 280 - inset) * unitAt(lastPose);
+  const exit = Math.max(0, overhang + 1) * ease(226, lastPose, n);
+  const left = origin + (track(n) - inset) * unit - exit;
+  const top = horizon - 0.93 * unit;
+  if (left > width || left + dw < 0 || !drawPose(n)) return;
 
+  const ripples = ease(38, 91, position);
+  const step = Math.floor((n - 4) / 16);
+  const strike = 4 + step * 16;
+  // The nearest toe is the reflection line. Let the other shoe take over
+  // as it swings past, before the next heel lands.
+  const feet = horizon + 1.44 * unitAt(strike + 11 + 16 * ease(10, 16, n - strike));
   ctx.save();
+  if (n < 64) clipDistantCorner(n);
+
+  // Wet-stone reflection broken by raindrops and breeze.
   if (feet < height && ripples > 0) {
     const { width: sw, height: sh } = pose;
-    const sole = (soleOffset / dh) * sh;
-    const step = sh / 80;
-    for (let j = 0; j + step <= sole; j += step) {
+    const sole = Math.min(sh, ((feet - top) / dh) * sh);
+    const strip = sh / 96;
+    for (let j = 0; j + strip <= sole; j += strip) {
       const depth = j / sole;
-      const dy = ((j * dh) / sh) * 0.87;
+      const dy = ((j * dh) / sh) * 0.86;
       if (feet + dy > height) break;
       const r = clock * 3 + depth * 38;
-      const dx = (Math.sin(r) + 0.65 * Math.cos(2.7 * r) + Math.sin(j * 2.7)) * (1 + depth * 5);
-      ctx.globalAlpha = ripples * (0.48 - 0.35 * depth) * (0.85 + 0.15 * Math.cos(j * 1.3));
+      const dx = (Math.sin(r) + 0.65 * Math.cos(2.7 * r) + Math.sin(j * 2.7)) * (1 + depth * 4.5);
+      ctx.globalAlpha = ripples * (0.5 - 0.36 * depth) * (0.85 + 0.15 * Math.cos(j * 1.3));
       ctx.drawImage(
         pose,
         0,
-        sole - j - step,
+        sole - j - strip,
         sw,
-        step,
+        strip,
         left + dx,
         feet + dy,
         dw,
-        ((step * dh) / sh) * 0.87 + 0.5,
+        ((strip * dh) / sh) * 0.86 + 0.5,
       );
     }
   }
-  // Two restrained rings stay on the stones where the heels landed. Each
-  // step lasts 16 frames, and the heel is 23 cm ahead of the hips on contact.
-  const steps = position / 16;
-  const heel = Math.floor(steps);
-  for (let i = heel; i >= Math.max(0, heel - 1); i--) {
-    const age = (steps - i) / 1.72;
-    if (age >= 1) continue;
-    const contact = i * 16;
-    const scale = (focal * scaleAt(contact)) / (1 - 0.23 * perspectiveAt(contact));
-    const shoe =
-      (lateralAt(contact) +
-        (i % 2 ? 0.05 : -0.05) -
-        0.055 * ease(-8, 48, contact) -
-        0.033 * ease(85, 140, contact)) *
-      scale;
-    ctx.globalAlpha = ripples * (1 - ease(95, 128, position));
-    ring(vanishingX + shoe * across, horizon + 1.44 * scale, unit * 0.26, age, 0.59);
+
+  // Heel strikes start on frame 4, alternating every 16 frames. Each foot
+  // supports the body for 20 frames, with four frames of double support.
+  for (let i = step; i >= Math.max(2, step - 1); i--) {
+    const contact = 4 + i * 16;
+    const age = position - contact;
+    if (age < 0 || age >= 28) continue;
+    const mid = contact + 7;
+    const scale = unitAt(mid);
+    const xFoot = origin + (track(mid) + (i % 2 ? 0.054 : -0.054)) * scale;
+    const yFoot = horizon + 1.44 * scale;
+    if (yFoot > height + 4) continue;
+    if (age < 20) {
+      ctx.save();
+      ctx.globalAlpha = ripples * (1 - ease(14, 20, age));
+      ctx.translate(xFoot, yFoot);
+      ctx.scale(1, 0.36);
+      const radius = Math.max(3, scale * 0.105);
+      const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+      shade.addColorStop(0, 'rgba(20, 27, 35, 0.61)');
+      shade.addColorStop(1, 'rgba(24, 32, 42, 0)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      ctx.restore();
+    }
+    ctx.globalAlpha = ripples;
+    ring(xFoot, yFoot, scale * 0.27, age / 28, 0.58);
   }
-  ctx.globalAlpha = ease(firstPose, -37, position);
+
+  ctx.globalAlpha = 1;
   ctx.drawImage(pose, left, top, dw, dh);
   ctx.restore();
 }
@@ -661,8 +741,9 @@ function paint(dt) {
   lilac(p);
 }
 function drawFrame(time) {
-  if (time - lastTime >= (target !== progress && progress < departure ? 15 : 30)) {
-    const dt = Math.min(0.13, (time - lastTime) / 1000);
+  const elapsed = time - lastTime;
+  if (elapsed >= (target !== progress ? 1 : 30)) {
+    const dt = Math.min(0.08, elapsed / 1000);
     clock += dt;
     lastTime = time;
     wind *= Math.exp(-dt * 3.2);
@@ -672,10 +753,17 @@ function drawFrame(time) {
       // exponentially, without queuing the intermediate stanzas.
       const distance = Math.abs(delta);
       const gaze = ease(0.288, 0.296, progress) * (1 - ease(0.314, 0.327, progress));
-      const gait = mix(0.058, 0.039, gaze) + 0.068 * ease(0.38, 0.435, progress);
+      const gait = mix(0.048, 0.033, gaze) + 0.072 * ease(0.38, 0.435, progress);
       const rate = delta < 0 ? 9 : 6.6;
       const catchUp = Math.max(0, distance - 0.013) * (1 - Math.exp(-rate * dt));
-      const step = Math.max(gait * dt, catchUp);
+      // Give the rim and the turn time to read on the first-stanza link.
+      // Larger skips and reverse scrolling still reach their destination promptly.
+      let step = Math.max(gait * dt, catchUp);
+      if (delta > 0 && target < 0.17 && progress < 0.145) {
+        const rateIn =
+          mix(0.098, 0.041, ease(0, entrance, progress)) + 0.029 * ease(0.075, 0.122, progress);
+        step = Math.min(step, dt * rateIn);
+      }
       progress += Math.sign(delta) * Math.min(distance, step);
       compose(progress);
     }
@@ -954,11 +1042,13 @@ window.addEventListener('pagehide', () => {
 });
 
 root.classList.add('js');
-for (const { image, file } of walkSheets) {
+resize();
+// A slow or failed sheet must never block another part of the walk.
+for (const { image, file, start } of walkSheets) {
+  image.fetchPriority = start >= 180 === target >= 0.22 ? 'auto' : 'low';
   image.onload = () => paint(0);
   image.src = './assets/' + file + '.webp';
 }
-resize();
 progress = reduced.matches ? stillAt(target) : target;
 compose(progress);
 updateMotion();
