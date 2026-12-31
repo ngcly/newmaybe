@@ -1,8 +1,8 @@
-import { fetchFreeAI } from '@newmaybe/ai-client/free-ai';
+import { generate } from '../lib/generate';
+import type { ReserveTurn } from '../hooks/useFreeTurns';
 import { useState, useRef } from 'react';
 import { useRequestSession } from '../hooks/useRequestSession';
 import { type ProviderType } from '../types';
-import { createGeminiRequest, readAIResponse, fitMessagesToCharBudget } from '@newmaybe/ai-client';
 import { localIsoDate } from '@newmaybe/content/authoring';
 
 interface CapturePadProps {
@@ -11,8 +11,7 @@ interface CapturePadProps {
   apiKey: string;
   customBaseUrl: string;
   onUse: (text: string) => void;
-  available: () => boolean;
-  used: () => void;
+  reserveFreeTurn: ReserveTurn;
 }
 
 const CAPTURE_DRAFT_KEY = 'newmaybe_ai_capture_draft';
@@ -37,8 +36,7 @@ export default function CapturePad({
   apiKey,
   customBaseUrl,
   onUse,
-  available,
-  used,
+  reserveFreeTurn,
 }: CapturePadProps) {
   const [draft, setDraft] = useState(loadCaptureDraft);
   const draftRef = useRef(draft);
@@ -62,15 +60,10 @@ export default function CapturePad({
 
   const handleGenerate = async () => {
     if (!input.trim()) return;
-    if (provider === 'free' && !available()) {
-      setError('今天的免费额度已用完。');
-      return;
-    }
     const requestSession = begin();
     if (!requestSession) return;
     setIsLoading(true);
     setError(null);
-    updateDraft({ output: '' });
 
     const todayStr = localIsoDate();
 
@@ -104,82 +97,30 @@ connections: []
         { role: 'user', content: `请将以下想法格式化为 Markdown 笔记：\n\n${input}` },
       ];
 
-      let generatedText = '';
-
-      if (provider === 'free' || provider === 'openai') {
-        const cleanBaseUrl =
-          provider === 'openai'
-            ? (customBaseUrl || 'https://api.openai.com/v1').replace(/\/$/, '')
-            : '';
-        const endpoint = provider === 'free' ? '/api/chat' : `${cleanBaseUrl}/chat/completions`;
-
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (provider === 'openai') {
-          headers['Authorization'] = `Bearer ${apiKey}`;
-        }
-
-        const body =
-          provider === 'free'
-            ? JSON.stringify({ messages: fitMessagesToCharBudget(promptHistory) })
-            : JSON.stringify({
-                model,
-                messages: promptHistory,
-                stream: false,
-              });
-
-        const res = await (provider === 'free' ? fetchFreeAI : fetch)(endpoint, {
-          method: 'POST',
+      const cleaned = await generate(
+        {
+          provider,
+          apiKey,
+          model,
+          baseUrl: customBaseUrl,
+          mode: 'capture_md',
+          stream: false,
           signal: requestSession.signal,
-          headers,
-          body,
-        });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error?.message || errData.error || '接口请求失败');
-        }
-
-        generatedText = await readAIResponse(res);
-      } else if (provider === 'gemini') {
-        const request = createGeminiRequest(customBaseUrl, model, apiKey);
-        const res = await fetch(request.url, {
-          method: 'POST',
-          signal: requestSession.signal,
-          headers: request.headers,
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: `请将以下想法格式化为 Markdown 笔记：\n\n${input}` }],
-              },
-            ],
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok || data.error) {
-          throw new Error(data.error?.message || 'Gemini 接口调用出错');
-        }
-        generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      }
-
-      // Clean markdown code fence formatting if the LLM outputted them anyway
-      let cleaned = generatedText.trim();
-      if (cleaned.startsWith('```markdown')) {
-        cleaned = cleaned.slice(11).trim();
-      } else if (cleaned.startsWith('```')) {
-        cleaned = cleaned.slice(3).trim();
-      }
-      if (cleaned.endsWith('```')) {
-        cleaned = cleaned.slice(0, -3).trim();
-      }
-
+          messages: promptHistory,
+        },
+        reserveFreeTurn,
+        (value) =>
+          value
+            .trim()
+            .replace(/^`{3}(?:markdown|md)?\s*/i, '')
+            .replace(/`{3}$/, ''),
+      );
       if (!requestSession.isCurrent()) return;
-      if (provider === 'free') used();
       updateDraft({ output: cleaned });
     } catch (err: unknown) {
       if (!requestSession.isCurrent()) return;
       const errMsg = err instanceof Error ? err.message : String(err);
-      setError(`捕获失败：${errMsg}。请确认您的 API 密钥设置正确。`);
+      setError(errMsg);
     } finally {
       if (requestSession.finish()) setIsLoading(false);
     }
@@ -273,16 +214,17 @@ connections: []
             )}
           </div>
 
+          {error && (
+            <p role="alert" className="text-xs text-[var(--cinnabar-text)]">
+              {error} {output && '已保留上一次的笔记。'}
+            </p>
+          )}
           <div className="flex-grow min-h-[300px] border border-[var(--line)] bg-[var(--paper-deep)] rounded p-4 overflow-y-auto select-text relative">
             {isLoading ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center space-y-2 text-[var(--ink-soft)]">
                 <span className="w-6 h-6 border-2 border-[var(--ochre)] border-t-transparent rounded-full animate-spin" />
                 <span className="text-xs">AI 正在提炼语义，构建 YAML Frontmatter...</span>
               </div>
-            ) : error ? (
-              <p className="text-xs text-[var(--cinnabar-text)] font-serif leading-relaxed">
-                {error}
-              </p>
             ) : output ? (
               <pre className="text-xs font-mono text-[var(--ink)] leading-relaxed whitespace-pre-wrap select-all selection:bg-[var(--ochre)] selection:text-[var(--paper)]">
                 {output}

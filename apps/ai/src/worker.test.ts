@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fitMessagesToCharBudget } from '@newmaybe/ai-client';
+import { fitMessagesToCharBudget, readAIResponse } from '@newmaybe/ai-client';
 import worker, { validateMessages, type Env } from './worker';
 
 describe('validateMessages', () => {
@@ -41,7 +41,7 @@ function env(): Env {
         async () =>
           new ReadableStream({
             start(c) {
-              c.enqueue(new TextEncoder().encode('data: {"response":"ok"}\n\n'));
+              c.enqueue(new TextEncoder().encode('data: {"response":"ok"}\n\ndata: [DONE]\n\n'));
               c.close();
             },
           }),
@@ -68,6 +68,137 @@ const request = (
     },
     body,
   });
+
+describe('Workers AI model routing', () => {
+  function stream(data: string) {
+    return new Response(data).body!;
+  }
+  function chat(bindings: Env, mode = 'garden_chat') {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          success: true,
+          hostname: 'ai.newmaybe.com',
+          action: 'free_ai',
+        }),
+      ),
+    );
+    return worker.fetch(
+      request(
+        JSON.stringify({
+          mode,
+          model: 'user-controlled',
+          messages: [{ role: 'user', content: '写一首小诗' }],
+        }),
+      ),
+      bindings,
+    );
+  }
+  it.each([
+    ['garden_chat', 1536],
+    ['studio_prompt', 256],
+    ['study_critique', 1024],
+    ['capture_md', 1024],
+    ['ego_mirror', 1536],
+  ] as const)('uses Gemma for %s with its existing token cap', async (mode, limit) => {
+    const bindings = env();
+    const response = await chat(bindings, mode);
+    expect(await readAIResponse(response)).toBe('ok');
+    expect(bindings.AI.run).toHaveBeenCalledExactlyOnceWith(
+      '@cf/google/gemma-4-26b-a4b-it',
+      expect.objectContaining({
+        stream: true,
+        max_tokens: limit,
+        chat_template_kwargs: { enable_thinking: false },
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+  it.each([
+    ['rejection', null],
+    ['empty answer', 'data: {"response":"  "}\n\ndata: [DONE]\n\n'],
+    [
+      'reasoning only',
+      'data: {"choices":[{"delta":{"reasoning":"private"},"finish_reason":"length"}]}\n\n',
+    ],
+    ['error event', 'event: error\ndata: {"message":"private"}\n\n'],
+    ['broken frame', 'data: {\n\n'],
+  ])('tries one independent model before visible output on %s', async (_, data) => {
+    const bindings = env();
+    const run = vi.mocked(bindings.AI.run);
+    if (data === null) run.mockRejectedValueOnce(new Error('private'));
+    else run.mockResolvedValueOnce(stream(data));
+    const response = await chat(bindings, 'studio_prompt');
+    expect(await readAIResponse(response)).toBe('ok');
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[1][0]).toBe('@cf/zai-org/glm-4.7-flash');
+    expect(run.mock.calls[1][1]).toEqual({ ...run.mock.calls[0][1], temperature: 0.35 });
+    expect(bindings.BURST_LIMITER?.limit).toHaveBeenCalledTimes(1);
+  });
+  it('bounds time to first text without reusing the aborted signal on fallback', async () => {
+    vi.useFakeTimers();
+    try {
+      const bindings = env();
+      const run = vi.mocked(bindings.AI.run);
+      run.mockImplementationOnce(
+        async (_, __, { signal }) =>
+          new ReadableStream({
+            start(c) {
+              signal.addEventListener('abort', () => c.error(signal.reason));
+            },
+          }),
+      );
+      const pending = chat(bindings);
+      await vi.advanceTimersByTimeAsync(15001);
+      expect(await readAIResponse(await pending)).toBe('ok');
+      expect(run.mock.calls[0][2].signal.aborted).toBe(true);
+      expect(run.mock.calls[1][2].signal.aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('forwards only visible deltas, even before the upstream closes', async () => {
+    const bindings = env();
+    let upstream!: ReadableStreamDefaultController<Uint8Array>;
+    vi.mocked(bindings.AI.run).mockResolvedValueOnce(
+      new ReadableStream({
+        start(c) {
+          upstream = c;
+          c.enqueue(
+            new TextEncoder().encode(
+              'data: {"choices":[{"delta":{"reasoning":"private"}}]}\n\ndata: {"choices":[{"delta":{"content":"先"}}]}\n\n',
+            ),
+          );
+        },
+      }),
+    );
+    const response = await chat(bindings);
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    expect((await reader.read()).value).toBe('data: {"response":"先"}\n\n');
+    upstream.enqueue(new TextEncoder().encode('data: {"response":"后"}\n\ndata: [DONE]\n\n'));
+    upstream.close();
+    expect((await reader.read()).value).toBe('data: {"response":"后"}\n\n');
+    expect((await reader.read()).value).toContain('[DONE]');
+  });
+  it('never splices a retry onto an interrupted partial answer', async () => {
+    const bindings = env();
+    vi.mocked(bindings.AI.run).mockResolvedValueOnce(
+      stream('data: {"response":"部分"}\n\nevent: error\ndata: {"message":"private"}\n\n'),
+    );
+    const response = await chat(bindings);
+    await expect(readAIResponse(response)).rejects.toThrow('AI 回复中断，请重试。');
+    expect(bindings.AI.run).toHaveBeenCalledOnce();
+  });
+  it('fails closed when neither model yields text', async () => {
+    const bindings = env();
+    vi.mocked(bindings.AI.run).mockRejectedValue(new Error('private'));
+    const response = await chat(bindings);
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain('private');
+    expect(bindings.AI.run).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('free AI abuse controls', () => {
   it('publishes only public challenge configuration', async () => {

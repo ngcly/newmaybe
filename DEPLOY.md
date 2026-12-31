@@ -84,10 +84,25 @@ npx wrangler d1 migrations apply newmaybe-club-db --remote --config apps/club/wr
 
 ### 模型回退策略
 
-服务端依次尝试以下模型：
+园丁、灵感笔记、Studio 灵感和 Study 点评共用 `apps/ai/src/inference.ts` 中的服务端配置。
+主模型为 `@cf/google/gemma-4-26b-a4b-it`，备用为 `@cf/zai-org/glm-4.7-flash`。
+两者均关闭思考输出，保留各调用模式的输出上限。首段正文前调用失败、空回复或等待 15 秒仍无正文时，
+Worker 尝试一次备用模型。已输出正文后中断会提示重试，取消请求不会触发切换。
+主备推理各自消耗 Cloudflare 额度。浏览器只对一次成功完成的免费问答扣一次本机次数。
 
-1. `@cf/meta/llama-3.1-8b-instruct`
-2. `@cf/meta/llama-3.1-8b-instruct-fast`（主模型调用失败时自动回退）
+### 园丁评测
+
+在仓库根目录运行 `npm run eval:garden -w apps/ai` 离线检查题目路由、消息和评分规则。
+CI 只运行离线检查。若要核对模型输出，在本地环境提供 `CLOUDFLARE_ACCOUNT_ID` 和具有 Workers AI
+推理权限的 `CLOUDFLARE_API_TOKEN`，按需运行以下命令。
+
+```bash
+npm run eval:garden:live -w apps/ai -- primary
+npm run eval:garden:live -w apps/ai -- fallback
+```
+
+每次只请求指定模型，使用八道固定的虚构题，每题最多生成 256 tokens。真实评测消耗 Workers AI 额度，
+不读取访客会话或私人草稿。查看每道题的回答与人工复核要点，自动评分仅覆盖可核对的文字、数字和格式约束。
 
 ### 自定义 API 接入（读者自选）
 

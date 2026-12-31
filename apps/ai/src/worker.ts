@@ -8,22 +8,14 @@ import {
   type SecurityEnv,
 } from './security';
 
-interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
+import { infer, type WorkersAI, type ChatMessage } from './inference';
 
 interface RateLimitResult {
   success: boolean;
 }
 
 export interface Env extends SecurityEnv {
-  AI: {
-    run: (
-      model: string,
-      input: { messages: ChatMessage[]; stream: boolean; max_tokens: number },
-    ) => Promise<ReadableStream>;
-  };
+  AI: WorkersAI;
   BURST_LIMITER?: { limit: (options: { key: string }) => Promise<RateLimitResult> };
   RATE_LIMITER?: {
     limit: (options: { key: string }) => Promise<RateLimitResult>;
@@ -188,37 +180,7 @@ export default {
           : messages;
         const maxTokens = mode ? AI_MODE_MAX_TOKENS[mode] : MAX_TOKENS;
 
-        const primaryModel = '@cf/meta/llama-3.1-8b-instruct';
-        const fallbackModel = '@cf/meta/llama-3.1-8b-instruct-fast';
-
-        try {
-          const stream = await env.AI.run(primaryModel, {
-            messages: preparedMessages,
-            stream: true,
-            max_tokens: maxTokens,
-          });
-          return new Response(stream, {
-            headers: {
-              'Content-Type': 'text/event-stream',
-              'Cache-Control': 'no-cache',
-              ...cors,
-            },
-          });
-        } catch (primaryError) {
-          console.warn('Primary model failed, falling back to Llama-3.1-fast:', primaryError);
-          const stream = await env.AI.run(fallbackModel, {
-            messages: preparedMessages,
-            stream: true,
-            max_tokens: maxTokens,
-          });
-          return new Response(stream, {
-            headers: {
-              'Content-Type': 'text/event-stream',
-              'Cache-Control': 'no-cache',
-              ...cors,
-            },
-          });
-        }
+        return await infer(env.AI, preparedMessages, maxTokens, cors, request.signal);
       } catch (err: unknown) {
         const status = err instanceof SyntaxError ? 400 : err instanceof RangeError ? 413 : 503;
         if (status === 503) {

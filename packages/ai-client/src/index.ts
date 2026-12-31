@@ -152,6 +152,16 @@ export async function readAIResponse(
   response: Response,
   onToken?: (token: string, accumulated: string) => void,
 ): Promise<string> {
+  let result = '';
+  for await (const token of streamAIText(response)) {
+    result += token;
+    onToken?.(token, result);
+  }
+  return result;
+}
+
+// The Worker also needs to distinguish visible text from an empty/failed stream.
+export async function* streamAIText(response: Response): AsyncGenerator<string> {
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as {
       error?: string | { message?: string };
@@ -168,8 +178,8 @@ export async function readAIResponse(
         typeof payload.error === 'string' ? payload.error : payload.error.message || 'AI 回复失败',
       );
     const text = extractText(payload);
-    if (text) onToken?.(text, text);
-    return text;
+    if (text) yield text;
+    return;
   }
 
   const reader = response.body?.getReader();
@@ -177,21 +187,17 @@ export async function readAIResponse(
 
   const decoder = new TextDecoder();
   let buffer = '';
-  let result = '';
   let eventName = '';
   let eventData: string[] = [];
   let completed = false;
 
-  const dispatch = (): boolean => {
+  const dispatch = (): string | null => {
     const data = eventData.join('\n').trim();
     const isError = eventName === 'error';
     eventName = '';
     eventData = [];
-    if (data === '[DONE]') {
-      completed = true;
-      return true;
-    }
-    if (!data) return false;
+    if (data === '[DONE]') return null;
+    if (!data) return '';
     let payload: AIResponsePayload;
     try {
       payload = JSON.parse(data) as AIResponsePayload;
@@ -202,20 +208,15 @@ export async function readAIResponse(
       const error = typeof payload.error === 'string' ? payload.error : payload.error?.message;
       throw new Error(error || payload.message || 'AI 回复失败，请重试。');
     }
-    const token = extractText(payload);
-    if (token) {
-      result += token;
-      onToken?.(token, result);
-    }
     if (payload.choices?.some((choice) => choice.finish_reason)) completed = true;
-    return false;
+    return extractText(payload);
   };
 
-  const consume = (line: string): boolean => {
+  const consume = (line: string): string | null => {
     if (!line) return dispatch();
     if (line.startsWith('event:')) eventName = line.slice(6).trim();
     if (line.startsWith('data:')) eventData.push(line.slice(5).replace(/^ /, ''));
-    return false;
+    return '';
   };
 
   try {
@@ -224,14 +225,15 @@ export async function readAIResponse(
       buffer += decoder.decode(chunk.value, { stream: !chunk.done });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';
+      if (chunk.done) lines.push(buffer, '');
       for (const line of lines) {
-        if (consume(line)) return result;
+        const token = consume(line);
+        if (token === null) return;
+        if (token) yield token;
       }
       if (chunk.done) {
-        if (buffer) consume(buffer);
-        dispatch();
         if (!completed) throw new Error('AI 回复意外中断，请重试。');
-        return result;
+        return;
       }
     }
   } finally {

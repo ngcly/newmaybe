@@ -1,11 +1,9 @@
-import {
-  buildRagPrompt,
-  exactMatches,
-  quoted,
-  retrieveRelevantDocs,
-  type ContentItem,
-} from '../utils/rag';
-import { club, directory, isTool, printIntent, siteTour, suggest, tools, type Tool } from './tools';
+import { buildRagPrompt, exactMatches, retrieveRelevantDocs, type ContentItem } from '../utils/rag';
+import { club, isTool, tools, type Tool } from './tools';
+import { AI_MAX_TOTAL_CHARS } from '@newmaybe/ai-client';
+import { promptFor } from './prompts';
+import { previousSources, toolQuestion } from './context';
+import { routeIntent } from './intent';
 import { books, chapterDoc, findChapter, publicJson, readingPlan, type Book } from './library';
 import type { Message, Thread, Reference, Print } from '../types';
 
@@ -16,40 +14,35 @@ const typeNames: Record<string, string> = {
   fragments: '念头',
   excerpts: '拾遗',
 };
-function reference(doc: ContentItem, q: string): Reference {
-  const text = doc.content.trim();
-  const phrase = quoted(q).find((part) => text.includes(part)) ?? q.trim();
-  const pos = Math.max(0, text.indexOf(phrase) - 90);
-  const start = text.length <= 700 ? 0 : pos;
-  const end = start + 700;
+function reference(doc: ContentItem, excerpt: string): Reference {
   return {
     type: typeNames[doc.type] ?? doc.type,
     title: doc.title,
     id: doc.id,
     url: doc.url,
     date: doc.author || doc.pubDate,
-    excerpt: (start ? '…' : '') + text.slice(start, end) + (text.length > end ? '…' : ''),
+    excerpt,
   };
 }
 function byIds(ids: string[], data: ContentItem[]) {
   return ids.flatMap((id) => data.filter((d) => d.id === id));
 }
 export function selectWorks(q: string, thread: Thread, corpus: ContentItem[]) {
+  if (toolQuestion(q)) return [];
   const exact = corpus.filter((doc) => exactMatches(q, doc));
   const pinned = byIds(thread.pins, corpus);
-  const recent = thread.messages
-    .slice()
-    .reverse()
-    .find((m) => m.role === 'assistant' && !m.failed);
-  const prior = byIds(recent?.references?.map((ref) => ref.id || '') ?? [], corpus);
-  let docs = Array.from(new Set([...pinned, ...exact]));
+  const prior = byIds(previousSources(q, thread), corpus);
+  // A comparison keeps the order in which the reader named the works.
+  const position = (doc: ContentItem) => (q.includes(doc.title) ? q.indexOf(doc.title) : Infinity);
+  exact.sort((a, b) => position(a) - position(b));
+  let docs = Array.from(new Set([...exact, ...pinned]));
   if (
-    !docs.length &&
-    /这[两几首篇部些本段句]|上[一面]篇|它|其中|刚才|结尾|开头|接着|还有呢|继续读|作[者品]|这首|第二首|第一首|类似|相似|再推荐|关联|下一篇/.test(
-      q,
-    )
-  )
+    !exact.length &&
+    prior.length &&
+    (!pinned.length || prior.every((doc) => pinned.includes(doc)))
+  ) {
     docs = prior;
+  }
   if (docs.length && /类似|关联|相似|再推荐|下一篇/.test(q)) {
     const related = byIds(
       docs.flatMap((d) => d.connections ?? []),
@@ -110,6 +103,7 @@ async function community(q: string, data: ContentItem[], previousIds: string[]) 
 export interface Turn {
   answer?: string;
   prompt: string;
+  candidates: Tool[];
   reading?: Thread['chapter'];
   result: Pick<Message, 'tools' | 'references' | 'print' | 'days' | 'manuscript'>;
 }
@@ -120,20 +114,35 @@ export async function prepare(
   library: Book[],
   indexError: boolean,
 ): Promise<Turn> {
-  // Route the instruction, not the words in a pasted manuscript.
-  const manuscript = input.match(/^([^：:\n]{0,80}(?:投稿|投给雅集)[^：:\n]*)[：:\n]\s*([\s\S]+)/);
-  const q = manuscript?.[1] ?? input;
   const previous = thread.messages
     .slice()
     .reverse()
     .find((m) => m.role === 'assistant' && !m.failed);
   const priorPrint = previous?.print;
-  let print = printIntent(q, priorPrint);
+  const intent = routeIntent(input, priorPrint);
+  const q = intent.query;
+  const priorSources = toolQuestion(q) ? [] : previousSources(q, thread);
+  const local = intent.kind !== 'answer';
+  let print = intent.print;
   const result: Turn['result'] = {};
-  let actions = suggest(q);
-  let docs = selectWorks(q, thread, corpus);
-  let extra = /\blin\b|林写|林的|newmaybe|网站/i.test(q)
-    ? '关于页介绍 newmaybe 用来安放文字与念头，new 指空白中的可能，maybe 代表不必给出答案。作者 Lin 在这里写随笔、记录观察、保留未完成的想法。不要编造 Lin 的个人信息。'
+  if (
+    /^(?:请问)?(?:你|AI\s*园丁)(?:是谁|能做(?:些)?什么|能帮我做(?:些)?什么)[?？。！! ]*$/i.test(
+      q.trim(),
+    )
+  ) {
+    return {
+      answer:
+        '我是 newmaybe 的 AI 园丁。你可以问我日常问题，发一段文字让我帮你改，或者挑一篇作品一起读。想找站内工具，直接说想做什么就好。',
+      candidates: [],
+      prompt: '',
+      result: { tools: ['writing', 'writer', 'library'] },
+    };
+  }
+  let actions = intent.tools;
+  let docs =
+    intent.kind === 'submit' || intent.kind === 'tour' ? [] : selectWorks(q, thread, corpus);
+  let extra = /\blin\b|林写|林的|newmaybe|这个网站|本站/i.test(q)
+    ? '关于页介绍 newmaybe 用来安放文字与念头，new 指空白中的可能，maybe 代表不必给出答案。作者 Lin 在这里写随笔、记录观察、保留未完成的想法。不要扮演 Lin 或编造他的个人信息。'
     : '';
   let answer: string | undefined;
   let reading: Thread['chapter'];
@@ -142,12 +151,14 @@ export async function prepare(
     thread.chapter &&
     !actions.includes('submit') &&
     !print &&
-    !siteTour(q) &&
+    intent.kind !== 'tour' &&
     (!thread.messages.length ||
-      /第.+[篇章回]|[上下]一[篇章回]|这[一部句话章节段篇本首里]|文中|原文|注释|释义|赏析|解读|^翻译一下|作者|继续读|一起读|接着读|[“「]/.test(
+      priorSources.some((id) => id.startsWith('study/')) ||
+      /第.+[篇章回]|[上下]一[篇章回]|这[一部句话章节段篇本首里]|文中|原文|注释|释义|赏析|解读|^翻译一下|结尾|开头|最后一段|上一句|作者|继续读|一起读|接着读|[“「]/.test(
         q,
       ));
   const plan =
+    local &&
     /计划|安排|每天|每日|打卡/.test(q) &&
     (knownBook ||
       /读书|阅读|读完|古文|古籍|古诗|唐诗|宋词|文言|研习|仿写|练笔/.test(q) ||
@@ -173,11 +184,17 @@ export async function prepare(
     plan ||
     /古文|古诗|古籍|《|书房|论语|庄子|逍遥游|唐诗|宋词|第.章/.test(q);
   const wantsOriginal = /出处|哪首|出自|找.*原文|读一读|打开|哪里写|给我原文|在哪篇/.test(q);
-  if (useBook && (!docs.length || followChapter || knownBook || plan)) {
+  if (
+    useBook &&
+    !print &&
+    intent.kind !== 'submit' &&
+    (!docs.length || followChapter || knownBook || plan)
+  ) {
     const shelf = library.length ? library : await books().catch(() => []);
     if (!shelf.length && (plan || followChapter || /书房|古籍|庄子|论语/.test(q))) {
       actions = ['library', 'path'];
-      answer = '书房目录暂时无法读取。可以直接打开书房，或稍后重试。';
+      if (local) answer = '书房目录暂时无法读取。可以直接打开书房，或稍后重试。';
+      else extra += '书房目录暂时无法读取，请勿假称已经查到原文。';
     } else if (shelf.length) {
       const current = findChapter(
         q,
@@ -204,15 +221,14 @@ export async function prepare(
         if (doc) {
           docs = [doc, ...docs.filter((d) => thread.pins.includes(d.id))];
           if (
-            !/解释|意思|分析|点评|解读|赏析|比较|为什么|如何|怎么看|翻译|注释|不同|区别|总结/.test(
-              q,
-            ) &&
+            local &&
             (/想读|读一|打开|共读|一起读|下一[章篇回]|上一[章篇回]|原文|带我读/.test(q) ||
               q === book.title)
           )
             answer = '《' + book.title + '》 · ' + book.chapters[index] + '\n\n' + book.how;
         } else {
-          answer = '这章原文暂时无法载入，可以直接在书房阅读。';
+          if (local) answer = '这章原文暂时无法载入，可以直接在书房阅读。';
+          else extra += '这章原文暂时无法载入，请说明局限，不要猜测原文。';
           result.days = [
             {
               id: book.id,
@@ -227,11 +243,8 @@ export async function prepare(
         extra = '书房实际藏书有 ' + shelf.map((b) => b.title).join('、') + '。只推荐在列的书。';
     }
   }
-  const followClub = /这[几两篇首期些]|刚才|其中|它们|它的|结尾|开头/.test(q)
-    ? (previous?.references ?? []).flatMap((r) =>
-        r.id && /^(issue|club)\//.test(r.id) ? [r.id] : [],
-      )
-    : [];
+  const followClub =
+    docs.length || reading ? [] : priorSources.filter((id) => /^(issue|club)\//.test(id));
   if (
     !answer &&
     !print &&
@@ -243,17 +256,12 @@ export async function prepare(
   ) {
     docs = await community(q, corpus, followClub).catch(() => []);
     if (!actions.length) actions = ['club', 'featured'];
-    if (!docs.length) answer = '暂时没有读到对应的公开篇目，可以前往雅集查看。';
-    else if (!followClub.length && !/分析|对比|比较|区别|解读|赏析|不同|异同|为什么/.test(q))
-      answer = '可以展开阅读片段，或打开原作。';
+    if (!docs.length) {
+      if (local) answer = '暂时没有读到对应的公开篇目，可以前往雅集查看。';
+      else extra += '本轮无法读取对应的公开篇目，请勿虚构作品内容。';
+    } else if (local && !followClub.length) answer = '可以展开阅读片段，或打开原作。';
   }
-  if (
-    !answer &&
-    docs.length &&
-    wantsOriginal &&
-    docs.some((d) => exactMatches(q, d)) &&
-    !/分析|对比|比较|区别|解读|为什么|解释/.test(q)
-  ) {
+  if (!answer && docs.length && wantsOriginal && local && docs.some((d) => exactMatches(q, d))) {
     const first = docs.find((d) => exactMatches(q, d))!;
     answer =
       '找到了，出自《' +
@@ -263,25 +271,24 @@ export async function prepare(
   }
   if (
     !answer &&
+    local &&
     actions.includes('graph') &&
     docs.length &&
     /看看|定位|打开|查看|图谱里|有哪些关联/.test(q)
   ) {
     answer = '展开作品可以查看原文片段，也可以在图谱里定位作品，沿连线继续阅读。';
   }
-  if (!answer && siteTour(q)) {
+  if (!answer && intent.kind === 'tour') {
     answer =
       '想读点什么，可以从林的文章和文友雅集开始，沿图谱看看作品之间的联系。\n\n想动笔，去书房找范本，在禅意写作里起草，再把喜欢的一句做成卡片。';
   }
-  if (actions.includes('submit')) {
+  if (intent.kind === 'submit') {
     result.manuscript =
-      manuscript?.[2] ??
+      intent.manuscript ??
       (/上面|刚才|上一条|这段|这首|这篇/.test(q)
         ? (previous?.print?.text ?? previous?.text)
         : '') ??
       '';
-  }
-  if (!answer && /投稿|投给雅集/.test(q) && !/改写|点评|润色|写一|评价|建议|修改/.test(q)) {
     answer =
       '在「我的文稿」用邮箱验证码登录，设置笔名，新建或导入草稿。检查标题、正文和话题，确认后再提交审核。\n\n可以在下方「准备雅集草稿」里编辑正文。未经你确认，不会新建或提交文稿。';
   }
@@ -294,18 +301,11 @@ export async function prepare(
     answer =
       'Lin 在 newmaybe 写随笔、记录观察，也把还没成形的念头留下来。站名里的 new 指向空白里的可能，maybe 给想法保留余地。\n\n可以从「关于 Lin」读起，或选一篇作品共读。';
   }
-  if (
-    !answer &&
-    actions.length &&
-    !print &&
-    !docs.length &&
-    /打开|带我去|在哪里|在哪|入口|想去|想找|想安静|专注写|有什么工具|安静.*写|我要写作|进入|去书房/.test(
-      q,
-    )
-  )
+  if (!answer && intent.kind === 'navigate' && !docs.length)
     answer = actions.map((id) => tools[id][0] + ' · ' + tools[id][2]).join('\n');
   if (
     !answer &&
+    local &&
     indexError &&
     (/\blin\b|原文|站内|出自|花园/i.test(q) || thread.pins.length) &&
     !docs.length &&
@@ -315,6 +315,15 @@ export async function prepare(
     actions = ['writing', 'about'];
     answer = '主站作品索引暂时无法读取。可以前往主站查找，或粘贴原文继续讨论。';
   }
+  if (
+    !local &&
+    indexError &&
+    !docs.length &&
+    !reading &&
+    !toolQuestion(q) &&
+    (thread.pins.length || /站内|共读|原文|林的|\blin\b/i.test(q))
+  )
+    extra += '主站索引暂时不可用。涉及作品的判断请说明缺少材料，可请用户贴原文。';
   if (print) {
     if (!print.text && /这段|这句话|上面|刚才|上一条/.test(q) && previous)
       print = { ...print, text: priorPrint?.text ?? previous.text };
@@ -328,19 +337,18 @@ export async function prepare(
     actions = [];
   }
   result.tools = actions;
-  const { prompt, sources } = buildRagPrompt(
-    docs,
-    q,
-    extra +
-      '\n可用站内工具如下。仅当有帮助时，在正文最后单独一行给出 [[tool:工具id]]，使用列表中的英文 id，最多三个。不要输出其他操作代码。\n' +
-      directory,
-  );
-  if (sources.length) result.references = sources.map((doc) => reference(doc, q));
-  return { answer, prompt, reading, result };
+  const { instructions, candidates } = promptFor(input, q, extra, actions, !!print);
+  const historyRoom = thread.messages.length ? 1200 : 0;
+  const budget = Math.max(1000, AI_MAX_TOTAL_CHARS - input.length - historyRoom);
+  const { prompt, sources, excerpts } = buildRagPrompt(docs, q, instructions, budget);
+  if (sources.length) result.references = sources.map((doc, i) => reference(doc, excerpts[i]));
+  return { answer, prompt, reading, result, candidates };
 }
-export function finish(text: string, result: Turn['result']) {
+
+export function finish(text: string, result: Turn['result'], candidates?: Tool[]) {
   const suggested = Array.from(text.matchAll(/\[\[tool:(\w+)\]\]/g), (m) => m[1])
     .filter(isTool)
+    .filter((id) => !candidates || candidates.includes(id))
     .slice(0, 3);
   const clean = text.replace(/\[\[tool:[^\]]*\]\]/g, '').trim();
   const actions: Tool[] = Array.from(new Set([...(result.tools ?? []), ...suggested]));

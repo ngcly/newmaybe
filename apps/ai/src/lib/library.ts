@@ -82,7 +82,20 @@ export function findChapter(query: string, items: Book[], prior?: Thread['chapte
     throw Error('《' + book.title + '》共 ' + book.chapters.length + ' 章，请换一个章节。');
   return { book, index };
 }
-export async function chapterDoc(book: Book, index: number): Promise<ContentItem> {
+// Only public chapter data is cached. Release the previous chapter when moving on.
+const chapters = new WeakMap<Book, { index: number; pending: Promise<ContentItem> }>();
+export function chapterDoc(book: Book, index: number): Promise<ContentItem> {
+  const entry = chapters.get(book);
+  if (entry?.index === index) return entry.pending;
+  const pending = loadChapter(book, index).catch((error) => {
+    if (chapters.get(book)?.pending === pending) chapters.delete(book);
+    throw error;
+  });
+  chapters.set(book, { index, pending });
+  return pending;
+}
+
+async function loadChapter(book: Book, index: number): Promise<ContentItem> {
   const data = (await publicJson(study + '/texts/' + book.id + '/' + index + '.json')) as {
     paras: string[][];
   };

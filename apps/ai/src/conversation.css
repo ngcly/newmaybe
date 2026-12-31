@@ -208,3 +208,8 @@ details[open] > summary svg {
     padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
   }
 }
+
+.quota-notice {
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+}

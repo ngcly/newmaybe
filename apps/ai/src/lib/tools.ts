@@ -36,9 +36,6 @@ export const tools = {
 } as const;
 export type Tool = keyof typeof tools;
 export const isTool = (key: string): key is Tool => Object.hasOwn(tools, key);
-export const directory = Object.entries(tools)
-  .map(([id, [label, , use]]) => id + ' ' + label + ' · ' + use)
-  .join('\n');
 const studioTools = ['card', 'poster', 'format', 'inspiration', 'assets'] as const;
 export const destinations = ['writer', 'card', 'poster', 'format', 'graph', 'submit'] as const;
 export type Destination = (typeof destinations)[number];
@@ -66,23 +63,30 @@ function palette(query: string, fallback: Palette = 'paper'): Palette {
   if (/纸白|白色|浅色|素纸/.test(query)) return 'paper';
   return fallback;
 }
-export function printIntent(query: string, previous?: Print) {
+export function printIntent(query: string, original: string, previous?: Print) {
+  const create =
+    /(?:做|制作|生成|设计|排成|制成|变成|改成|换成|排版|转成|来一张|给我一张).*(?:海报|卡片|贺卡|明信片|纸签)|(?:海报|卡片|贺卡|明信片|纸签)(?:排版|制作|[，, ]*写…|[，, ]*内容)/.test(
+      query,
+    );
+  const edit =
+    previous &&
+    /改成|换成|第.个|第.种|第二|改为|换个|换一|换.*色|调整|再短|再长|更简|更含蓄|竖版|横版/.test(
+      query,
+    );
+  if (!create && !edit) return;
   const kind = /海报/.test(query)
     ? 'poster'
     : /卡片|贺卡|明信片|纸签/.test(query)
       ? 'card'
-      : previous &&
-          /改成|换成|第.个|第.种|第二|改为|换个|换一|换.*色|调整|再短|再长|更简|更含蓄|竖版|横版/.test(
-            query,
-          )
-        ? previous.kind
-        : undefined;
+      : previous?.kind;
   if (!kind || /怎么|如何|在哪|是什么|翻译|是什么意思|不[用要].*(卡片|海报)|打开|入口/.test(query))
     return;
   const theme = palette(query, previous?.theme);
   const quote =
-    query.match(/[“「"]([^”」"]+)[”」"]/)?.[1] ??
-    query.match(/(?:写|内容|文字|文案|正文|用这句话)[：:]\s*([\s\S]+)/)?.[1];
+    original.match(/[“「"]([^”」"]+)[”」"]/)?.[1] ??
+    original.match(
+      /(?:写|内容|文字|文案|正文|用这句话|卡片|贺卡|明信片|纸签|海报)[：:]\s*([\s\S]+)/,
+    )?.[1];
   const order = query.match(/第([一二三123])/)?.[1];
   const selected = order ? previous?.options?.['一二三123'.indexOf(order) % 3] : undefined;
   const reuse =
@@ -98,7 +102,7 @@ export function printIntent(query: string, previous?: Print) {
   };
 }
 export function siteTour(q: string) {
-  return /第一次来(?:$|[，。！, ]|这里|本站)|带我逛逛(?:这里|本站|网站|[。！]|$)|探索网站|这个网站.*(能做|功能|介绍)|newmaybe.*(做什么|功能|介绍|什么网站|逛逛)|全站导览/i.test(
+  return /^(?:我)?第一次来(?:这里|本站|\s*newmaybe)?[。！! ]*$|带我逛逛(?:这里|本站|网站)?[。！! ]*$|探索网站$|这个网站.*(能做什么|有哪些功能)|newmaybe.*(做什么|有哪些功能|什么网站|逛逛)|全站导览/i.test(
     q,
   );
 }

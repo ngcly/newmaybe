@@ -113,6 +113,18 @@ export default function App() {
   const composer = (
     <div className="compose-area">
       {chat.storageError && <p role="alert">暂存失败，请复制重要文字后再离开。</p>}
+      {chat.settings.provider === 'free' && chat.freeTurnsLeft <= 3 && (
+        <div className="row quota-notice">
+          <span>
+            {chat.freeTurnsLeft
+              ? '今日免费问答还剩 ' + chat.freeTurnsLeft + ' 次'
+              : '今日免费次数已用完，查句、导览和本地排版仍可用'}
+          </span>
+          <button type="button" onClick={() => open('settings')}>
+            切换模型
+          </button>
+        </div>
+      )}
       <form
         className="composer"
         onSubmit={(e) => {
@@ -313,7 +325,7 @@ export default function App() {
                   {output ? (
                     <MarkdownText text={output} />
                   ) : (
-                    <span className="waiting">正在整理…</span>
+                    <span className="waiting">{chat.status}</span>
                   )}
                 </div>
               )}
@@ -358,8 +370,7 @@ export default function App() {
                 prefill(text);
                 close();
               }}
-              available={chat.available}
-              used={chat.decrementFreeTurns}
+              reserveFreeTurn={chat.reserveFreeTurn}
             />
           </Suspense>
         </Panel>

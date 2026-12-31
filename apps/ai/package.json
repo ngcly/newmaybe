@@ -7,6 +7,8 @@
     "dev": "vite --port 4324",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "eval:garden": "vitest run src/evaluation/garden.test.ts",
+    "eval:garden:live": "node --import tsx src/evaluation/live.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

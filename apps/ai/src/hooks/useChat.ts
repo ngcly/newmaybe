@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { sendAIChat, AI_MAX_TOTAL_CHARS } from '@newmaybe/ai-client';
+import { generate } from '../lib/generate';
 import {
   currentId,
   newThread,
@@ -10,6 +10,7 @@ import {
   storeSettings,
 } from '../lib/conversation-storage';
 import { prepare, finish } from '../lib/assistant';
+import { gardenMessages, needsWorks } from '../lib/context';
 import { books, type Book } from '../lib/library';
 import { fetchAllContent, type ContentItem } from '../utils/rag';
 import { useFreeTurns } from './useFreeTurns';
@@ -53,6 +54,7 @@ export function useChat() {
   const [indexStatus, setIndexStatus] = useState<'loading' | 'error' | 'ready'>('loading');
   const [storageError, setStorageError] = useState(false);
   const [output, setOutput] = useState<string | null>(null);
+  const [status, setStatus] = useState('正在整理…');
   const { begin, cancel } = useRequestSession();
   const quota = useFreeTurns();
   const sent = useRef(false);
@@ -72,8 +74,7 @@ export function useChat() {
   }, []);
   useEffect(() => {
     if (start.fresh) window.history.replaceState({}, '', location.pathname);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    reload();
+    if (!pending.current) reload();
     void books()
       .then(setLibrary)
       .catch(() => {
@@ -146,13 +147,14 @@ export function useChat() {
     const user = message('user', q);
     change({ draft: retry ? thread.draft : '', messages: [...before, user] });
     setOutput('');
+    setStatus('正在整理…');
+    let frame = 0;
+    let slowTimer: number | undefined;
+    let partial = '';
     let materials: Pick<Message, 'references' | 'tools'> = {};
     try {
-      const needsIndex =
-        thread.pins.length > 0 ||
-        /《|“|林|\bLin\b|出处|出自|共读|诗|站内|作品|花园|雅集|文章|原文|哪篇|一期一文|第[一二\d]+期/i.test(
-          q,
-        );
+      const needsIndex = needsWorks(q, { ...thread, messages: before });
+      if (needsIndex && indexStatus === 'loading') setStatus('正在找原文…');
       const source = needsIndex && indexStatus === 'loading' ? await pending.current : corpus;
       if (!request.isCurrent()) return;
       const turn = await prepare(
@@ -166,34 +168,36 @@ export function useChat() {
       materials = { references: turn.result.references, tools: turn.result.tools };
       let response = turn.answer;
       if (!response) {
-        if (settings.provider === 'free' && !quota.available())
-          throw Error('今天的免费额度已用完，可在设置中切换到自己的模型。');
-        if (settings.provider !== 'free' && !settings.apiKey)
-          throw Error('请先在设置中填写 API 密钥。');
-        if (settings.provider === 'free' && q.length > Math.floor(AI_MAX_TOTAL_CHARS / 3))
-          throw Error('内容过长，请分段发送或切换到自己的模型。');
-        const prior = before
-          .filter((m) => !m.failed && m.text.trim())
-          .slice(-24)
-          .map((m) => ({ role: m.role, content: m.print?.text || m.text }));
-        response = await sendAIChat({
-          ...settings,
-          mode: 'garden_chat',
-          messages: [
-            { role: 'system', content: turn.prompt },
-            ...prior,
-            { role: 'user', content: q },
-          ],
-          signal: request.signal,
-          onToken: (_, combined) => {
-            if (request.isCurrent()) setOutput(combined.split('[[')[0]);
+        setStatus('正在准备回答…');
+        slowTimer = window.setTimeout(() => {
+          if (request.isCurrent()) setStatus('还在等待回复，可以停止后重试。');
+        }, 8000);
+        response = await generate(
+          {
+            ...settings,
+            mode: 'garden_chat',
+            messages: gardenMessages(turn.prompt, before, q, settings.provider === 'free'),
+            signal: request.signal,
+            onToken: (_, combined) => {
+              if (!request.isCurrent()) return;
+              partial = combined;
+              if (!frame)
+                frame = requestAnimationFrame(() => {
+                  frame = 0;
+                  if (request.isCurrent())
+                    setOutput(partial.replace(/\[\[tool:[^\]]*(?:\]\]|$)/g, ''));
+                });
+            },
           },
-        });
+          quota.reserveFreeTurn,
+          (value) => (value.replace(/\[\[tool:[^\]]*\]\]/g, '').trim() ? value : ''),
+        );
         if (!request.isCurrent()) return;
-        if (!response.trim()) throw Error('没有收到内容，请再试一次。');
-        if (settings.provider === 'free') quota.decrementFreeTurns();
       }
-      const reply = { ...message('assistant', ''), ...finish(response, turn.result) };
+      const reply = {
+        ...message('assistant', ''),
+        ...finish(response, turn.result, turn.candidates),
+      };
       setThread((t) => ({
         ...t,
         chapter: t.chapter === thread.chapter ? turn.reading : t.chapter,
@@ -212,14 +216,18 @@ export function useChat() {
       };
       setThread((t) => ({ ...t, messages: [...t.messages, failure] }));
     } finally {
+      window.clearTimeout(slowTimer);
+      if (frame) cancelAnimationFrame(frame);
       if (request.finish()) setOutput(null);
     }
   }
   useEffect(() => {
-    if (indexStatus !== 'loading' && start.query && !sent.current) {
-      sent.current = true;
-      void send(start.query);
-    }
+    if (!start.query || sent.current) return;
+    // Let StrictMode finish its mount/cleanup cycle before starting a cross-site query.
+    const timer = window.setTimeout(() => {
+      if (!sent.current) void send(start.query);
+    }, 0);
+    return () => window.clearTimeout(timer);
   });
   const threads = [thread, ...saved.filter((t) => t.id !== thread.id)].filter(
     (t) => t.messages.length || t.draft || t.chapter || t.pins.length,
@@ -232,6 +240,7 @@ export function useChat() {
     remove,
     switchTo,
     output,
+    status,
     stop,
     send,
     corpus,

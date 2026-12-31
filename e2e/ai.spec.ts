@@ -130,6 +130,34 @@ async function ask(page: Page, q: string) {
   await page.getByRole('textbox', { name: '消息', exact: true }).fill(q);
   await click(page, '发送');
 }
+
+test('AI edits a quoted card first and only formats it on an explicit follow-up', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai'));
+  await mockAI(page);
+  const questions: string[] = [];
+  await page.route('**/api/chat', (route) => {
+    const { messages } = route.request().postDataJSON();
+    questions.push(messages.at(-1).content);
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"response":"今夜月色正温柔。"}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.goto(ai);
+  const edit = '请帮我润色这句卡片文案：“今晚的月亮很好看。”只给一句。';
+  await ask(page, edit);
+  await expect(page.getByText('今夜月色正温柔。', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('卡片文字')).toHaveCount(0);
+  await ask(page, '把上面这句话做成一张卡片');
+  await expect(page.getByLabel('卡片文字')).toHaveValue('今夜月色正温柔。');
+  expect(questions).toEqual([edit]);
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('newmaybe_free_turns_limit')!).count),
+  ).toBe(1);
+});
+
 test('AI answers general questions without an index, restores distinct threads and rejects unlisted tools', async ({
   page,
 }) => {
@@ -325,4 +353,134 @@ test('AI migrates old chats into separate conversations and keeps manuscript edi
   expect(url.pathname).toBe('/me');
   expect(new URLSearchParams(url.hash.slice(1)).get('draft')).toBe('小楼听雨，灯影微明。');
   expect(await page.evaluate(() => localStorage.getItem('newmaybe_ai_messages'))).toBeNull();
+});
+
+test('AI starts an everyday edit without waiting for the index and respects scoped actions', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai'));
+  let index: Route | undefined;
+  await page.route('**/all-content.json', (r) => {
+    index = r;
+  });
+  await page.route('**/api/security', (r) => r.fulfill({ json: { required: false } }));
+  await page.route('**/api/chat', (r) => {
+    const { messages } = r.request().postDataJSON();
+    expect(messages[0].content).not.toContain('[[tool:');
+    expect(messages[0].content.length).toBeLessThan(200);
+    return r.fulfill({ json: { response: '雨落窗前。[[tool:submit]][[tool:poster]]' } });
+  });
+  await page.goto(ai);
+  await expect.poll(() => !!index).toBe(true);
+  await ask(page, '请润色这句：“雨下到窗前。”只给正文。');
+  await expect(page.getByText('雨落窗前。', { exact: true })).toBeVisible();
+  await expect(page.locator('.tools a')).toHaveCount(0);
+  await index!.fulfill({ json: [] });
+});
+
+test('AI retries a rate limit once on demand and keeps the next draft and quota intact', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai'));
+  await mockAI(page);
+  let count = 0;
+  await page.route('**/api/chat', (r) => {
+    const { messages } = r.request().postDataJSON();
+    expect(messages.filter((m: { role: string }) => m.role === 'user')).toHaveLength(1);
+    expect(messages.at(-1).content).toBe('读书有什么用？');
+    if (!count++)
+      return r.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '3' },
+        json: { error: 'Too many requests' },
+      });
+    return r.fulfill({ json: { response: '试着从感兴趣的书开始。' } });
+  });
+  await page.goto(ai);
+  await ask(page, '读书有什么用？');
+  await expect(page.getByText(/请在 3 秒后重试/)).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('newmaybe_free_turns_limit'))).toBeNull();
+  const box = page.getByRole('textbox', { name: '消息', exact: true });
+  await box.fill('下一条还没写完');
+  await click(page, '重试');
+  await expect(page.getByText('试着从感兴趣的书开始。')).toBeVisible();
+  await expect(box).toHaveValue('下一条还没写完');
+  expect(count).toBe(2);
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('newmaybe_free_turns_limit')!).count),
+  ).toBe(1);
+});
+
+test('AI shares the last free turn with notes, keeps the last result on failure and still formats locally', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai'));
+  await mockAI(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'newmaybe_free_turns_limit',
+      JSON.stringify({ date: new Date().toDateString(), count: 19 }),
+    );
+    localStorage.setItem(
+      'newmaybe_ai_capture_draft',
+      JSON.stringify({ input: '桂花', output: '上次整理的笔记' }),
+    );
+  });
+  const calls: string[] = [];
+  let note: Route | undefined;
+  await page.route('**/api/chat', (r) => {
+    calls.push(r.request().postDataJSON().mode);
+    if (calls.length === 1) {
+      note = r;
+      return;
+    }
+    return r.fulfill({ json: { response: '这是最后一次成功的回答' } });
+  });
+  await page.goto(ai);
+  await click(page, '灵感笔记');
+  await page.getByRole('button', { name: /格式化为 Markdown 笔记/ }).click();
+  await expect.poll(() => !!note).toBe(true);
+  await click(page, '关闭');
+  await ask(page, '给我一个散步建议');
+  await expect(page.getByText(/最后一次免费请求正在处理/)).toBeVisible();
+  await note!.fulfill({ json: { response: '  ' } });
+  await click(page, '灵感笔记');
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('已保留上一次的笔记');
+  await expect(page.locator('pre')).toHaveText('上次整理的笔记');
+  await click(page, '关闭');
+  await click(page, '重试');
+  await expect(page.getByText('这是最后一次成功的回答')).toBeVisible();
+  await expect(page.getByText(/今日免费次数已用完/)).toBeVisible();
+  await ask(page, '把上面这句话做成卡片');
+  await expect(page.getByLabel('卡片文字')).toHaveValue('这是最后一次成功的回答');
+  expect(calls).toEqual(['capture_md', 'garden_chat']);
+});
+
+test('AI retains constraints and source order across a reload without crossing threads', async ({
+  page,
+}) => {
+  test.skip(!enabled('ai'));
+  await mockAI(page);
+  const requests: string[][] = [];
+  await page.route('**/api/chat', (r) => {
+    requests.push(
+      r
+        .request()
+        .postDataJSON()
+        .messages.map((m: { content: string }) => m.content),
+    );
+    return r.fulfill({ json: { response: '第' + requests.length + '次回答' } });
+  });
+  await page.goto(ai);
+  await ask(page, '记住我给读书角起名叫松间书屋。');
+  await expect(page.getByText('第1次回答')).toBeVisible();
+  await page.reload();
+  await ask(page, '这个名字如何？');
+  await expect(page.getByText('第2次回答')).toBeVisible();
+  expect(requests[1]).toContain('记住我给读书角起名叫松间书屋。');
+  await click(page, '新对话');
+  await ask(page, '这个名字如何？');
+  await expect(page.getByText('第3次回答')).toBeVisible();
+  expect(requests[2]).toHaveLength(2);
+  expect(requests[2].join('')).not.toContain('松间书屋');
 });
