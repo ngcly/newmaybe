@@ -113,19 +113,19 @@ npx wrangler d1 migrations apply newmaybe-club-db --remote --config apps/club/wr
 
 对于每个 Pages/Workers 项目，在 Cloudflare 控制台中进行如下配置：
 
-1. 进入项目 → **Settings (设置)** → **Builds & deployments (构建与部署)**。
+1. 进入 Worker → **Settings (设置)** → **Build (构建)**，确认仓库为 `ngcly/newmaybe`、生产分支为 `main`、根目录为 `/`，并启用构建。
 2. 找到 **Build watch paths (构建监视路径)** 区域，点击编辑。
 3. 根据项目依赖，在 **Include paths (包含路径)** 中填写该项目自身及所依赖的公共包路径（每行一条）：
 
-| 项目              | 推荐的包含路径 (Include paths)                                                                  |
-| :---------------- | :---------------------------------------------------------------------------------------------- |
-| `newmaybe`        | `apps/main/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                             |
-| `newmaybe-graph`  | `apps/graph/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                            |
-| `newmaybe-ai`     | `apps/ai/*`<br>`packages/ai-client/*`<br>`packages/content/*`<br>`packages/shared-styles/*`     |
-| `newmaybe-lab`    | `apps/lab/*`<br>`packages/shared-styles/*`                                                      |
-| `newmaybe-studio` | `apps/studio/*`<br>`packages/ai-client/*`<br>`packages/content/*`<br>`packages/shared-styles/*` |
-| `newmaybe-study`  | `apps/study/*`<br>`packages/ai-client/*`<br>`packages/shared-styles/*`                          |
-| `newmaybe-club`   | `apps/club/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                             |
+| 项目              | 推荐的包含路径 (Include paths)                                                                                     |
+| :---------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `newmaybe`        | `apps/main/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                                                |
+| `newmaybe-graph`  | `apps/graph/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                                               |
+| `newmaybe-ai`     | `apps/ai/*`<br>`packages/ai-client/*`<br>`packages/content/*`<br>`packages/shared-styles/*`<br>`packages/ui/*`     |
+| `newmaybe-lab`    | `apps/lab/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                                                 |
+| `newmaybe-studio` | `apps/studio/*`<br>`packages/ai-client/*`<br>`packages/content/*`<br>`packages/shared-styles/*`<br>`packages/ui/*` |
+| `newmaybe-study`  | `apps/study/*`<br>`packages/ai-client/*`<br>`packages/shared-styles/*`                                             |
+| `newmaybe-club`   | `apps/club/*`<br>`packages/content/*`<br>`packages/shared-styles/*`                                                |
 
 所有项目还应包含根目录 `package.json`、`package-lock.json`、`scripts/*` 和 `packages/design-tokens/*` 的变更，避免依赖或共享设计 Token 更新未触发部署。
 
@@ -168,13 +168,17 @@ astro build && pagefind --site dist
 ## 免费 AI 防滥用配置（发布前必须完成）
 
 1. 在 Cloudflare Turnstile 创建 widget，允许 `ai.newmaybe.com`、`studio.newmaybe.com`、`study.newmaybe.com`；本地联调时另加 localhost。
-2. 在 AI Worker 的变量中设置公开的 `TURNSTILE_SITE_KEY`。
-3. 用 `npx wrangler secret put TURNSTILE_SECRET_KEY --config apps/ai/wrangler.toml` 输入对应密钥。不要把密钥提交到仓库。
+2. 用 `npx wrangler secret put TURNSTILE_SITE_KEY --config apps/ai/wrangler.toml` 输入站点公钥。公钥对浏览器可见，使用 Worker 加密绑定可在后续 Git 部署中保留它。
+3. 用 `npx wrangler secret put TURNSTILE_SECRET_KEY --config apps/ai/wrangler.toml` 输入配对的私钥。不要把私钥写入仓库、构建变量或前端。
 4. 同时发布 AI、Studio、Study：三个前端从 `/api/security` 获取公开配置，验证通过后发送一次性令牌。服务端校验令牌、来源主机和 `free_ai` action。配置缺失时免费端点返回 503；自带密钥直连不受影响。
 
 `ALLOW_LOCAL_TESTS=true` 只对运行在 localhost/127.0.0.1 的 Worker 生效，线上主机不能以此关闭验证。CORS 不是身份验证，IP/突发限流也不是严格全球额度：[Cloudflare 限流语义](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)。令牌由服务端校验且单次使用：[Turnstile 验证](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)。
 
 ## 构建与部署后检查
+
+GitHub CI 与 Cloudflare Workers Builds 分别运行。对命中监视路径的 `main` 推送，在提交的 Checks 下逐个核对 `Workers Builds: <Worker 名>`，然后检查实际域名和新版资源。AI 还要确认 `/api/security` 返回 200，且 Studio 和 Study 能跨域读取。
+
+若只有 CI 记录，先比对推送涉及的文件与监视路径。若路径命中但连续没有构建，记录原有命令、预览、缓存、构建变量和路径，确认仍能访问仓库，再重新连接受影响 Worker 的 Git 存储库。按上表恢复构建和部署命令，预览命令使用 `npx wrangler versions upload --config apps/<应用名>/wrangler.toml`。恢复监视路径时移除默认的 `*`，用一次命中路径的真实推送验证。手动发布只用于恢复服务。
 
 CI 根据工作区声明的依赖计算传递影响范围；根脚本、锁文件、测试或 CI 变更触发全部应用。每个受影响应用执行类型检查、构建、JS 预算、浏览器回归，并复用 npm/Vite/Astro 缓存。设计 Token 的生成结果也受 CI 校验。
 
